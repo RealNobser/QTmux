@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Zum Ausprobieren</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width:1536px;height:960px;box-sizing:border-box;padding:32px 48px;background:#FDFDFD;color:#1B1D26;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;flex-direction:column;gap:20px">
+<div style="display:flex;align-items:center;gap:16px;font-size:14px"><label for="breite" style="font-weight:700">Fensterbreite</label><input id="breite" type="range" min="400" max="1440" step="1" value="{{w}}" onInput="{{ziehen}}" onChange="{{ziehen}}" style="width:760px;accent-color:#2F6DF5"><span style="font-variant-numeric:tabular-nums;width:90px">{{w}} Punkte</span><span style="color:#5A5D6A">{{lage}}</span></div>
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button type="button" aria-pressed="{{p_ruhig}}" onClick="{{t_ruhig}}" style="border:0;background:none;margin:0;padding:0;font:inherit;color:inherit;cursor:pointer;box-sizing:border-box;height:32px;border:1px solid #C7C7C9;border-radius:6px;padding:0 12px;font-size:13px;color:#1B1D26;background:{{b_ruhig}}">Ruhig</button><button type="button" aria-pressed="{{p_voll}}" onClick="{{t_voll}}" style="border:0;background:none;margin:0;padding:0;font:inherit;color:inherit;cursor:pointer;box-sizing:border-box;height:32px;border:1px solid #C7C7C9;border-radius:6px;padding:0 12px;font-size:13px;color:#1B1D26;background:{{b_voll}}">Voll</button><span style="width:16px"></span><button type="button" aria-pressed="{{p_you}}" onClick="{{t_you}}" style="border:0;background:none;margin:0;padding:0;font:inherit;color:inherit;cursor:pointer;box-sizing:border-box;height:32px;border:1px solid #C7C7C9;border-radius:6px;padding:0 12px;font-size:13px;color:#1B1D26;background:{{b_you}}">Wartet auf Sie</button><button type="button" aria-pressed="{{p_wait}}" onClick="{{t_wait}}" style="border:0;background:none;margin:0;padding:0;font:inherit;color:inherit;cursor:pointer;box-sizing:border-box;height:32px;border:1px solid #C7C7C9;border-radius:6px;padding:0 12px;font-size:13px;color:#1B1D26;background:{{b_wait}}">Wartet</button><button type="button" aria-pressed="{{p_err}}" onClick="{{t_err}}" style="border:0;background:none;margin:0;padding:0;font:inherit;color:inherit;cursor:pointer;box-sizing:border-box;height:32px;border:1px solid #C7C7C9;border-radius:6px;padding:0 12px;font-size:13px;color:#1B1D26;background:{{b_err}}">Fehler</button><button type="button" aria-pressed="{{p_still}}" onClick="{{t_still}}" style="border:0;background:none;margin:0;padding:0;font:inherit;color:inherit;cursor:pointer;box-sizing:border-box;height:32px;border:1px solid #C7C7C9;border-radius:6px;padding:0 12px;font-size:13px;color:#1B1D26;background:{{b_still}}">Steht still</button><button type="button" aria-pressed="{{p_notex}}" onClick="{{t_notex}}" style="border:0;background:none;margin:0;padding:0;font:inherit;color:inherit;cursor:pointer;box-sizing:border-box;height:32px;border:1px solid #C7C7C9;border-radius:6px;padding:0 12px;font-size:13px;color:#1B1D26;background:{{b_notex}}">Nicht exakt</button><button type="button" aria-pressed="{{p_lan}}" onClick="{{t_lan}}" style="border:0;background:none;margin:0;padding:0;font:inherit;color:inherit;cursor:pointer;box-sizing:border-box;height:32px;border:1px solid #C7C7C9;border-radius:6px;padding:0 12px;font-size:13px;color:#1B1D26;background:{{b_lan}}">MCP im Netz</button><button type="button" aria-pressed="{{p_vault}}" onClick="{{t_vault}}" style="border:0;background:none;margin:0;padding:0;font:inherit;color:inherit;cursor:pointer;box-sizing:border-box;height:32px;border:1px solid #C7C7C9;border-radius:6px;padding:0 12px;font-size:13px;color:#1B1D26;background:{{b_vault}}">Vault offen</button><button type="button" aria-pressed="{{p_bc}}" onClick="{{t_bc}}" style="border:0;background:none;margin:0;padding:0;font:inherit;color:inherit;cursor:pointer;box-sizing:border-box;height:32px;border:1px solid #C7C7C9;border-radius:6px;padding:0 12px;font-size:13px;color:#1B1D26;background:{{b_bc}}">Broadcast an</button><button type="button" aria-pressed="{{p_upd}}" onClick="{{t_upd}}" style="border:0;background:none;margin:0;padding:0;font:inherit;color:inherit;cursor:pointer;box-sizing:border-box;height:32px;border:1px solid #C7C7C9;border-radius:6px;padding:0 12px;font-size:13px;color:#1B1D26;background:{{b_upd}}">Update</button><span style="width:16px"></span><button type="button" aria-pressed="{{p_dunkel}}" onClick="{{t_dunkel}}" style="border:0;background:none;margin:0;padding:0;font:inherit;color:inherit;cursor:pointer;box-sizing:border-box;height:32px;border:1px solid #C7C7C9;border-radius:6px;padding:0 12px;font-size:13px;color:#1B1D26;background:{{b_dunkel}}">Dunkel</button><button type="button" aria-pressed="{{p_en}}" onClick="{{t_en}}" style="border:0;background:none;margin:0;padding:0;font:inherit;color:inherit;cursor:pointer;box-sizing:border-box;height:32px;border:1px solid #C7C7C9;border-radius:6px;padding:0 12px;font-size:13px;color:#1B1D26;background:{{b_en}}">English</button></div>
+<div style="flex:1;min-height:0"><dc-import name="Fenster" w="{{w}}" h="{{h}}" theme="{{theme}}" lang="{{lang}}" fall="{{fall}}" s="{{s}}" sb="{{sb}}" unten="{{unten}}" oben="{{oben}}" on-unten="{{klickU}}" on-oben="{{klickO}}" on-klapp="{{klapp}}" on-feld="{{feld}}" ziehen="{{an}}" hint-size="720px,620px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1536,"height":960}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    const voll = { nr:3, title:'Kalibrierung Temperaturfühler', dir:'~/projekte/messgeraet/firmware/kalibrierung/temperaturfuehler', total:12, wait:2, err:1, still:1, notex:2, you:1, grid:'', mcp:'lan', vault:true, bc:true, upd:'da' };
+    const ruhig = { nr:1, title:'Notizen', dir:'~', total:7, wait:0, err:0, still:0, notex:0, you:0, grid:'', mcp:'lokal', vault:false, bc:false, upd:'' };
+    this.fall = { voll, ruhig };
+    this.state = { w:1100, theme:'hell', lang:'de', fall:'voll', s:voll, ein:true, auto:false, hand:false, menue:'' };
+  }
+  renderVals() {
+    const t = this.state, S = t.s, set = (o) => this.setState(o), sb = !t.ein || t.auto ? 52 : 240;
+    // Die Seitenleiste folgt der Regel von Tafel 7: ein unter 600, zurück ab 640 Punkten Terminal.
+    const breite = (w) => { const term = w - 245; let { auto, hand } = t;
+      if (term < 600 && t.ein && !hand) auto = true;
+      if (term >= 640) { auto = false; hand = false; }
+      set({ w, auto, hand, menue:'' }); };
+    const klapp = () => { if (t.auto) set({ auto:false, hand:true }); else if (!t.ein) set({ ein:true, hand:t.w - 245 < 600 }); else if (t.w - 245 < 600) set({ auto:true, hand:false }); else set({ ein:false }); };
+    const V = { w:t.w, h:760, theme:t.theme, lang:t.lang, fall:t.fall, s:S, sb, an:true, klapp,
+      ziehen:(e) => breite(Number(e.target.value)),
+      lage:t.auto ? 'Seitenleiste von selbst eingeklappt' : t.hand ? 'Seitenleiste von Hand ausgeklappt' : t.ein ? 'Seitenleiste ausgeklappt' : 'Seitenleiste von Hand eingeklappt',
+      unten:t.menue === 'u', oben:t.menue === 'o', klickU:() => set({ menue:t.menue === 'u' ? '' : 'u' }), klickO:() => set({ menue:t.menue === 'o' ? '' : 'o' }),
+      feld:(k) => { if (k === 'summe') set({ menue:'u' }); if (k === 'bc') set({ s:{ ...S, bc:!S.bc } }); if (k === 'mcp') set({ s:{ ...S, mcp:S.mcp === 'aus' ? 'lokal' : 'aus' } }); if (k === 'design') set({ theme:t.theme === 'hell' ? 'dunkel' : 'hell' }); } };
+    const K = (k, an, tun) => { V['p_' + k] = an ? 'true' : 'false'; V['b_' + k] = an ? '#BFD2FB' : '#F2F2F2'; V['t_' + k] = tun; };
+    K('ruhig', t.fall === 'ruhig', () => set({ fall:'ruhig', s:this.fall.ruhig })); K('voll', t.fall === 'voll', () => set({ fall:'voll', s:this.fall.voll }));
+    const z = { you:1, wait:2, err:1, still:1, notex:2 };
+    Object.keys(z).forEach((k) => K(k, S[k] > 0, () => set({ s:{ ...S, [k]:S[k] ? 0 : z[k] } })));
+    K('lan', S.mcp === 'lan', () => set({ s:{ ...S, mcp:S.mcp === 'lan' ? 'lokal' : 'lan' } }));
+    K('vault', S.vault, () => set({ s:{ ...S, vault:!S.vault } })); K('bc', S.bc, () => set({ s:{ ...S, bc:!S.bc } })); K('upd', !!S.upd, () => set({ s:{ ...S, upd:S.upd ? '' : 'da' } }));
+    K('dunkel', t.theme === 'dunkel', () => set({ theme:t.theme === 'hell' ? 'dunkel' : 'hell' })); K('en', t.lang === 'en', () => set({ lang:t.lang === 'de' ? 'en' : 'de' }));
+    return V;
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Baustein Statusleiste</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div role="toolbar" aria-label="{{leiste}}" style="width:{{w}}px;height:26px;box-sizing:border-box;border-top:1px solid {{c.bd}};background:{{c.sb}};display:flex;align-items:center;gap:2px;padding:0 6px;overflow:hidden;font-family:Menlo,'DejaVu Sans Mono',ui-monospace,monospace;font-size:11px;line-height:16px;color:{{c.fg}}">
+<button type="button" title="{{tip.session}}" aria-label="{{name.session}}" style="border:0;background:none;margin:0;padding:0;font:inherit;color:inherit;cursor:pointer;box-sizing:border-box;flex:1 1 0;min-width:0;height:20px;border-radius:4px;padding:0 7px;display:flex;align-items:center;text-align:left;white-space:pre;outline:{{fs}};outline-offset:-2px"><span style="width:7px;height:7px;border-radius:50%;background:{{c.ok}};flex:none;margin-right:5px"></span><span style="flex:none">{{nr}}  {{titel}}</span><span style="flex:none;color:{{c.mut}}">  {{dir}}</span></button>
+<sc-for list="{{felder}}" as="f" hint-placeholder-count="6"><button type="button" title="{{f.tip}}" aria-label="{{f.name}}" onClick="{{f.tun}}" style="border:0;background:none;margin:0;padding:0;font:inherit;color:inherit;cursor:pointer;box-sizing:border-box;flex:none;width:{{f.w}}px;height:20px;border-radius:4px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:pre;color:{{f.tc}};outline:{{f.o}};outline-offset:-2px">
+<sc-if value="{{f.hat}}" hint-placeholder-val="{{ true }}"><svg width="12" height="12" viewBox="0 0 256 256" aria-hidden="true" style="flex:none;display:block"><path d="{{f.i.d}}" fill="{{f.i.f}}" stroke="{{f.i.s}}" stroke-width="{{f.i.sw}}" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if><sc-if value="{{f.text}}" hint-placeholder-val="{{ true }}"><span>{{f.text}}</span></sc-if></button></sc-for>
+<button type="button" title="{{tip.mehr}}" aria-label="{{name.mehr}}" aria-haspopup="menu" aria-expanded="{{offen}}" onClick="{{mehr}}" style="border:0;background:none;margin:0;padding:0;font:inherit;color:inherit;cursor:pointer;box-sizing:border-box;flex:none;width:28px;height:20px;border-radius:4px;display:flex;align-items:center;justify-content:center;background:{{mb}};outline:{{fm}};outline-offset:-2px"><svg width="14" height="14" viewBox="0 0 256 256" aria-hidden="true" style="flex:none;display:block"><path d="{{mi.d}}" fill="{{mi.f}}" stroke="{{mi.s}}" stroke-width="{{mi.sw}}" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["hell","dunkel"],"default":"hell"},"lang":{"editor":"enum","options":["de","en"],"default":"de"},"fall":{"editor":"enum","options":["voll","ruhig"],"default":"voll"},"w":{"editor":"int","default":720},"s":{"editor":null},"onMehr":{"editor":null},"onFeld":{"editor":null},"menue":{"editor":null},"fokus":{"editor":null},"ziehen":{"editor":null},"$preview":{"width":720,"height":26}}'>
+class Component extends DCLogic {
+  g() {
+    if (this._g) return this._g;
+    const ICONS = {"warten":["M128,20A108,108,0,0,0,31.85,177.23L21,209.66A20,20,0,0,0,46.34,235l32.43-10.81A108,108,0,1,0,128,20Zm0,192a84,84,0,0,1-42.06-11.27,12,12,0,0,0-6-1.62,12.1,12.1,0,0,0-3.8.62l-29.79,9.93,9.93-29.79a12,12,0,0,0-1-9.81A84,84,0,1,1,128,212Z",0],"fehler":["M168.49,104.49,145,128l23.52,23.51a12,12,0,0,1-17,17L128,145l-23.51,23.52a12,12,0,0,1-17-17L111,128,87.51,104.49a12,12,0,0,1,17-17L128,111l23.51-23.52a12,12,0,0,1,17,17ZM236,128A108,108,0,1,1,128,20,108.12,108.12,0,0,1,236,128Zm-24,0a84,84,0,1,0-84,84A84.09,84.09,0,0,0,212,128Z",0],"still":["M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm0,192a84,84,0,1,1,84-84A84.09,84.09,0,0,1,128,212ZM116,96v64a12,12,0,0,1-24,0V96a12,12,0,0,1,24,0Zm48,0v64a12,12,0,0,1-24,0V96a12,12,0,0,1,24,0Z",0],"sie":["M225.29,165.93C216.61,151,212,129.57,212,104a84,84,0,0,0-168,0c0,25.58-4.59,47-13.27,61.93A20.08,20.08,0,0,0,30.66,186,19.77,19.77,0,0,0,48,196H84.18a44,44,0,0,0,87.64,0H208a19.77,19.77,0,0,0,17.31-10A20.08,20.08,0,0,0,225.29,165.93ZM128,212a20,20,0,0,1-19.6-16h39.2A20,20,0,0,1,128,212ZM54.66,172C63.51,154,68,131.14,68,104a60,60,0,0,1,120,0c0,27.13,4.48,50,13.33,68Z",0],"netz":["M128,84a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,84Zm0,64a20,20,0,1,1,20-20A20,20,0,0,1,128,148Zm77.39,12.7A83.94,83.94,0,0,1,190.61,184a12,12,0,0,1-17.89-16,59.92,59.92,0,0,0,0-80,12,12,0,0,1,17.89-16,84.07,84.07,0,0,1,14.78,88.7ZM83.28,168a12,12,0,0,1-17.89,16,83.94,83.94,0,0,1,0-112A12,12,0,0,1,83.28,88a59.92,59.92,0,0,0,0,80ZM252,128a123.63,123.63,0,0,1-35.43,86.78A12,12,0,1,1,199.43,198a99.88,99.88,0,0,0,0-140,12,12,0,0,1,17.14-16.8A123.63,123.63,0,0,1,252,128ZM56.57,198a12,12,0,0,1-17.14,16.8,123.89,123.89,0,0,1,0-173.56A12,12,0,0,1,56.57,58a99.88,99.88,0,0,0,0,140Z",0],"offen":["M208,76H100V56a28,28,0,0,1,28-28c13.51,0,25.65,9.62,28.24,22.39a12,12,0,1,0,23.52-4.78C174.87,21.5,153.1,4,128,4A52.06,52.06,0,0,0,76,56V76H48A20,20,0,0,0,28,96V208a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V96A20,20,0,0,0,208,76Zm-4,128H52V100H204Zm-92-52a16,16,0,1,1,16,16A16,16,0,0,1,112,152Z",0],"bcb":["M56 72 L100 128 L56 184 M112 72 L156 128 L112 184 M168 72 L212 128 L168 184",26],"mehrb":["M144,128a16,16,0,1,1-16-16A16,16,0,0,1,144,128ZM60,112a16,16,0,1,0,16,16A16,16,0,0,0,60,112Zm136,0a16,16,0,1,0,16,16A16,16,0,0,0,196,112Z",0],"summe":["M240.26,186.1,152.81,34.23h0a28.74,28.74,0,0,0-49.62,0L15.74,186.1a27.45,27.45,0,0,0,0,27.71A28.31,28.31,0,0,0,40.55,228h174.9a28.31,28.31,0,0,0,24.79-14.19A27.45,27.45,0,0,0,240.26,186.1Zm-20.8,15.7a4.46,4.46,0,0,1-4,2.2H40.55a4.46,4.46,0,0,1-4-2.2,3.56,3.56,0,0,1,0-3.73L124,46.2a4.77,4.77,0,0,1,8,0l87.44,151.87A3.56,3.56,0,0,1,219.46,201.8ZM116,136V104a12,12,0,0,1,24,0v32a12,12,0,0,1-24,0Zm28,40a16,16,0,1,1-16-16A16,16,0,0,1,144,176Z",0],"nexakt":["M217.6 149.3 A91.7 91.7 0 1 1 183.5 51.2 M189.9 12.8 V59.7 H145.1 M25.6 234.7 L230.4 25.6",27]};
+const C = {
+  hell:{ main:'#FDFDFD', sb:'#F2F2F2', el:'#E6E6E8', hov:'#D9D9DB', sel:'#BFD2FB', bd:'#C7C7C9', fg:'#1B1D26', dim:'#818287', mut:'#5A5D6A', acc:'#2F6DF5', acct:'#FFFFFF', ok:'#078737', warn:'#765B0D', dan:'#BE3432', r:{ meta:'#B5267A', coord:'#7A3FD0', worker:'#2A62D8', rev:'#B4520A', test:'#0A7A93' } },
+  dunkel:{ main:'#1E1F29', sb:'#282933', el:'#32333D', hov:'#3E3F49', sel:'#304069', bd:'#4E4F58', fg:'#E6E7EE', dim:'#8C8D95', mut:'#898C9C', acc:'#5B8CFF', acct:'#111111', ok:'#46D369', warn:'#F5C451', dan:'#FD6F63', r:{ meta:'#F27BC0', coord:'#B58CFF', worker:'#6E9BFF', rev:'#F59A4A', test:'#3CCBE6' } }
+};
+const ic = (k, col) => { const p = ICONS[k] || ['', 0]; return { d:p[0], f:p[1] ? 'none' : col, s:p[1] ? col : 'none', sw:p[1] }; };
+const CW = 6.62, R1 = 246, R2 = 126, HY = 24;
+const n = (s) => [...s].length;
+const TX = {
+  de: { sessions:'{n} Sessions', session1:'1 Session', wait:'{n} wartet', err:'{n} Fehler', still:'{n} steht still', notex:'{n} nicht exakt', you:'Wartet auf Sie: {n}', mcpOff:'MCP aus', mcp:'MCP :7345', lan:'MCP LAN :7345', vOff:'Vault zu', vOn:'Vault offen', bc:'Broadcast', hell:'Hell', dunkel:'Dunkel', shell:'QTmux Hell', sdunkel:'QTmux Dunkel' },
+  en: { sessions:'{n} sessions', session1:'1 session', wait:'{n} waiting', err:'{n} with errors', still:'{n} stalled', notex:'{n} not exact', you:'Waiting for you: {n}', mcpOff:'MCP off', mcp:'MCP :7345', lan:'MCP LAN :7345', vOff:'Vault locked', vOn:'Vault unlocked', bc:'Broadcast', hell:'Light', dunkel:'Dark', shell:'QTmux Hell', sdunkel:'QTmux Dunkel' }
+};
+const FALL = {
+  ruhig: { nr:1, title:'Notizen', dir:'~', total:7, wait:0, err:0, still:0, notex:0, you:0, grid:'80×29', mcp:'lokal', vault:false, bc:false, upd:'' },
+  voll: { nr:3, title:'Kalibrierung Temperaturfühler', dir:'~/projekte/messgeraet/firmware/kalibrierung/temperaturfuehler', total:12, wait:2, err:1, still:1, notex:2, you:1, grid:'120×40', mcp:'lan', vault:true, bc:true, upd:'da' }
+};
+// Breite eines Felds: Text 6,62 je Zeichen, Zeichen 12, Abstand 4, Innenabstand 7+7, mindestens 28
+const fw = (f) => Math.max(28, Math.ceil(14 + (f.icon ? 12 : 0) + (f.icon && f.text ? 4 : 0) + n(f.text || '') * CW));
+const STEPS = ['schema','design','bcAus','vaultZu','grid','mcpRuhig','sessions','lanKurz','vaultZ','bcZ','notexZ','stillZ','youZ','waitZ','errZ','titel','summe'];
+function status(S, lang, theme, w, prev) {
+  const t = TX[lang], f = (k, x) => t[k].replace('{n}', x);
+  const applies = { schema:1, design:1, bcAus:!S.bc, vaultZu:!S.vault, grid:!!S.grid, mcpRuhig:S.mcp !== 'lan', sessions:1, lanKurz:S.mcp === 'lan', vaultZ:S.vault, bcZ:S.bc, notexZ:S.notex, stillZ:S.still, youZ:S.you, waitZ:S.wait, errZ:S.err, titel:1, summe:(S.notex>0)+(S.still>0)+(S.you>0)+(S.wait>0)+(S.err>0) > 1 };
+  const at = (k) => {
+    const on = {}; STEPS.slice(0, k).forEach((s) => { if (applies[s]) on[s] = 1; });
+    const F = [];
+    if (!on.sessions) F.push({ k:'sessions', text:S.total === 1 ? t.session1 : f('sessions', S.total), c:'mut' });
+    if (on.summe) F.push({ k:'summe', icon:'summe', text:String(S.notex+S.still+S.you+S.wait+S.err), c:S.err ? 'dan' : 'warn' });
+    else [['you','sie','youZ','warn'],['wait','warten','waitZ','warn'],['err','fehler','errZ','dan'],['still','still','stillZ','warn'],['notex','nexakt','notexZ','warn']].forEach(([key, ic, st, c]) => { if (S[key]) F.push({ k:key, icon:ic, text:on[st] ? String(S[key]) : f(key, S[key]), c }); });
+    if (S.grid && !on.grid) F.push({ k:'grid', text:S.grid, c:'mut', g:1 });
+    if (S.mcp === 'lan') F.push({ k:'mcp', icon:'netz', text:on.lanKurz ? 'LAN' : t.lan, c:'warn', g:1 });
+    else if (!on.mcpRuhig) F.push({ k:'mcp', text:S.mcp === 'aus' ? t.mcpOff : t.mcp, c:'mut', g:1 });
+    if (S.vault) F.push({ k:'vault', icon:'offen', text:on.vaultZ ? '' : t.vOn, c:'acc' });
+    else if (!on.vaultZu) F.push({ k:'vault', text:t.vOff, c:'mut' });
+    if (S.bc) F.push({ k:'bc', icon:'bcb', text:on.bcZ ? '' : t.bc, c:'acc' });
+    else if (!on.bcAus) F.push({ k:'bc', text:t.bc, c:'mut' });
+    if (!on.design) F.push({ k:'design', text:t[theme] + (on.schema ? '' : ' · ' + t['s' + theme]), c:'mut' });
+    F.forEach((x) => { x.w = fw(x); });
+    const R = on.titel ? R2 : R1;
+    const rest = F.reduce((a, x) => a + x.w + 2, 0) + 28 + 2 + 12;
+    return { stufe:k, on, F, rest, need:rest + R };
+  };
+  let k = 0;
+  while (k < STEPS.length && at(k).need > w) k++;
+  if (prev != null && prev > k) { let q = prev; while (q > k && at(q - 1).need + HY <= w) q--; if (at(q).need <= w) k = q; }
+  const r = at(k);
+  const chars = Math.max(4, Math.floor((w - r.rest - 26) / CW));
+  let nr = '#' + S.nr, title = S.title, dir = S.dir;
+  const left = chars - n(nr) - 2;
+  if (n(title) > left) { title = [...title].slice(0, Math.max(1, left - 1)).join('').trimEnd() + '…'; dir = ''; }
+  else { const d = left - n(title) - 2; if (n(dir) > d) dir = d >= 10 ? '…' + [...dir].slice(n(dir) - d + 1).join('') : ''; }
+  return Object.assign(r, { nr, title, dir, at, applies });
+}
+// Kopfleiste
+const HINT = { de:{ da:['Update 1.12.1 verfügbar',134,'Update'], laedt:['Update wird geladen · 39 %',160,'39 %'], fehler:['Installation fehlgeschlagen',154,'Fehler'] }, en:{ da:['Update 1.12.1 available',128,'Update'], laedt:['Downloading update · 39%',157,'39%'], fehler:['Installation failed',99,'Error'] } };
+const KSTEPS = ['info','suchKurz','verb','suchKnopf','teilen','hintKurz','ruhig','hintZ','schliessen','aktiv'];
+function kopf(S, lang, w, o) {
+  o = o || {};
+  const h = S.upd ? HINT[lang][S.upd] : null, x = S.upd === 'da' || S.upd === 'fehler';
+  const at = (k) => {
+    const on = {}; KSTEPS.slice(0, k).forEach((s) => { on[s] = 1; });
+    const L = [], M = [], b = (id, ic, a) => ({ id, ic, w:36, a:!!a });
+    const sep = () => L.push({ sep:1, w:13 });
+    L.push(b('neu','plus'), { id:'typ', ic:'caret', w:22, klein:1 });
+    const vIn = !(S.vault ? on.aktiv : on.ruhig), bIn = !(S.bc ? on.aktiv : on.ruhig), mIn = !(S.mcp === 'lan' ? on.aktiv : on.ruhig);
+    if (!on.verb || vIn) sep();
+    if (!on.verb) L.push(b('ssh','plugs'), b('seriell','usb'), b('verb','bookmark')); else M.push('ssh','seriell','verb');
+    if (vIn) L.push(b('vault','key',S.vault)); else M.push('vault');
+    if (!on.schliessen) { sep(); L.push(b('zu','x')); } else M.push('zu');
+    if (!on.teilen) { sep(); L.push(b('nb','splith'), b('un','splitv')); } else M.push('nb','un');
+    if (bIn) { sep(); L.push(b('bc','bc',S.bc)); } else M.push('bc');
+    const E = [];
+    if (!on.info) E.push(b('design','moon')); else M.push('design');
+    const lanText = S.mcp === 'lan' && o.ohneStatus;
+    if (mIn) { const m = b('mcp','mcp',S.mcp !== 'aus'); if (S.mcp === 'lan') m.warn = 1; if (lanText) { m.txt = 'LAN'; m.w = 62; } E.push(m); } else M.push('mcp');
+    E.push(b('einst','gear'));
+    if (!on.info) E.push(b('ueber','info')); else M.push('ueber');
+    if (M.length) E.push({ id:'mehr', ic:'mehr', w:36, punkt:(S.vault && !vIn) || (S.bc && !bIn) || (S.mcp === 'lan' && !mIn), warn:S.mcp === 'lan' && !mIn });
+    let hw = 0, ht = '';
+    if (h) { if (on.hintZ) hw = 30; else { ht = on.hintKurz ? h[2] : h[0]; const tw = on.hintKurz ? 42 : h[1]; hw = 28 + tw + (x ? 37 : 10); } }
+    const items = L.length + E.length + 1;
+    const fix = L.concat(E).reduce((a, i) => a + i.w, 0) + items * 3 + 8 + (h ? hw + 6 + 8 : 8);
+    const smin = on.suchKnopf ? 36 : on.suchKurz ? 130 : 180;
+    return { stufe:k, on, L, E, M, hw, ht, hx:x && !on.hintZ, fix, smin, need:fix + smin };
+  };
+  let k = 0; while (k < KSTEPS.length && at(k).need > w) k++;
+  const r = at(k); r.sw = r.on.suchKnopf ? 36 : Math.min(340, w - r.fix); r.at = at; return r;
+}
+const SB = (w, sb) => (w - sb - 5 < 600 ? 52 : sb);
+// Vorgelesene Namen und Tooltips. pl: Einzahl oder Mehrzahl.
+const pl = (x, a, b) => (x === 1 ? a : b).replace('{n}', x);
+const NAME = {
+  de: (S) => ({
+    session:'Aktive Sitzung ' + S.nr + ', ' + S.title + ', läuft, Verzeichnis ' + S.dir,
+    sessions:pl(S.total, '1 Sitzung insgesamt', '{n} Sitzungen insgesamt'),
+    you:pl(S.you, '1 Entscheidung wartet auf Sie', '{n} Entscheidungen warten auf Sie'),
+    wait:pl(S.wait, '1 Sitzung wartet auf Eingabe', '{n} Sitzungen warten auf Eingabe'),
+    err:pl(S.err, '1 Sitzung meldet einen Fehler', '{n} Sitzungen melden einen Fehler'),
+    still:pl(S.still, '1 Sitzung steht still', '{n} Sitzungen stehen still'),
+    notex:pl(S.notex, '1 Agent ist nicht mit seinem Gespräch zurück', '{n} Agenten sind nicht mit ihrem Gespräch zurück'),
+    summe:pl(S.you + S.wait + S.err + S.still + S.notex, '1 Meldung', '{n} Meldungen'),
+    grid:'Terminal ' + S.grid.replace('×', ' Spalten, ') + ' Zeilen, UTF-8',
+    mcp:S.mcp === 'lan' ? 'MCP-Server aus dem Netz erreichbar, Port 7345' : S.mcp === 'aus' ? 'MCP-Server aus' : 'MCP-Server an, nur dieser Rechner, Port 7345',
+    vault:S.vault ? 'Vault offen' : 'Vault zu',
+    bc:S.bc ? 'Broadcast an, Eingabe geht an alle Sitzungen' : 'Broadcast aus',
+    design:'Design', mehr:'Alle Anzeigen' }),
+  en: (S) => ({
+    session:'Active session ' + S.nr + ', ' + S.title + ', running, directory ' + S.dir,
+    sessions:pl(S.total, '1 session in total', '{n} sessions in total'),
+    you:pl(S.you, '1 decision is waiting for you', '{n} decisions are waiting for you'),
+    wait:pl(S.wait, '1 session is waiting for input', '{n} sessions are waiting for input'),
+    err:pl(S.err, '1 session reports an error', '{n} sessions report an error'),
+    still:pl(S.still, '1 session is stalled', '{n} sessions are stalled'),
+    notex:pl(S.notex, "1 agent isn't back with its conversation", "{n} agents aren't back with their conversation"),
+    summe:pl(S.you + S.wait + S.err + S.still + S.notex, '1 message', '{n} messages'),
+    grid:'Terminal ' + S.grid.replace('×', ' columns, ') + ' rows, UTF-8',
+    mcp:S.mcp === 'lan' ? 'MCP server reachable from the network, port 7345' : S.mcp === 'aus' ? 'MCP server off' : 'MCP server on, this computer only, port 7345',
+    vault:S.vault ? 'Vault unlocked' : 'Vault locked',
+    bc:S.bc ? 'Broadcast on, input goes to all sessions' : 'Broadcast off',
+    design:'Theme', mehr:'All indicators' })
+};
+const KNOPF = {
+  de:{ neu:'Neue Sitzung', typ:'Session-Typ wählen', ssh:'Neue SSH-Verbindung …', seriell:'Neue serielle Verbindung …', verb:'Verbindungen verwalten …', vault:'Secrets-Vault …', zu:'Session schließen', nb:'Nebeneinander teilen', un:'Untereinander teilen', bc:'Eingabe an alle Sessions', design:'Design umschalten', mcp:'MCP-Server', einst:'Einstellungen …', ueber:'Über QTmux', mehr:'Weitere Knöpfe', such:'Befehl suchen …', suchK:'Suchen …' },
+  en:{ neu:'New session', typ:'Select session type', ssh:'New SSH Connection …', seriell:'New Serial Connection …', verb:'Manage Connections …', vault:'Secrets Vault …', zu:'Close Session', nb:'Split side by side', un:'Split top and bottom', bc:'Send input to all sessions', design:'Toggle theme', mcp:'MCP server', einst:'Settings …', ueber:'About QTmux', mehr:'More buttons', such:'Search command …', suchK:'Search …' }
+};
+
+    this._g = { C, ic, status, NAME, FALL };
+    return this._g;
+  }
+  renderVals() {
+    const p = this.props, G = this.g(), theme = p.theme || 'hell', lang = p.lang || 'de', c = G.C[theme];
+    const S = p.s || G.FALL[p.fall || 'voll'], w = p.w ?? 720;
+    const r = G.status(S, lang, theme, w, p.ziehen ? this._stufe : null);
+    this._stufe = r.stufe;
+    const name = G.NAME[lang](S), fo = (k) => (p.fokus === k ? '2px solid ' + c.acc : 'none');
+    const T = lang === 'en'
+      ? { session:S.title + '  #' + S.nr + '\n' + S.dir + '\nClick: keyboard to the terminal', mehr:'All indicators', you:'Click: open the overview', wait:'Click: go to the next one', err:'Click: go to the next one', still:'Click: go to the next one', notex:'Click: show the list', summe:'Click: show them all', mcp:'Click: turn on or off · Right-click: settings', vault:'Click: manage the vault', bc:'Click: turn on or off', design:'Click: toggle theme · Right-click: appearance', grid:'', sessions:'' }
+      : { session:S.title + '  #' + S.nr + '\n' + S.dir + '\nKlick: Tastatur ins Terminal', mehr:'Alle Anzeigen', you:'Klick: Übersicht öffnen', wait:'Klick: zur nächsten wechseln', err:'Klick: zur nächsten wechseln', still:'Klick: zur nächsten wechseln', notex:'Klick: Liste zeigen', summe:'Klick: alle zeigen', mcp:'Klick: ein- oder ausschalten · Rechtsklick: Einstellungen', vault:'Klick: Vault verwalten', bc:'Klick: ein- oder ausschalten', design:'Klick: Design umschalten · Rechtsklick: Erscheinungsbild', grid:'', sessions:'' };
+    const nichts = () => {};
+    return { w, c, name, tip:T, leiste:lang === 'en' ? 'Status bar' : 'Statusleiste', nr:r.nr, titel:r.title, dir:r.dir,
+      fs:fo('session'), fm:fo('mehr'), offen:p.menue ? 'true' : 'false', mb:p.menue ? c.sel : 'transparent', mi:G.ic('mehrb', c.fg), mehr:p.onMehr || nichts,
+      felder:r.F.map((f) => ({ ...f, name:name[f.k], tip:name[f.k] + (T[f.k] ? '\n' + T[f.k] : ''), hat:!!f.icon, i:G.ic(f.icon, c[f.c]), tc:f.icon ? c.fg : c.mut, o:fo(f.k), tun:p.onFeld ? () => p.onFeld(f.k) : nichts })) };
+  }
+}
+</script>
+</body>
+</html>

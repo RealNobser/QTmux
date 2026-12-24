@@ -41,6 +41,7 @@ Monocypher 4.0.2 — Copyright (c) 2017-2020 Loup Vaillant
 
 Phosphor Icons — Copyright (c) 2023 Phosphor Icons
     Icon set used in the user interface (resources/icons/).
+    restore-inexact.svg and broadcast-input-bold.svg are QTmux's own drawings.
     License: MIT — https://github.com/phosphor-icons/homepage
 
 --------------------------------------------------------------------------------

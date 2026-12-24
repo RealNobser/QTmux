@@ -1,0 +1,147 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-23T20:20:00Z"
+ },
+ "title": "QTmux kleines Fenster",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1568,
+   "h": 1565,
+   "title": "Leitfaden"
+  },
+  "Prototyp.dc.html": {
+   "x": 1648,
+   "y": 0,
+   "w": 1536,
+   "h": 960,
+   "title": "Zum Ausprobieren: Breite ziehen",
+   "is_interactive": true
+  },
+  "Mindest.dc.html": {
+   "x": 3264,
+   "y": 0,
+   "w": 1568,
+   "h": 3560,
+   "title": "1 · Mindestzustand 720 × 620"
+  },
+  "Normal.dc.html": {
+   "x": 4912,
+   "y": 0,
+   "w": 2328,
+   "h": 1760,
+   "title": "2 · Normalzustand 1100 × 720"
+  },
+  "Breit.dc.html": {
+   "x": 7320,
+   "y": 0,
+   "w": 2928,
+   "h": 1760,
+   "title": "3 · Breitzustand 1400 × 720"
+  },
+  "StatusleisteStufen.dc.html": {
+   "x": 0,
+   "y": 3680,
+   "w": 1824,
+   "h": 2735,
+   "title": "4 · Statusleiste"
+  },
+  "KopfleisteStufen.dc.html": {
+   "x": 1904,
+   "y": 3680,
+   "w": 1376,
+   "h": 2850,
+   "title": "5 · Kopfleiste"
+  },
+  "MehrMenue.dc.html": {
+   "x": 3360,
+   "y": 3680,
+   "w": 1568,
+   "h": 2680,
+   "title": "6 · Mehr-Menü"
+  },
+  "SeitenleisteTafel.dc.html": {
+   "x": 5008,
+   "y": 3680,
+   "w": 1740,
+   "h": 2008,
+   "title": "7 · Seitenleiste"
+  },
+  "Tastatur.dc.html": {
+   "x": 6828,
+   "y": 3680,
+   "w": 1568,
+   "h": 1265,
+   "title": "8 · Tastatur und Vorleseprogramm"
+  },
+  "Texte.dc.html": {
+   "x": 8476,
+   "y": 3680,
+   "w": 1568,
+   "h": 3860,
+   "title": "9 · Texte Deutsch und Englisch"
+  },
+  "Statusleiste.dc.html": {
+   "x": 0,
+   "y": 7660,
+   "w": 720,
+   "h": 26,
+   "title": "Baustein Statusleiste"
+  },
+  "Kopfleiste.dc.html": {
+   "x": 800,
+   "y": 7660,
+   "w": 720,
+   "h": 44,
+   "title": "Baustein Kopfleiste"
+  },
+  "Mehr.dc.html": {
+   "x": 1600,
+   "y": 7660,
+   "w": 320,
+   "h": 530,
+   "title": "Baustein Mehr"
+  },
+  "Seitenleiste.dc.html": {
+   "x": 2000,
+   "y": 7660,
+   "w": 240,
+   "h": 620,
+   "title": "Baustein Seitenleiste"
+  },
+  "Fenster.dc.html": {
+   "x": 2320,
+   "y": 7660,
+   "w": 720,
+   "h": 620,
+   "title": "Baustein Fenster"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Prototyp.dc.html",
+  "Mindest.dc.html",
+  "Normal.dc.html",
+  "Breit.dc.html",
+  "StatusleisteStufen.dc.html",
+  "KopfleisteStufen.dc.html",
+  "MehrMenue.dc.html",
+  "SeitenleisteTafel.dc.html",
+  "Tastatur.dc.html",
+  "Texte.dc.html",
+  "Statusleiste.dc.html",
+  "Kopfleiste.dc.html",
+  "Mehr.dc.html",
+  "Seitenleiste.dc.html",
+  "Fenster.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

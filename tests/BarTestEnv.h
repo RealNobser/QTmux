@@ -1,0 +1,133 @@
+#pragma once
+// Attrappen-Modul „QTmux“ für die Leisten in qml/bars/ (QTMUX-204): die echten Dateien, byte-gleich
+// kopiert, dazu Theme, App und ein Update-Hinweis ohne Ablauf dahinter.
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QMetaMethod>
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTranslator>
+#include <QtTest>
+
+#include <memory>
+#include <vector>
+
+class BarTestEnv {
+    QTemporaryDir m_dir;
+    QByteArray m_qmldir = "module QTmux\nsingleton Theme 1.0 Theme.qml\nsingleton App 1.0 App.qml\n";
+
+    bool write(const QString &name, const QByteArray &text)
+    {
+        QFile f(m_dir.filePath(QStringLiteral("QTmux/") + name));
+        return f.open(QIODevice::WriteOnly) && f.write(text) == text.size();
+    }
+    bool type(const QString &name, const QByteArray &text)
+    {
+        m_qmldir += name.toUtf8() + " 1.0 " + name.toUtf8() + ".qml\n";
+        return write(name + QStringLiteral(".qml"), text);
+    }
+
+public:
+    // `ui`: Bausteine aus qml/Ui, die die Leiste benutzt. Aus qml/bars kommt alles, was da ist.
+    bool prepare(const QStringList &ui)
+    {
+        if (!m_dir.isValid() || !QDir(m_dir.path()).mkpath(QStringLiteral("QTmux"))) return false;
+        QStringList files;
+        for (const QString &u : ui) files << QStringLiteral(QTMUX_SOURCE_DIR "/qml/Ui/") + u + QStringLiteral(".qml");
+        const QDir bars(QStringLiteral(QTMUX_SOURCE_DIR "/qml/bars"));
+        for (const QString &b : bars.entryList({QStringLiteral("*.qml")}, QDir::Files)) files << bars.filePath(b);
+        for (const QString &path : std::as_const(files)) {
+            QFile f(path);
+            if (!f.open(QIODevice::ReadOnly) || !type(QFileInfo(path).completeBaseName(), f.readAll())) {
+                qWarning() << "fehlt:" << path;
+                return false;
+            }
+        }
+        QByteArray theme = "pragma Singleton\nimport QtQuick\nQtObject { property bool dark: false\n";
+        for (const char *c : {"accent", "accentText", "bgElevated", "bgSidebar", "bgMain", "border", "danger", "menuIcon", "muted", "ok",
+                              "sidebarHover", "sidebarSelected", "textBright", "textDim", "warn"})
+            theme += QByteArray("  property color ") + c + ": \"#" + (QByteArray(c).toHex() + "00").left(6) + "\"\n";
+        return type(QStringLiteral("UpdateHint"), "import QtQuick\nItem { visible: false; implicitWidth: 180; implicitHeight: 28 }\n")
+            && write(QStringLiteral("Theme.qml"), theme + "}\n")
+            && write(QStringLiteral("App.qml"), "pragma Singleton\nimport QtQuick\nQtObject { property bool reduceMotion: true; property string language: \"de\"\n"
+                                                "  function shortcutText(s) { return String(s) } }\n")
+            && write(QStringLiteral("qmldir"), m_qmldir);
+    }
+
+    struct Bar {
+        std::unique_ptr<QQmlEngine> engine;
+        std::unique_ptr<QObject> root;
+        QQuickWindow *win = nullptr;
+        QQuickItem *bar = nullptr;
+
+        QList<QQuickItem *> all() const
+        {
+            QList<QQuickItem *> out{bar};
+            for (qsizetype i = 0; i < out.size(); ++i) out << out.at(i)->childItems();
+            return out;
+        }
+        // Sichtbares Element, dessen Eigenschaft `key` mit `start` beginnt.
+        QQuickItem *with(const char *key, const QString &start) const
+        {
+            for (QQuickItem *i : all())
+                if (i->isVisible() && i->property(key).toString().startsWith(start)) return i;
+            return nullptr;
+        }
+        void click(QQuickItem *it, Qt::MouseButton b = Qt::LeftButton) const
+        {
+            QTest::mouseClick(win, b, {}, it->mapToScene(QPointF(it->width() / 2, it->height() / 2)).toPoint());
+        }
+    };
+    Bar load(const QByteArray &body, int width = 1400)
+    {
+        Bar b;
+        b.engine = std::make_unique<QQmlEngine>();
+        b.engine->addImportPath(m_dir.path());
+        QQmlComponent c(b.engine.get());
+        c.setData("import QtQuick\nimport QtQuick.Controls.Basic\nimport QTmux\nApplicationWindow { id: win; visible: true; height: 500; width: "
+                  + QByteArray::number(width) + "\n  property alias bar: bar\n" + body + "\n}\n", QUrl::fromLocalFile(m_dir.filePath(QStringLiteral("probe.qml"))));
+        b.root.reset(c.create());
+        if (!b.root) { qWarning().noquote() << c.errorString(); return b; }
+        b.win = qobject_cast<QQuickWindow *>(b.root.get());
+        b.bar = b.root->property("bar").value<QQuickItem *>();
+        if (!QTest::qWaitForWindowExposed(b.win)) qWarning() << "Fenster nicht belichtet";
+        return b;
+    }
+
+    // Zählt jedes eigene Signal „…Requested“ der Leiste; `take()` nennt, was seit dem letzten Mal kam.
+    class Told {
+        std::vector<std::unique_ptr<QSignalSpy>> m_spies;
+    public:
+        explicit Told(QObject *bar)
+        {
+            const QMetaObject *mo = bar->metaObject();
+            for (int i = 0; i < mo->methodCount(); ++i)
+                if (const QMetaMethod m = mo->method(i); m.methodType() == QMetaMethod::Signal && m.name().endsWith("Requested"))
+                    m_spies.push_back(std::make_unique<QSignalSpy>(bar, m));
+        }
+        QStringList take()
+        {
+            QStringList out;
+            for (auto &s : m_spies)
+                while (!s->isEmpty()) {
+                    const QVariantList args = s->takeFirst();
+                    QString t = QString::fromLatin1(s->signal()).section(u'(', 0, 0).chopped(9);   // ohne „Requested“
+                    if (!args.isEmpty() && args.first().typeId() == QMetaType::Int) t += u' ' + args.first().toString();
+                    out << t;
+                }
+            return out;
+        }
+        int count() const { return int(m_spies.size()); }
+    };
+
+    static QString english(const char *context, const char *source)
+    {
+        QTranslator en;
+        return en.load(QStringLiteral(QTMUX_EN_QM)) ? en.translate(context, source) : QStringLiteral("Katalog fehlt");
+    }
+};

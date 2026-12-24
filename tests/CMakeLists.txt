@@ -133,6 +133,25 @@ if(WIN32)
     set_target_properties(test_sidebarqml PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# QTMUX-204: Statusleiste und Kopfleiste (qml/bars/) im Attrappen-Modul: Schnittstelle, jeder Klick
+# meldet genau sein Signal, englische Texte der neuen Kontexte.
+foreach(bar statusbar headerbar)
+    qt_add_executable(test_${bar}qml tst_${bar}qml.cpp BarTestEnv.h)
+    target_compile_definitions(test_${bar}qml PRIVATE
+        QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/.."
+        QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
+    add_dependencies(test_${bar}qml release_translations)
+    target_link_libraries(test_${bar}qml PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+    qt_add_resources(test_${bar}qml "test_${bar}qml_icons" PREFIX "/icons"
+        BASE "${CMAKE_SOURCE_DIR}/resources/icons" FILES ${QTMUX_ICON_FILES})
+    add_test(NAME test_${bar}qml COMMAND test_${bar}qml)
+    set_tests_properties(test_${bar}qml PROPERTIES TIMEOUT 120 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    if(WIN32)
+        # Ohne Konsole ginge jede Zeile verloren (QTMUX-167, S7: „Failed“ ohne ein Wort).
+        set_target_properties(test_${bar}qml PROPERTIES WIN32_EXECUTABLE FALSE)
+    endif()
+endforeach()
+
 # QTMUX-167/172, Tranche 6: Dialoge „Projekt anlegen“ und „Rollensatz anlegen“ mit einer
 # Attrappe für RoleSetup, Tasten und englische Texte gegen die gebaute qtmux_en.qm.
 qt_add_executable(test_roledialogsqml tst_roledialogsqml.cpp)
