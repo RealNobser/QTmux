@@ -154,6 +154,11 @@ foreach(bar statusbar headerbar)
     endif()
 endforeach()
 
+# Die Kopfleiste mit breiten Zeichen: Was gemessen wird, muss auch dann zu dem passen, was dasteht.
+add_test(NAME test_headerbarqml_wide COMMAND test_headerbarqml)
+set_tests_properties(test_headerbarqml_wide PROPERTIES TIMEOUT 120
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_WIDE_FONT=12")
+
 # QTMUX-167/172, Tranche 6: Dialoge „Projekt anlegen“ und „Rollensatz anlegen“ mit einer
 # Attrappe für RoleSetup, Tasten und englische Texte gegen die gebaute qtmux_en.qm.
 qt_add_executable(test_roledialogsqml tst_roledialogsqml.cpp)

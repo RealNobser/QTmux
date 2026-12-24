@@ -9,6 +9,10 @@ import QTmux
 // Die Leiste zeigt nur und meldet: Zustand, Menüs, Dialoge, Modellaufrufe und die Liste der Befehle bleiben in
 // Main.qml, das sie in EINEM Block verdrahtet (QTMUX-204, wie qml/sidebar/Sidebar.qml). Der Update-Hinweis
 // spricht selbst mit `Updates`.
+//
+// Was bei dieser Breite dasteht und was im Mehr-Menü, sagt der Plan (`HeaderBarPlan`, Regeln in core/BarPlan.h,
+// Entwurf docs/design/kleines-fenster/README.md): Knöpfe weichen mit ihrer Gruppe und deren Trennlinie, das
+// Suchfeld wird erst schmaler und dann selbst zum Knopf.
 ToolBar {
     id: bar
 
@@ -24,10 +28,13 @@ ToolBar {
     property bool overviewOpen: false
     // Liefert die Befehle, frisch bei jedem Öffnen: [{title, sub, icon, keywords?, forOverview?, run}].
     property var commandSource: function() { return [] }
-    // Schon verdrahtet, noch nicht gezeigt (Entwurf docs/design/kleines-fenster/README.md):
     property bool mcpNetworkAccess: false
     property bool statusBarShown: true  // ist sie aus, steht „LAN“ am MCP-Knopf
     property string searchShortcutText
+    property var shortcutOf: function(action) { return "" }   // Kürzel einer Aktion, fertig zum Anzeigen
+    // Misst einen Text: (Text, Form) → Breite; Form „hint“ (Update-Hinweis) oder „lan“. Austauschbar, damit
+    // ein Test nicht von Schriften abhängt.
+    property var textWidth: function(text, form) { return bar.measured(text, form) }
 
     // --- Handlungen (Main.qml entscheidet) -------------------------------------------------
     signal newSessionRequested()
@@ -48,6 +55,7 @@ ToolBar {
     // --- Befehlssuche ----------------------------------------------------------------------
     readonly property bool paletteOpen: cmdPopup.visible
     readonly property Item searchField: cmdBar
+    readonly property Item moreButton: moreBtn
     // Explizit öffnen (nicht nur über onActiveFocusChanged) — sonst bleibt die Palette tot, wenn das
     // Feld nach einem Befehl noch den Fokus hat.
     function openPalette() { cmdInput.forceActiveFocus(); cmdInput.selectAll(); cmdPopup.openFor() }
@@ -56,9 +64,116 @@ ToolBar {
     // von icon und iconSrc; darum dieser Name und kein anderer.
     function iconSrc(name) { return "qrc:/icons/" + name + ".svg" }
 
+    // --- Plan ------------------------------------------------------------------------------
+    readonly property alias plan: rule.plan
+    readonly property alias step: rule.step
+    readonly property alias menu: moreMenu
+    readonly property string mcpState: !bar.mcpListening ? "off" : bar.mcpNetworkAccess ? "lan" : "local"
+    readonly property color mcpColor: bar.mcpState === "lan" ? Theme.warn : Theme.accent
+    function shows(key) { return bar.plan.shows ? bar.plan.shows[key] : true }
+    readonly property bool searchAsButton: bar.plan.searchAsButton === true
+    // Alles, wovon Breiten abhängen, in EINEM Wert; gemessen wird im Handler, nicht in dieser Bindung (Schleife,
+    // siehe StatusBar.qml).
+    readonly property var facts: ({
+        state: { mcp: bar.mcpState, vaultOpen: bar.vaultUnlocked, broadcast: bar.broadcastOn,
+                 statusBarHidden: !bar.statusBarShown, hint: updateHint.shown, hintClosable: updateHint.closable },
+        full: updateHint.fullText, short: updateHint.shortText, lan: qsTr("LAN"), measure: bar.textWidth
+    })
+    onFactsChanged: bar.measure()
+    Component.onCompleted: bar.measure()
+    function measure() {
+        const f = bar.facts
+        if (!f) return
+        const input = f.state
+        input.hintTextFull = Math.ceil(f.measure(f.full, "hint"))
+        input.hintTextShort = Math.ceil(f.measure(f.short, "hint"))
+        input.mcpLan = Math.max(62, Math.ceil(f.measure(f.lan, "lan")) + 36)   // Zeichen, Abstand, Rand
+        rule.input = input
+    }
+    function measured(text, form) {
+        const m = form === "lan" ? lanMetrics : hintMetrics
+        m.text = text
+        return m.advanceWidth
+    }
+    TextMetrics { id: hintMetrics; font.pixelSize: 12; font.weight: Font.Medium; font.features: { "tnum": 1 } }
+    TextMetrics { id: lanMetrics; font.pixelSize: 11; font.weight: Font.DemiBold }
+    HeaderBarPlan { id: rule; available: bar.visible ? bar.width : 0 }
+
+    // --- Knöpfe, die ins Mehr-Menü weichen können --------------------------------------------
+    // Name im Menü, ob er wirkt, und was er tut: eine Quelle für Leiste und Menü.
+    function buttonName(key) {
+        switch (key) {
+        case "ssh":          return qsTr("Neue SSH-Verbindung …")
+        case "serial":       return qsTr("Neue serielle Verbindung …")
+        case "connections":  return qsTr("Verbindungen verwalten …")
+        case "vault":        return qsTr("Secrets-Vault …")
+        case "closeSession": return qsTr("Session schließen")
+        case "splitH":       return qsTr("Nebeneinander teilen")
+        case "splitV":       return qsTr("Untereinander teilen")
+        case "broadcast":    return qsTr("Eingabe an alle Sessions")
+        case "mcp":          return qsTr("MCP-Server")
+        case "design":       return qsTr("Design umschalten")
+        case "about":        return qsTr("Über QTmux")
+        }
+        return ""
+    }
+    function buttonShortcut(key) {
+        const actions = { ssh: "actNewSsh", serial: "actNewSerial", connections: "actConnections", vault: "actVault",
+                          closeSession: "actCloseSession", splitH: "actSplitH", splitV: "actSplitV", broadcast: "actBroadcast",
+                          mcp: "actMcpToggle", design: "actToggleTheme", about: "actAbout" }
+        return bar.shortcutOf(actions[key])
+    }
+    // Bei offener Übersicht ist gesperrt, was auf ein verdecktes Terminal wirkte.
+    function buttonEnabled(key) {
+        if (key === "closeSession") return bar.hasSession && !bar.overviewOpen
+        return !bar.overviewOpen || (key !== "splitH" && key !== "splitV" && key !== "broadcast")
+    }
+    // Zustand in einem Wort; leer = aus.
+    function buttonState(key) {
+        return key === "vault" ? (bar.vaultUnlocked ? qsTr("offen") : "")
+             : key === "broadcast" ? (bar.broadcastOn ? qsTr("an") : "")
+             : key === "mcp" ? (bar.mcpState === "lan" ? qsTr("LAN") : bar.mcpState === "local" ? qsTr("an") : "") : ""
+    }
+    function act(key) {
+        if (!bar.buttonEnabled(key)) return
+        switch (key) {
+        case "ssh":          bar.sshRequested(); break
+        case "serial":       bar.serialRequested(); break
+        case "connections":  bar.connectionsRequested(); break
+        case "vault":        bar.vaultRequested(); break
+        case "closeSession": bar.closeRequested(); break
+        case "splitH":       bar.splitRequested(Qt.Horizontal); break
+        case "splitV":       bar.splitRequested(Qt.Vertical); break
+        case "broadcast":    bar.broadcastToggleRequested(); break
+        case "mcp":          bar.mcpToggleRequested(); break
+        case "design":       bar.themeToggleRequested(); break
+        case "about":        bar.aboutRequested(); break
+        }
+    }
+    component BarButton: IconToolButton {
+        id: btn
+        property string key                 // leer: Der Knopf bleibt immer
+        keepsFocus: true
+        visible: btn.key.length === 0 || bar.shows(btn.key)
+        enabled: bar.buttonEnabled(btn.key)
+        tip: bar.buttonName(btn.key)
+        onClicked: if (btn.key.length > 0) bar.act(btn.key)
+        Rectangle {                         // eingeschaltet: nicht nur an der Farbe zu sehen
+            objectName: "activeStroke"
+            visible: btn.active
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 1
+            width: 14; height: 2; radius: 1
+            color: btn.enabled ? btn.activeColor : Theme.border
+        }
+    }
+
     // Feste Höhe: das innen mit anchors.fill verankerte RowLayout liefert
     // sonst keine implizite Höhe, die ToolBar würde auf 0 kollabieren.
     height: 44
+    Accessible.role: Accessible.ToolBar
+    Accessible.name: qsTr("Kopfleiste")
     background: Rectangle {
         color: Theme.bgElevated
         Rectangle {
@@ -71,6 +186,7 @@ ToolBar {
     // ab; der Hinweis selbst ist rechts verankert und bleibt immer sichtbar
     // (Entwurf §8: „der Hinweis bleibt“).
     Item {
+        id: area
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
@@ -78,17 +194,20 @@ ToolBar {
         anchors.rightMargin: updateHint.visible ? 6 : 0
         clip: true
     RowLayout {
+        id: buttons
         anchors.fill: parent
         anchors.leftMargin: 8
         anchors.rightMargin: updateHint.visible ? 0 : 8
         spacing: 3
 
-        IconToolButton {
+        BarButton {
+            objectName: "tbNew"
             icon.source: bar.iconSrc("plus")
             tip: qsTr("Neue Session: %1").arg(bar.newTypeLabel)
             onClicked: bar.newSessionRequested()
         }
-        IconToolButton {
+        BarButton {
+            objectName: "tbType"
             icon.source: bar.iconSrc("caret-down")
             icon.width: 14; icon.height: 14
             implicitWidth: 22
@@ -96,84 +215,129 @@ ToolBar {
             onClicked: bar.typeMenuRequested(this)
         }
 
-        ToolSeparator {}
+        ToolSeparator { visible: bar.shows("connections") || bar.shows("vault") }
 
-        IconToolButton {
-            icon.source: bar.iconSrc("plugs")
-            tip: qsTr("Neue SSH-Verbindung …")
-            onClicked: bar.sshRequested()
-        }
-        IconToolButton {
-            icon.source: bar.iconSrc("usb")
-            tip: qsTr("Neue serielle Verbindung …")
-            onClicked: bar.serialRequested()
-        }
-        IconToolButton {
-            icon.source: bar.iconSrc("bookmark")
-            tip: qsTr("Verbindungen verwalten …")
-            onClicked: bar.connectionsRequested()
-        }
-        IconToolButton {
-            icon.source: bar.iconSrc("key")
-            active: bar.vaultUnlocked
-            tip: qsTr("Secrets-Vault …")
-            onClicked: bar.vaultRequested()
-        }
+        BarButton { key: "ssh"; objectName: "tbSsh"; icon.source: bar.iconSrc("plugs") }
+        BarButton { key: "serial"; objectName: "tbSerial"; icon.source: bar.iconSrc("usb") }
+        BarButton { key: "connections"; objectName: "tbConnections"; icon.source: bar.iconSrc("bookmark") }
+        BarButton { key: "vault"; objectName: "tbVault"; icon.source: bar.iconSrc("key"); active: bar.vaultUnlocked }
 
-        ToolSeparator {}
+        ToolSeparator { visible: bar.shows("closeSession") }
 
-        IconToolButton {
-            icon.source: bar.iconSrc("x")
-            objectName: "tbCloseSession"
-            tip: qsTr("Session schließen")
-            enabled: bar.hasSession && !bar.overviewOpen
-            onClicked: bar.closeRequested()
-        }
+        BarButton { key: "closeSession"; objectName: "tbCloseSession"; icon.source: bar.iconSrc("x") }
 
-        ToolSeparator {}
+        ToolSeparator { visible: bar.shows("splitH") }
 
-        IconToolButton {
-            icon.source: bar.iconSrc("split-h")
-            objectName: "tbSplitH"
-            tip: qsTr("Nebeneinander teilen")
-            enabled: !bar.overviewOpen
-            onClicked: bar.splitRequested(Qt.Horizontal)
-        }
-        IconToolButton {
-            icon.source: bar.iconSrc("split-v")
-            objectName: "tbSplitV"
-            tip: qsTr("Untereinander teilen")
-            enabled: !bar.overviewOpen
-            onClicked: bar.splitRequested(Qt.Vertical)
-        }
+        BarButton { key: "splitH"; objectName: "tbSplitH"; icon.source: bar.iconSrc("split-h") }
+        BarButton { key: "splitV"; objectName: "tbSplitV"; icon.source: bar.iconSrc("split-v") }
 
-        ToolSeparator {}
+        ToolSeparator { visible: bar.shows("broadcast") }
 
-        IconToolButton {
+        BarButton {
+            key: "broadcast"
             objectName: "tbBroadcast"
             icon.source: bar.iconSrc("broadcast-input")
-            enabled: !bar.overviewOpen
             active: bar.broadcastOn
             tip: bar.broadcastOn ? qsTr("Broadcast-Eingabe: an (an alle Sessions)")
                                        : qsTr("Eingabe an alle Sessions (Broadcast)")
-            onClicked: bar.broadcastToggleRequested()
         }
 
-        Item { Layout.fillWidth: true }   // linker Abstandhalter (zentriert das Feld)
+        // Platz des Suchfelds: alles, was übrig ist, das Feld steht in der Mitte.
+        Item {
+            id: searchSlot
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            BarButton {
+                objectName: "tbSearch"
+                visible: bar.searchAsButton
+                anchors.centerIn: parent
+                icon.source: bar.iconSrc("command")
+                icon.width: 16; icon.height: 16
+                tip: bar.searchShortcutText.length > 0 ? qsTr("Befehl suchen … (%1)").arg(bar.searchShortcutText)
+                                                       : qsTr("Befehl suchen …")
+                background: Rectangle { radius: 6; color: Theme.bgMain; border.width: 1; border.color: Theme.border }
+                onClicked: bar.openPalette()
+            }
+        }
+
+        BarButton {
+            key: "design"
+            objectName: "tbDesign"
+            icon.source: Theme.dark ? bar.iconSrc("sun") : bar.iconSrc("moon")
+            tip: Theme.dark ? qsTr("Helles Design") : qsTr("Dunkles Design")
+        }
+        BarButton {
+            key: "mcp"
+            objectName: "tbMcp"
+            icon.source: bar.iconSrc("broadcast")
+            active: bar.mcpListening
+            activeColor: bar.mcpColor
+            tip: bar.mcpListening ? qsTr("MCP-Server: an (%1:%2)").arg(bar.mcpAddress).arg(bar.mcpPort)
+                               : qsTr("MCP-Server: aus")
+            // Ohne Statusleiste steht hier, dass er aus dem Netz erreichbar ist.
+            text: qsTr("LAN")
+            display: bar.plan.mcpLabel === true ? AbstractButton.TextBesideIcon : AbstractButton.IconOnly
+            font.pixelSize: 11
+            font.weight: Font.DemiBold
+            spacing: 4
+            palette.windowText: Theme.textBright
+            implicitWidth: bar.plan.mcpLabel === true ? rule.input.mcpLan : 36
+        }
+        BarButton {
+            objectName: "tbSettings"
+            icon.source: bar.iconSrc("gear")
+            tip: qsTr("Einstellungen …")
+            onClicked: bar.settingsRequested()
+        }
+        BarButton { key: "about"; objectName: "tbAbout"; icon.source: bar.iconSrc("info") }
+        BarButton {
+            id: moreBtn
+            objectName: "tbMore"
+            visible: bar.plan.more === true
+            readonly property string dot: bar.plan.dot || "none"
+            // Welche eingeschalteten Knöpfe darin liegen, sagt auch der vorgelesene Name.
+            readonly property var inside: ["vault", "broadcast", "mcp"].filter(k => !bar.shows(k) && (k !== "mcp" || bar.mcpState === "lan")
+                                                                                    && bar.buttonState(k).length > 0)
+            icon.source: bar.iconSrc("dots-three-bold")
+            tip: moreMenu.visible ? "" : fullName
+            readonly property string fullName: dot === "none" ? qsTr("Weitere Knöpfe")
+                : qsTr("Weitere Knöpfe, darin aktiv: %1").arg(inside.map(k => bar.buttonName(k)).join(", "))
+            Accessible.role: Accessible.ButtonMenu
+            Accessible.name: fullName
+            onClicked: moreMenu.toggle(moreBtn.activeFocus)   // Leertaste; ein Mausklick gibt ihm keinen Fokus
+            Keys.onReturnPressed: moreMenu.toggle(true)
+            Keys.onEnterPressed: moreMenu.toggle(true)
+            Rectangle {
+                objectName: "moreDot"
+                visible: moreBtn.dot !== "none"
+                anchors.right: parent.right
+                anchors.rightMargin: 5
+                y: 4
+                width: 7; height: 7; radius: 3.5
+                border.width: 1.5
+                border.color: Theme.bgElevated
+                color: moreBtn.dot === "warn" ? Theme.warn : Theme.accent
+            }
+            HeaderMenu {
+                id: moreMenu
+                host: bar
+                more: moreBtn
+            }
+        }
+    }
 
         // --- Dauerhaftes Such-/Befehlsfeld (VSCode-Stil) -----------------
-        // Immer sichtbar; bei Fokus (Klick oder Strg/Cmd+K) klappt darunter
+        // Bei Fokus (Klick oder Strg/Cmd+K) klappt darunter
         // die Befehlsliste (cmdPopup) auf. Tippen filtert, ↑/↓ wählt, Enter führt aus.
         Rectangle {
             id: cmdBar
-            Layout.preferredWidth: 340
-            Layout.maximumWidth: 340
-            // Darf schmaler werden, damit die Knöpfe rechts neben dem Update-Hinweis
-            // Platz behalten (sonst schnitte die Leiste sie bei 1100 px ab).
-            Layout.minimumWidth: 140
-            Layout.fillWidth: true
-            Layout.preferredHeight: 28
-            Layout.alignment: Qt.AlignVCenter
+            // 🔑 Dasselbe Feld in jeder Stufe: an seinem Platz in der Reihe oder, wenn dort nur der Knopf steht,
+            // offen über den Nachbarn. Es liegt darum neben der Reihe, nicht in ihr.
+            visible: !bar.searchAsButton || cmdInput.activeFocus
+            width: bar.searchAsButton ? Math.min(340, area.width - 16) : bar.plan.searchWidth || 340
+            height: 28
+            x: Math.max(8, Math.min(area.width - width - 8, buttons.x + searchSlot.x + (searchSlot.width - width) / 2))
+            y: (area.height - height) / 2
             radius: 6
             color: Theme.bgMain
             border.color: cmdInput.activeFocus ? Theme.accent : Theme.border
@@ -208,9 +372,11 @@ ToolBar {
                 TextField {
                     id: cmdInput
                     objectName: "cmdInput"
+                    activeFocusOnTab: false        // Klick oder Kürzel; Tab gehört dem Programm bzw. der Übersicht
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignVCenter
-                    placeholderText: qsTr("Befehl suchen …")
+                    placeholderText: bar.plan.searchShortText === true && !bar.searchAsButton ? qsTr("Suchen …") : qsTr("Befehl suchen …")
+                    Accessible.name: qsTr("Befehl suchen …")
                     font.pixelSize: 12
                     color: Theme.textBright
                     placeholderTextColor: Theme.textDim
@@ -235,7 +401,7 @@ ToolBar {
                 // Tastenkürzel-Hinweis.
                 Text {
                     textFormat: Text.PlainText
-                    text: Qt.platform.os === "osx" ? "⌘K" : "Ctrl+K"
+                    text: bar.searchShortcutText
                     color: Theme.textDim
                     font.pixelSize: 10
                     Layout.alignment: Qt.AlignVCenter
@@ -250,6 +416,7 @@ ToolBar {
                 y: cmdBar.height + 4
                 x: 0
                 width: 420
+                margins: 4             // ragt im schmalen Fenster nicht hinaus
                 padding: 4
                 focus: false           // Textfeld behält den Fokus
                 // Ein Klick daneben schließt sie, bevor er wirkt; ein neues Fenster aus der
@@ -295,15 +462,16 @@ ToolBar {
                     if (!visible) open()
                 }
 
-                // Markierten Befehl ausführen: erst schließen + Feld leeren, dann
+                // Markierten Befehl ausführen: erst Feld leeren + schließen, dann
                 // via Qt.callLater ausführen (damit Folge-Dialoge nicht verdeckt werden).
                 function runCurrent() {
                     if (cmdList.currentIndex < 0 || cmdList.currentIndex >= filtered.length) return
                     var cmd = filtered[cmdList.currentIndex]
                     // Stammt die Liste noch aus der Zeit vor der Übersicht, gilt sie nicht.
                     if (bar.overviewOpen && !cmd.forOverview) { openFor(); return }
-                    close()
+                    // In dieser Reihenfolge: Bei geschlossener Liste öffnet jede Textänderung sie neu.
                     cmdInput.text = ""
+                    close()
                     // Fokus zurück ins Terminal → Feld-Status ist sauber „unfokussiert",
                     // sodass das nächste Cmd+K / der nächste Klick zuverlässig öffnet.
                     bar.leaveRequested()
@@ -398,32 +566,6 @@ ToolBar {
                 }
             }
         }
-
-        Item { Layout.fillWidth: true }   // rechter Abstandhalter (zentriert das Feld)
-
-        IconToolButton {
-            icon.source: Theme.dark ? bar.iconSrc("sun") : bar.iconSrc("moon")
-            tip: Theme.dark ? qsTr("Helles Design") : qsTr("Dunkles Design")
-            onClicked: bar.themeToggleRequested()
-        }
-        IconToolButton {
-            icon.source: bar.iconSrc("broadcast")
-            active: bar.mcpListening
-            tip: bar.mcpListening ? qsTr("MCP-Server: an (%1:%2)").arg(bar.mcpAddress).arg(bar.mcpPort)
-                               : qsTr("MCP-Server: aus")
-            onClicked: bar.mcpToggleRequested()
-        }
-        IconToolButton {
-            icon.source: bar.iconSrc("gear")
-            tip: qsTr("Einstellungen …")
-            onClicked: bar.settingsRequested()
-        }
-        IconToolButton {
-            icon.source: bar.iconSrc("info")
-            tip: qsTr("Über QTmux")
-            onClicked: bar.aboutRequested()
-        }
-    }
     }
     // Hinweis des Update-Ablaufs (Entwurf §8). Der Entwurf setzt ihn ans rechte
     // Ende einer Tab-Leiste über dem Terminal; QTmux hat keine — seine
@@ -432,6 +574,7 @@ ToolBar {
     // abschaltbare Statusleiste), nie über dem Terminal, schiebt nichts weg.
     UpdateHint {
         id: updateHint
+        form: bar.plan.hint === "short" || bar.plan.hint === "icon" ? bar.plan.hint : "full"
         anchors.right: parent.right
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter

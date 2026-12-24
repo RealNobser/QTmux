@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QMetaMethod>
 #include <QQmlComponent>
+#include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -59,7 +60,9 @@ public:
         for (const char *c : {"accent", "accentText", "bgElevated", "bgSidebar", "bgMain", "border", "danger", "menuIcon", "muted", "ok",
                               "sidebarHover", "sidebarSelected", "textBright", "textDim", "warn"})
             theme += QByteArray("  property color ") + c + ": \"#" + (QByteArray(c).toHex() + "00").left(6) + "\"\n";
-        return type(QStringLiteral("UpdateHint"), "import QtQuick\nItem { visible: false; implicitWidth: 180; implicitHeight: 28 }\n")
+        return (ui.contains(QStringLiteral("UpdateHint"))
+                || type(QStringLiteral("UpdateHint"), "import QtQuick\nItem { visible: false; implicitWidth: 180; implicitHeight: 28 }\n"))
+            && type(QStringLiteral("UpdateIcon"), "import QtQuick\nItem { property string name; property color color; property int size: 14; implicitWidth: size; implicitHeight: size }\n")
             && write(QStringLiteral("Theme.qml"), theme + "}\n")
             && write(QStringLiteral("App.qml"), "pragma Singleton\nimport QtQuick\nQtObject { property bool reduceMotion: true; property string language: \"de\"\n"
                                                 "  function shortcutText(s) { return String(s) } }\n")
@@ -68,6 +71,7 @@ public:
 
     struct Bar {
         std::unique_ptr<QQmlEngine> engine;
+        std::unique_ptr<QObject> updates;   // Attrappe für `Updates`: Angaben setzen, Klicks zählen
         std::unique_ptr<QObject> root;
         QQuickWindow *win = nullptr;
         QQuickItem *bar = nullptr;
@@ -95,6 +99,11 @@ public:
         Bar b;
         b.engine = std::make_unique<QQmlEngine>();
         b.engine->addImportPath(m_dir.path());
+        QQmlComponent u(b.engine.get());
+        u.setData("import QtQml\nQtObject { property var flow: ({ hint: {}, view: {} }); property string told\n"
+                  "  function openFromHint() { told += \"auf \" }\n  function dismissHint() { told += \"weg \" } }\n", QUrl());
+        b.updates.reset(u.create());
+        b.engine->rootContext()->setContextProperty(QStringLiteral("Updates"), b.updates.get());
         QQmlComponent c(b.engine.get());
         c.setData("import QtQuick\nimport QtQuick.Controls.Basic\nimport QTmux\nApplicationWindow { id: win; visible: true; height: 500; width: "
                   + QByteArray::number(width) + "\n  property alias bar: bar\n" + body + "\n}\n", QUrl::fromLocalFile(m_dir.filePath(QStringLiteral("probe.qml"))));
