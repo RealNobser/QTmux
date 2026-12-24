@@ -725,8 +725,13 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   verwickelten (Verzweigung, Pipeline) bleibt es beim alten Verhalten. 🔑 Im Zweifel wird gemeldet: Einer Shell, die
   fälschlich als wartend gilt, tippt die Warteschlange Text in das laufende Programm. 🔑 Das Ende von `PROMPT_COMMAND` und sein
   Typ (Text oder Liste) gehören dem Anwender: Manche Werkzeuge müssen dort die Letzten sein oder richten sich nach dem Typ.
-  Grenzen: unter 3.2 eine mit `bind -x` gebundene Taste (meldet einen Start) und ein getippter Befehl, der wörtlich einem
-  Eintrag gleicht (meldet keinen); ab 4.4 vermutlich eine im Editor bearbeitete Zeile (keiner). Test `test_bashintegration`.
+  🔴 Der Trap schreibt ans Terminal (`/dev/tty`), nie auf die Standardausgabe: In `for …; done > datei` ist das schon die Datei
+  des Anwenders. Bis 1.12.1 standen dort unsere Steuerzeichen (gemessen an 3.2). Er meldet einmal je Prompt.
+  Einen Start melden vor 4.4 auch: Einträge mit Verzweigung, Pipeline oder Umleitung, eine mit `bind -x` gebundene Taste, mit
+  `set -T` die Vervollständigung mit Tab. Keinen melden vor 4.4: ein getippter Befehl, der wörtlich einem Eintrag gleicht, eine
+  getippte Unter-Shell `( … )` und jede Shell, in der der Anwender schon einen DEBUG-Trap hat (seiner bleibt). Keinen melden ab
+  4.4: wenn ein Werkzeug hinter uns `PS0` bei jedem Prompt neu setzt (einmal überschrieben heilt es von selbst), und vermutlich
+  eine im Editor bearbeitete Zeile. Test `test_bashintegration`.
 - **Agent-Awareness:** OSC 133 (Prompt-Marker → Activity-Ring), OSC 9/777 (Notify),
   OSC 9;4 (Progress-Balken), Bell → Attention-Pulse (blau); MCP-Controller-Tab rot.
   🔑 **Reduzierte Bewegung (QTMUX-47):** `App.reduceMotion` (AppController, beim Start

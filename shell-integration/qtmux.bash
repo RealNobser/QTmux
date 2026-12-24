@@ -41,6 +41,7 @@ _qtmux_prompt() {
     printf '\e]133;A\a'              # neue Prompt beginnt
     _qtmux_cwd                       # Arbeitsverzeichnis melden (OSC 7)
     _qtmux_ps0                       # hat jemand PS0 neu gesetzt?
+    _qtmux_armed=1                   # der nächste Befehl des Menschen meldet einen Start
     return "$exit"                   # was dahinter in PROMPT_COMMAND steht, sieht den Code des Befehls
 }
 
@@ -59,26 +60,30 @@ _qtmux_ps0() {
 # Semikolon und Zeilenumbruch, als Text; ausgewertet wird davon nichts.
 # Im Zweifel wird gemeldet: Fälschlich beschäftigt ist lästig, aber einer fälschlich wartenden Shell schickt die Warteschlange Text
 # in das laufende Programm. Grenzen:
-#   - Verwickeltes in PROMPT_COMMAND (Verzweigung, Pipeline, Semikolon in einer Zeichenkette) meldet einen Start, ebenso ein mit
-#     `bind -x` an eine Taste gebundener Befehl.
+#   - Einen Start meldet weiter: Verwickeltes in PROMPT_COMMAND (Verzweigung, Pipeline, Umleitung, Semikolon in einer Zeichenkette),
+#     ein mit `bind -x` an eine Taste gebundener Befehl und, mit `set -T`, die Vervollständigung mit Tab.
 #   - Tippt der Mensch wörtlich ein solches Stück, bleibt die Meldung aus.
+#   - Hat der Anwender schon einen DEBUG-Trap, stellt bash ihn nach dem Lesen dieser Datei wieder her, und es kommt nie eine
+#     Meldung. Ebenso nicht für eine getippte Unter-Shell `( … )`.
 _qtmux_preexec() {
-    local nl=$'\n' tab=$'\t'
-    ((BASH_SUBSHELL == 0)) || return 0      # sonst stünde die Meldung in der Ausgabe von $(…)
+    local nl=$'\n' piece
+    [ -n "$_qtmux_armed" ] || return 0      # eine Meldung je Prompt genügt
+    ((BASH_SUBSHELL == 0)) || return 0      # $(…) im Prompt ist kein Befehl, und abschalten könnte die Unter-Shell hier nichts
     if [ "${PROMPT_COMMAND-}" != "$_qtmux_seen" ]; then
         _qtmux_seen=${PROMPT_COMMAND-}
-        _qtmux_own=$nl${_qtmux_seen//;/$nl}$nl
-        _qtmux_own=${_qtmux_own//$tab/ }
-        while case "$_qtmux_own" in *"$nl "* | *" $nl"*) ;; *) false ;; esac; do
-            _qtmux_own=${_qtmux_own//$nl /$nl}
-            _qtmux_own=${_qtmux_own// $nl/$nl}
-        done
+        _qtmux_own=$nl
+        while IFS=$' \t' read -r piece; do _qtmux_own+=$piece$nl; done <<< "${_qtmux_seen//;/$nl}"
     fi
     case "$_qtmux_own" in *"$nl$BASH_COMMAND$nl"*) return 0 ;; esac
     # Mit `set -T` oder extdebug läuft der Trap auch in Funktionen: nicht für eine, die PROMPT_COMMAND aufrief.
-    local outer=${FUNCNAME[${#FUNCNAME[@]} - 1]}
-    case "$_qtmux_own" in *"$nl$outer$nl"* | *"$nl$outer "*) return 0 ;; esac
-    printf '\e]133;C\a'
+    local outer=${FUNCNAME[${#FUNCNAME[@]} - 1]-}
+    if [ -n "$outer" ]; then
+        case "$_qtmux_own" in *"$nl$outer$nl"* | *"$nl$outer "*) return 0 ;; esac
+    fi
+    _qtmux_armed=
+    # Ans Terminal, nie an die Standardausgabe: In `for …; done > datei` ist das schon die Datei des Anwenders. Ohne Terminal keine
+    # Meldung.
+    { printf '\e]133;C\a' > /dev/tty; } 2> /dev/null
     return 0
 }
 
@@ -94,7 +99,7 @@ case $- in
         if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404)); then
             _qtmux_ps0
         else
-            _qtmux_seen= _qtmux_own=
+            _qtmux_seen= _qtmux_own= _qtmux_armed=
             trap _qtmux_preexec DEBUG
         fi
         ;;

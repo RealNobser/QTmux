@@ -33,22 +33,33 @@ class TestBashIntegration : public QObject {
     {
         return {QStringLiteral("--noprofile"), QStringLiteral("--rcfile"), rc, QStringLiteral("-i")};
     }
-    /// Alles, was die Shell zu diesen Eingaben schreibt, Meldungen und Fehler in der Reihenfolge ihrer Ausgabe.
-    QString run(const QByteArray &rcText, const QByteArray &input)
+    /// Alles, was die Shell zu diesen Eingaben ans Terminal schreibt. Die letzte beendet sie.
+    QString run(const QByteArray &rcText, const QByteArray &input, const QByteArray &prompt = "133;A")
     {
-        QProcess p;
-        p.setProcessChannelMode(QProcess::MergedChannels);
-        p.start(QStringLiteral("/bin/bash"), arguments(writeRc(rcText)));
-        p.write(input);
-        p.closeWriteChannel();
-        if (!p.waitForFinished(20000)) return QStringLiteral("(lief nicht zu Ende)");
-        return QString::fromUtf8(p.readAll());
+        PtyBackend pty;
+        QByteArray out;
+        connect(&pty, &ITerminalBackend::dataReceived, this, [&](const QByteArray &d) { out += d; });
+        pty.setProgram(QStringLiteral("/bin/bash"));
+        pty.setArguments(arguments(writeRc(rcText)));
+        pty.start(200, 24);
+        // Erst am Prompt tippen: Vorher zeigt das Terminal die Zeilen selbst an, mitten in der Ausgabe.
+        const auto prompts = [&] { return out.count(prompt); };
+        const auto lines = input.split('\n');
+        for (const QByteArray &line : lines.first(lines.size() - 1)) {
+            const auto before = prompts();
+            if (!QTest::qWaitFor([&] { return prompts() > 0; }, 20000)) break;
+            QTest::qWait(30);
+            pty.write(line + '\r');
+            if (!QTest::qWaitFor([&] { return prompts() > before || pty.state() == BackendState::Closed; }, 20000)) break;
+        }
+        if (!QTest::qWaitFor([&] { return pty.state() == BackendState::Closed; }, 20000)) return QStringLiteral("(lief nicht zu Ende)") + QString::fromUtf8(out);
+        return QString::fromUtf8(out);
     }
     /// Nur die Meldungen und die genannten Wörter.
     static QString order(const QString &out, const QString &words = QStringLiteral("eins|ZWEITER"))
     {
         QString o;
-        const QRegularExpression mark(QStringLiteral("\033\\]133;([^\007]*)\007|(?:^|(?<=[\\n\007\\]]))(%1)").arg(words), QRegularExpression::MultilineOption);
+        const QRegularExpression mark(QStringLiteral("\033\\]133;([^\007]*)\007|(?:^|(?<=[\\r\\n\007\\]]))(%1)").arg(words), QRegularExpression::MultilineOption);
         for (auto it = mark.globalMatch(out); it.hasNext();) {
             const auto m = it.next();
             o += (m.captured(1).isEmpty() ? m.captured(2) : m.captured(1)) + QLatin1Char(' ');
@@ -100,20 +111,18 @@ private slots:
             QCOMPARE(o.count(QStringLiteral("ZWEITER ")), m_version >= 501 ? 4 : 0);
             o.remove(QStringLiteral("ZWEITER "));
         }
-        // Vor dem ersten Prompt meldet die alte bash noch die Zeilen der .bashrc selbst. Ein Werkzeug vor unserem Eintrag bestimmt
-        // den Code hinter D.
-        QVERIFY2(QRegularExpression(QStringLiteral("^(C )*D;0 A C eins D;0 A C D;\\d A D;\\d A C $")).match(o).hasMatch(), qPrintable(o));
+        // Ein Werkzeug vor unserem Eintrag bestimmt den Code hinter D.
+        QVERIFY2(QRegularExpression(QStringLiteral("^D;0 A C eins D;0 A C D;\\d A D;\\d A C $")).match(o).hasMatch(), qPrintable(o));
         if (!after.contains("; $PROMPT_COMMAND")) QVERIFY2(o.contains(QStringLiteral("eins D;0 A C D;1 A D;1 A")), qPrintable(o));
-        if (m_version >= 404) QVERIFY2(o.startsWith(QLatin1Char('D')), qPrintable(o));
     }
 
     /// Was sich nicht als einfacher Eintrag lesen lässt, meldet vor bash 4.4 am Prompt weiter einen Start. Gewollt: Lieber gilt die
-    /// Shell fälschlich als beschäftigt, als dass ein laufender Befehl als Wartezeit gilt. Der getippte Befehl meldet sich immer.
+    /// Shell fälschlich als beschäftigt, als dass ein laufender Befehl als Wartezeit gilt. 
     void aTangledEntryCountsAsACommand()
     {
         const QString o = order(run("PROMPT_COMMAND='if [ -n \"$HOME\" ]; then history -a; fi; true && test 1 -lt 2'\nsource \"$QTMUX_FILE\"\n", "echo eins\n\nexit\n"));
-        const QString after = m_version >= 404 ? QStringLiteral("D;0 A ") : QStringLiteral("D;0 A (C )+");
-        QVERIFY2(QRegularExpression(QStringLiteral("^(C )*%1C eins %1%1C $").arg(after)).match(o).hasMatch(), qPrintable(o));
+        // Eine Meldung je Prompt: Den getippten Befehl deckt sie mit ab, QTmux hält die Shell bis zum nächsten D für beschäftigt.
+        QCOMPARE(o, m_version >= 404 ? QStringLiteral("D;0 A C eins D;0 A D;0 A C ") : QStringLiteral("D;0 A C eins D;0 A C D;0 A C "));
     }
 
     /// Aus PROMPT_COMMAND läuft durch uns nichts, was die Shell allein nicht liefe: Diesen Eintrag verwirft sie als Syntaxfehler.
@@ -121,7 +130,7 @@ private slots:
     {
         const QByteArray made = m_dir.path().toUtf8() + "/angelegt";
         const QByteArray entry = "_qtmux_body() { echo MEINE; }\nPROMPT_COMMAND=':; }; echo x > \"" + made + "\"; { :'\n";
-        const QString out = run(entry + "source \"$QTMUX_FILE\"\n", "echo eins\n_qtmux_body\nexit\n");
+        const QString out = run(entry + "source \"$QTMUX_FILE\"\n", "echo eins\n_qtmux_body\nexit\n", "$ ");       // unser Eintrag fällt mit weg
         QVERIFY(!QFileInfo::exists(QString::fromUtf8(made)));
         QVERIFY2(out.contains(QStringLiteral("MEINE")), qPrintable(out));
     }
@@ -133,6 +142,76 @@ private slots:
         const QString out = run("source \"$QTMUX_FILE\"\n", "PS0='[neu]'\necho eins\nexit\n");
         QCOMPARE(order(out), QStringLiteral("D;0 A C D;0 A C eins D;0 A C "));
         QCOMPARE(out.count(QStringLiteral("\033]133;C\007[neu]")), 2);
+    }
+
+    /// Setzt ein Werkzeug hinter uns PS0 bei JEDEM Prompt, kommt ab bash 4.4 nie ein Start. Bekannte Grenze, hier festgehalten und
+    /// nicht gewünscht.
+    void aToolThatSetsPs0EveryTimeHidesTheStart()
+    {
+        const QString o = order(run("w() { PS0='[neu]'; }\nPROMPT_COMMAND=w\nsource \"$QTMUX_FILE\"\n", "echo eins\nexit\n"));
+        QCOMPARE(o, m_version >= 404 ? QStringLiteral("D;0 A eins D;0 A ") : QStringLiteral("D;0 A C eins D;0 A C "));
+    }
+
+    /// Was ein Befehl in eine Datei schreibt, ist genau seine Ausgabe. Der Trap der alten bash läuft in zusammengesetzten Befehlen erst
+    /// nach der Umleitung, seine Standardausgabe ist dann schon die Datei. Der Start wird trotzdem gemeldet, einmal.
+    void redirectedOutputStaysClean_data()
+    {
+        QTest::addColumn<QByteArray>("setup");
+        QTest::addColumn<QByteArray>("command");    // Ausgabe nach $OUT
+        QTest::addColumn<QByteArray>("content");
+        const QByteArray none, traced("set -T\n"), debug("shopt -s extdebug\n"), f("f() { echo a; echo b; }\n");
+        QTest::newRow("for") << none << QByteArray("for x in a b; do echo \"$x\"; done > \"$OUT\"") << QByteArray("a\nb\n");
+        QTest::newRow("Klammer") << none << QByteArray("{ echo a; echo b; } > \"$OUT\"") << QByteArray("a\nb\n");
+        QTest::newRow("gelesene Datei") << none << QByteArray(". \"$SCRIPT\" > \"$OUT\"") << QByteArray("a\nb\n");
+        QTest::newRow("eval") << none << QByteArray("eval 'echo a' > \"$OUT\"") << QByteArray("a\n");
+        QTest::newRow("einfach") << none << QByteArray("echo a > \"$OUT\"") << QByteArray("a\n");
+        QTest::newRow("Pipe") << none << QByteArray("{ echo a; echo b; } | cat > \"$OUT\"") << QByteArray("a\nb\n");
+        QTest::newRow("while") << none << QByteArray("while read x; do echo \"$x\"; done < \"$IN\" > \"$OUT\"") << QByteArray("a\nb\n");
+        QTest::newRow("if") << none << QByteArray("if true; then echo a; fi > \"$OUT\"") << QByteArray("a\n");
+        QTest::newRow("Ersetzung") << none << QByteArray("x=$(for i in a b; do echo $i; done); printf '%s' \"$x\" > \"$OUT\"") << QByteArray("a\nb");
+        QTest::newRow("Funktion, set -T") << QByteArray(f + traced) << QByteArray("f > \"$OUT\"") << QByteArray("a\nb\n");
+        QTest::newRow("Funktion, extdebug") << QByteArray(f + debug) << QByteArray("f > \"$OUT\"") << QByteArray("a\nb\n");
+        QTest::newRow("gelesene Datei, set -T") << traced << QByteArray(". \"$SCRIPT\" > \"$OUT\"") << QByteArray("a\nb\n");
+        QTest::newRow("Ersetzung, set -T") << traced << QByteArray("x=$(for i in a b; do echo $i; done); printf '%s' \"$x\" > \"$OUT\"") << QByteArray("a\nb");
+    }
+    void redirectedOutputStaysClean()
+    {
+        QFETCH(QByteArray, setup);
+        QFETCH(QByteArray, command);
+        QFETCH(QByteArray, content);
+        const auto put = [&](const char *name, const char *text) { QFile f(m_dir.filePath(QString::fromLatin1(name))); return f.open(QIODevice::WriteOnly) && f.write(text) > 0; };
+        QVERIFY(put("skript", "echo a\necho b\n") && put("ein", "a\nb\n"));
+        const QString file = m_dir.filePath(QStringLiteral("aus"));
+        QFile::remove(file);
+        const QByteArray dir = m_dir.path().toUtf8();
+        const QString o = order(run("OUT='" + dir + "/aus' IN='" + dir + "/ein' SCRIPT='" + dir + "/skript'\nsource \"$QTMUX_FILE\"\n" + setup, command + "\nexit\n"));
+        QFile f(file);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.read(4096), content);
+        QCOMPARE(o, QStringLiteral("D;0 A C D;0 A C "));
+    }
+
+    /// Ein leeres Stück in PROMPT_COMMAND trifft keinen Befehl, auch wenn die Shell FUNCNAME nicht mehr kennt.
+    void anEmptyPieceHidesNothing()
+    {
+        const QString o = order(run("source \"$QTMUX_FILE\"\nPROMPT_COMMAND=\"$PROMPT_COMMAND; ;\"\nPROMPT_COMMAND=${PROMPT_COMMAND/; ;/$'\\n\\n'}\nunset FUNCNAME\n", "echo eins\nexit\n"));
+        QCOMPARE(o, QStringLiteral("D;0 A C eins D;0 A C "));
+    }
+
+    /// Eine getippte Unter-Shell löst den Trap der alten bash nicht aus: kein Start. Das war immer so.
+    void aTypedSubshell()
+    {
+        const QString o = order(run("source \"$QTMUX_FILE\"\n", "( echo eins )\nexit\n"));
+        QCOMPARE(o, m_version >= 404 ? QStringLiteral("D;0 A C eins D;0 A C ") : QStringLiteral("D;0 A eins D;0 A C "));
+    }
+
+    /// Ein DEBUG-Trap, den der Anwender schon hat, bleibt in jeder bash: Die alte stellt ihn nach dem Lesen unserer Datei wieder her.
+    /// Dort meldet dann niemand einen Start.
+    void anExistingDebugTrap()
+    {
+        const QString out = run("trap 'echo \"[trap]\"' DEBUG\nsource \"$QTMUX_FILE\"\n", "echo eins\nexit\n");
+        QCOMPARE(out.mid(out.indexOf(QStringLiteral("133;A"))).contains(QStringLiteral("[trap]")), true);
+        QCOMPARE(order(out).count(QStringLiteral("C ")), m_version >= 404 ? 2 : 0);
     }
 
     /// Die Ausgabe von $(…) gehört dem Anwender, auch wenn der Trap in Unter-Shells läuft.
@@ -211,7 +290,7 @@ PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND$'\n'}"$'bp_trap=$(trap -p DEBU
     {
         QFETCH(QByteArray, before);
         QFETCH(bool, list);
-        // TYP'' statt TYP: Ohne Terminal zeigt bash auch die Eingabe.
+        // TYP'' statt TYP: Im Terminal steht auch die Eingabe.
         const QByteArray look = "case $(declare -p PROMPT_COMMAND) in 'declare -a'*) echo TYP''=liste ;; *) echo TYP''=text ;; esac\n";
         const QString out = run(before + "source \"$QTMUX_FILE\"\n" + look, look + ":\n" + look + "exit\n");
         QCOMPARE(out.count(QStringLiteral("TYP=liste")), list ? 3 : 0);
@@ -223,7 +302,7 @@ PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND$'\n'}"$'bp_trap=$(trap -p DEBU
         const QByteArray tool = "x() { :; }\ncase $(declare -p PROMPT_COMMAND) in\n'declare -a'*) PROMPT_COMMAND=(x \"${PROMPT_COMMAND[@]}\") ;;\n"
                                 "*) PROMPT_COMMAND=\"x${PROMPT_COMMAND:+;$PROMPT_COMMAND}\" ;;\nesac\n";
         const QString o = order(run("source \"$QTMUX_FILE\"\n" + tool, "echo eins\n\nexit\n"));
-        QVERIFY2(QRegularExpression(QStringLiteral("^(C )*D;0 A C eins D;0 A D;0 A C $")).match(o).hasMatch(), qPrintable(o));
+        QVERIFY2(QRegularExpression(QStringLiteral("^D;0 A C eins D;0 A D;0 A C $")).match(o).hasMatch(), qPrintable(o));
     }
 
     /// Der Anwender sieht den Code seines Befehls, in PROMPT_COMMAND hinter uns und im Prompt.
