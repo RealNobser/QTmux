@@ -719,6 +719,14 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Settings-Bindung zu umgehen.
   🔑 `FileDialog.selectedFile` ist **kein Namensvorschlag**: ein nicht existierender Pfad
   erzeugt „Cannot set … because it doesn't exist". Stattdessen `defaultSuffix` + `currentFolder`.
+- **bash: wann ein Befehl beginnt (QTMUX-207).** Bis 1.12.1 meldete `qtmux.bash` auch die Befehle aus dem `PROMPT_COMMAND` des
+  Anwenders als Start; die wartende Shell galt als beschäftigt. Ab bash 4.4 meldet jetzt `PS0`, also nur eine eingegebene
+  Zeile. Davor (macOS: 3.2) vergleicht der DEBUG-Trap mit den einfachen Einträgen in `PROMPT_COMMAND`, als Text; bei
+  verwickelten (Verzweigung, Pipeline) bleibt es beim alten Verhalten. 🔑 Im Zweifel wird gemeldet: Einer Shell, die
+  fälschlich als wartend gilt, tippt die Warteschlange Text in das laufende Programm. 🔑 Das Ende von `PROMPT_COMMAND` und sein
+  Typ (Text oder Liste) gehören dem Anwender: Manche Werkzeuge müssen dort die Letzten sein oder richten sich nach dem Typ.
+  Grenzen: unter 3.2 eine mit `bind -x` gebundene Taste (meldet einen Start) und ein getippter Befehl, der wörtlich einem
+  Eintrag gleicht (meldet keinen); ab 4.4 vermutlich eine im Editor bearbeitete Zeile (keiner). Test `test_bashintegration`.
 - **Agent-Awareness:** OSC 133 (Prompt-Marker → Activity-Ring), OSC 9/777 (Notify),
   OSC 9;4 (Progress-Balken), Bell → Attention-Pulse (blau); MCP-Controller-Tab rot.
   🔑 **Reduzierte Bewegung (QTMUX-47):** `App.reduceMotion` (AppController, beim Start

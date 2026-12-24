@@ -46,7 +46,7 @@ class TestBashIntegration : public QObject {
     static QString order(const QString &out, const QString &words = QStringLiteral("eins|ZWEITER"))
     {
         QString o;
-        const QRegularExpression mark(QStringLiteral("\033\\]133;([^\007]*)\007|(?:^|(?<=[\\n\007]))(%1)").arg(words), QRegularExpression::MultilineOption);
+        const QRegularExpression mark(QStringLiteral("\033\\]133;([^\007]*)\007|(?:^|(?<=[\\n\007\\]]))(%1)").arg(words), QRegularExpression::MultilineOption);
         for (auto it = mark.globalMatch(out); it.hasNext();) {
             const auto m = it.next();
             o += (m.captured(1).isEmpty() ? m.captured(2) : m.captured(1)) + QLatin1Char(' ');
@@ -82,7 +82,9 @@ private slots:
         QTest::newRow("Liste") << QByteArray("PROMPT_COMMAND=('history -a')\n" + second) << none;
         QTest::newRow("Liste, danach erweitert") << QByteArray("PROMPT_COMMAND=('history -a')\n") << second;
         QTest::newRow("Funktion") << QByteArray("werkzeug() { local x=1; PS1='P> '; }\nPROMPT_COMMAND=werkzeug\n") << none;
-        QTest::newRow("verzweigt") << QByteArray("PROMPT_COMMAND='if [ -n \"$HOME\" ] && ! test -d /nirgends; then history  -a; fi; ( : ); test 1 -gt 2 || :'\n") << none;
+        QTest::newRow("mehrere") << QByteArray("w() { local x=1; }\nPROMPT_COMMAND=$' history -a ;w x\\n\\t:  ;'\n") << none;
+        QTest::newRow("PS0 des Anwenders") << QByteArray("PS0='[ps0]'\n") << none;
+        QTest::newRow("extdebug") << QByteArray("w() { local x=1; x=2; }\nPROMPT_COMMAND=w\n") << QByteArray("shopt -s extdebug\n");
         QTest::newRow("danach, hinten") << none << QByteArray("PROMPT_COMMAND=\"$PROMPT_COMMAND; history -a\"\n");
         QTest::newRow("danach, vorne") << none << QByteArray("PROMPT_COMMAND=\"history -a; $PROMPT_COMMAND\"\n");
         QTest::newRow("zweimal gelesen") << none << QByteArray("source \"$QTMUX_FILE\"\n");
@@ -105,6 +107,52 @@ private slots:
         QVERIFY2(QRegularExpression(QStringLiteral("^(C )*D;0 A C eins D;0 A C D;\\d A D;\\d A C $")).match(o).hasMatch(), qPrintable(o));
         if (!after.contains("; $PROMPT_COMMAND")) QVERIFY2(o.contains(QStringLiteral("eins D;0 A C D;1 A D;1 A")), qPrintable(o));
         if (m_version >= 404) QVERIFY2(o.startsWith(QLatin1Char('D')), qPrintable(o));
+    }
+
+    /// Was sich nicht als einfacher Eintrag lesen lässt, meldet vor bash 4.4 am Prompt weiter einen Start. Gewollt: Lieber gilt die
+    /// Shell fälschlich als beschäftigt, als dass ein laufender Befehl als Wartezeit gilt. Der getippte Befehl meldet sich immer.
+    void aTangledEntryCountsAsACommand()
+    {
+        const QString o = order(run("PROMPT_COMMAND='if [ -n \"$HOME\" ]; then history -a; fi; true && test 1 -lt 2'\nsource \"$QTMUX_FILE\"\n", "echo eins\n\nexit\n"));
+        const QString after = m_version >= 404 ? QStringLiteral("D;0 A ") : QStringLiteral("D;0 A (C )+");
+        QVERIFY2(QRegularExpression(QStringLiteral("^(C )*%1C eins %1%1C $").arg(after)).match(o).hasMatch(), qPrintable(o));
+    }
+
+    /// Aus PROMPT_COMMAND läuft durch uns nichts, was die Shell allein nicht liefe: Diesen Eintrag verwirft sie als Syntaxfehler.
+    void nothingRunsThatTheShellWouldNotRun()
+    {
+        const QByteArray made = m_dir.path().toUtf8() + "/angelegt";
+        const QByteArray entry = "_qtmux_body() { echo MEINE; }\nPROMPT_COMMAND=':; }; echo x > \"" + made + "\"; { :'\n";
+        const QString out = run(entry + "source \"$QTMUX_FILE\"\n", "echo eins\n_qtmux_body\nexit\n");
+        QVERIFY(!QFileInfo::exists(QString::fromUtf8(made)));
+        QVERIFY2(out.contains(QStringLiteral("MEINE")), qPrintable(out));
+    }
+
+    /// Setzt jemand PS0 nach uns neu, stimmt es ab dem nächsten Prompt wieder, und sein Inhalt bleibt.
+    void aNewPs0KeepsTheStart()
+    {
+        // Kein QSKIP: Der Treffer von „SKIP“ machte in ctest den ganzen Test zu „Skipped“.
+        if (m_version < 404) { qInfo("PS0 gibt es erst ab bash 4.4, hier nichts zu messen."); return; }
+        const QString out = run("source \"$QTMUX_FILE\"\n", "PS0='[neu]'\necho eins\nexit\n");
+        QCOMPARE(order(out), QStringLiteral("D;0 A C D;0 A C eins D;0 A C "));
+        QCOMPARE(out.count(QStringLiteral("\033]133;C\007[neu]")), 2);
+    }
+
+    /// Die Ausgabe von $(…) gehört dem Anwender, auch wenn der Trap in Unter-Shells läuft.
+    void subshellsStayClean()
+    {
+        const QString out = run("source \"$QTMUX_FILE\"\nset -T\n", "x=$(true; printf abc)\nprintf '<%q>\\n' \"$x\"\nexit\n");
+        QVERIFY2(out.contains(QStringLiteral("<abc>")), qPrintable(out));
+    }
+
+    /// In einem Skript richtet die Datei nichts ein; die Helfer gibt es trotzdem.
+    void aScriptIsLeftAlone()
+    {
+        const QString rc = writeRc("source \"$QTMUX_FILE\"\necho \"[${PROMPT_COMMAND-}][${PS0-}][$(trap -p DEBUG)]\"\nqtmux-notify hallo\n");
+        QProcess p;
+        p.start(QStringLiteral("/bin/bash"), {rc});
+        QVERIFY(p.waitForFinished(20000));
+        QCOMPARE(p.readAllStandardOutput(), QByteArray("[][][]\n\033]9;hallo\007"));
     }
 
     /// Ein Werkzeug, das Funktionen vor jedem Befehl und vor jedem Prompt aufruft und dafür der letzte Eintrag in PROMPT_COMMAND
@@ -143,8 +191,13 @@ PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND$'\n'}"$'bp_trap=$(trap -p DEBU
         const QString out = run(toolFirst ? tool + ours : ours + tool, "echo eins\nfalse\n\nexit\n");
         QCOMPARE(out.count(QStringLiteral("[preexec]")), 3);
         QCOMPARE(out.count(QStringLiteral("[precmd]")), 4);
-        QString o = order(out.mid(out.indexOf(QStringLiteral("[preexec]"))), QStringLiteral("eins"));
-        QVERIFY2(QRegularExpression(QStringLiteral("^C (eins )?D;0 A C D;\\d A D;\\d A C $")).match(o).hasMatch(), qPrintable(o));
+        // Vor jedem getippten Befehl beides, die Funktion des Werkzeugs und unser Start: Der Trap ruft erst sie und dann uns, PS0
+        // kommt vor dem Trap. Vor dem Prompt setzt sich dieses Werkzeug selbst an die erste Stelle, gleich wer zuerst geladen war.
+        const QString o = order(out, QStringLiteral("eins|\\[preexec\\]|\\[precmd\\]"));
+        const QString start = m_version >= 404 ? QStringLiteral("C \\[preexec\\] ") : QStringLiteral("\\[preexec\\] C ");
+        const QString prompt = QStringLiteral("\\[precmd\\] D;%1 A ");
+        const QString want = start + QStringLiteral("eins ") + prompt.arg(0) + start + prompt.arg(QStringLiteral("\\d")) + prompt.arg(QStringLiteral("\\d")) + start + QLatin1Char('$');
+        QVERIFY2(QRegularExpression(want).match(o).hasMatch(), qPrintable(o));
     }
 
     /// PROMPT_COMMAND bleibt, was es war: Text oder Liste. Manche Werkzeuge richten sich nach dem Typ; vor bash 5.1 läuft von einer
@@ -185,7 +238,7 @@ PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND$'\n'}"$'bp_trap=$(trap -p DEBU
     }
 
     /// Während man tippt, beginnt kein Befehl: weder beim Vervollständigen durch eine Funktion noch durch eine Taste, an die ein
-    /// Befehl gebunden ist. Das Zweite lässt sich bis bash 3.2 nicht erkennen.
+    /// Befehl gebunden ist. Das Zweite lässt sich vor bash 4.4 nicht erkennen.
     void nothingStartsWhileTyping()
     {
         const QString rc = writeRc("source \"$QTMUX_FILE\"\nPS1='P> '\n_qqt() { local x; x=1; COMPREPLY=(ab ac); }\ncomplete -F _qqt qqt\n"
@@ -209,7 +262,7 @@ PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND$'\n'}"$'bp_trap=$(trap -p DEBU
         pty.write("\x14");
         QTRY_VERIFY2_WITH_TIMEOUT(out.contains("TASTE"), out.constData(), 20000);
         QTest::qWait(100);
-        QCOMPARE(order(QString::fromUtf8(out)), m_version >= 400 ? QString() : QStringLiteral("C "));
+        QCOMPARE(order(QString::fromUtf8(out)), m_version >= 404 ? QString() : QStringLiteral("C "));
         pty.terminate();
     }
 };

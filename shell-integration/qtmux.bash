@@ -40,53 +40,65 @@ _qtmux_prompt() {
     printf '\e]133;D;%s\a' "$exit"   # vorheriger Befehl beendet (mit Exit-Code)
     printf '\e]133;A\a'              # neue Prompt beginnt
     _qtmux_cwd                       # Arbeitsverzeichnis melden (OSC 7)
+    _qtmux_ps0                       # hat jemand PS0 neu gesetzt?
     return "$exit"                   # was dahinter in PROMPT_COMMAND steht, sieht den Code des Befehls
 }
-# precmd-Äquivalent über PROMPT_COMMAND, einmal und davor. Bestehendes bleibt, auch sein Typ (Text oder, ab bash 5.1, Liste),
-# und das Ende bleibt frei: Manche Prompt-Werkzeuge verlangen, dort der Letzte zu sein.
-case "${PROMPT_COMMAND[*]-}" in
-    *_qtmux_prompt*) ;;
-    *) PROMPT_COMMAND="_qtmux_prompt${PROMPT_COMMAND:+; $PROMPT_COMMAND}" ;;
-esac
 
-# Befehlsstart. Er muss vom Menschen kommen: Meldete ihn auch ein Befehl aus PROMPT_COMMAND, hielte QTmux die wartende Shell für
-# beschäftigt.
-if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404)); then
-    # PS0 gibt bash genau dann aus, wenn eine eingegebene Zeile gelesen ist und bevor sie läuft. Kein Trap nötig.
+# Befehlsstart ab bash 4.4: PS0 gibt bash genau dann aus, wenn eine eingegebene Zeile gelesen ist und bevor sie läuft. Unser Stück
+# steht vorne, dahinter bleibt, was der Anwender hat.
+_qtmux_ps0() {
+    ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404)) || return 0
     case "${PS0-}" in
         *'133;C'*) ;;
         *) PS0='\e]133;C\a'"${PS0-}" ;;
     esac
-else
-    # Ältere bash (macOS: 3.2) kennt nur den DEBUG-Trap, und der läuft auch vor jedem Befehl in PROMPT_COMMAND. Darum wird
-    # verglichen, gleich wer sich dort wann einträgt. Tippt der Mensch wörtlich denselben Befehl, bleibt die Meldung aus.
-    # Grenze: Ein mit `bind -x` an eine Taste gebundener Befehl meldet unter 3.2 weiter einen Start.
-    _qtmux_preexec() {
-        case $- in *T*) [ -z "${FUNCNAME[1]-}" ] || return 0 ;; esac    # set -T: nicht für jede Zeile einer Funktion
-        [ -z "${READLINE_LINE+x}${COMP_LINE+x}" ] || return 0           # bind -x und Tab, ab bash 4
-        if [ "${PROMPT_COMMAND-}" != "${_qtmux_seen-}" ]; then
-            _qtmux_seen=${PROMPT_COMMAND-}
-            _qtmux_split
-        fi
-        case "$_qtmux_own" in *$'\n'"$BASH_COMMAND"$'\n'*) return 0 ;; esac
-        printf '\e]133;C\a'
-        return 0
-    }
-    # PROMPT_COMMAND in einzelne Befehle zerlegen, je eine Zeile, in derselben Schreibweise wie BASH_COMMAND: Als Rumpf einer
-    # Funktion gelesen (nicht ausgeführt), gibt `declare -f` sie so aus.
-    _qtmux_split() {
-        local text nl=$'\n' word
-        eval "_qtmux_body() { $_qtmux_seen$nl}" 2>/dev/null
-        text=$(declare -f _qtmux_body)
-        unset -f _qtmux_body
-        for word in ' && ' ' || ' ' | ' '; then' '; do' '; ' ';' 'if ' 'elif ' 'while ' 'until ' '! ' '( ' ' )' '    '; do
-            text=${text//"$word"/$nl}
+}
+
+# Befehlsstart davor (macOS: 3.2). Dort gibt es nur den DEBUG-Trap, und der läuft auch vor jedem Befehl in PROMPT_COMMAND. Meldete
+# er den, hielte QTmux die wartende Shell für beschäftigt. Er vergleicht darum mit den Stücken von PROMPT_COMMAND zwischen
+# Semikolon und Zeilenumbruch, als Text; ausgewertet wird davon nichts.
+# Im Zweifel wird gemeldet: Fälschlich beschäftigt ist lästig, aber einer fälschlich wartenden Shell schickt die Warteschlange Text
+# in das laufende Programm. Grenzen:
+#   - Verwickeltes in PROMPT_COMMAND (Verzweigung, Pipeline, Semikolon in einer Zeichenkette) meldet einen Start, ebenso ein mit
+#     `bind -x` an eine Taste gebundener Befehl.
+#   - Tippt der Mensch wörtlich ein solches Stück, bleibt die Meldung aus.
+_qtmux_preexec() {
+    local nl=$'\n' tab=$'\t'
+    ((BASH_SUBSHELL == 0)) || return 0      # sonst stünde die Meldung in der Ausgabe von $(…)
+    if [ "${PROMPT_COMMAND-}" != "$_qtmux_seen" ]; then
+        _qtmux_seen=${PROMPT_COMMAND-}
+        _qtmux_own=$nl${_qtmux_seen//;/$nl}$nl
+        _qtmux_own=${_qtmux_own//$tab/ }
+        while case "$_qtmux_own" in *"$nl "* | *" $nl"*) ;; *) false ;; esac; do
+            _qtmux_own=${_qtmux_own//$nl /$nl}
+            _qtmux_own=${_qtmux_own// $nl/$nl}
         done
-        _qtmux_own=$nl$text$nl
-    }
-    _qtmux_seen= _qtmux_own=
-    trap _qtmux_preexec DEBUG
-fi
+    fi
+    case "$_qtmux_own" in *"$nl$BASH_COMMAND$nl"*) return 0 ;; esac
+    # Mit `set -T` oder extdebug läuft der Trap auch in Funktionen: nicht für eine, die PROMPT_COMMAND aufrief.
+    local outer=${FUNCNAME[${#FUNCNAME[@]} - 1]}
+    case "$_qtmux_own" in *"$nl$outer$nl"* | *"$nl$outer "*) return 0 ;; esac
+    printf '\e]133;C\a'
+    return 0
+}
+
+# Einrichten, nur in einer interaktiven Shell. Die Helfer unten gibt es überall.
+case $- in
+    *i*)
+        # precmd-Äquivalent über PROMPT_COMMAND, einmal und davor. Bestehendes bleibt, auch sein Typ (Text oder, ab bash 5.1,
+        # Liste), und das Ende bleibt frei: Manche Prompt-Werkzeuge verlangen, dort der Letzte zu sein.
+        case "${PROMPT_COMMAND[*]-}" in
+            *_qtmux_prompt*) ;;
+            *) PROMPT_COMMAND="_qtmux_prompt${PROMPT_COMMAND:+; $PROMPT_COMMAND}" ;;
+        esac
+        if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404)); then
+            _qtmux_ps0
+        else
+            _qtmux_seen= _qtmux_own=
+            trap _qtmux_preexec DEBUG
+        fi
+        ;;
+esac
 
 # Notification aus Skripten/Agenten senden:  qtmux-notify "Text"
 qtmux-notify() { printf '\e]9;%s\a' "$*"; }
