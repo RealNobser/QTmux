@@ -1,3 +1,4 @@
+#include <functional>
 // Übersicht am ECHTEN Main.qml (QTMUX-168, Nachbesserung Teil A, P1, P2, P11).
 //
 // tst_roleui lädt die Dateien der Übersicht in ein Attrappen-Modul und kann darum nicht zeigen,
@@ -259,19 +260,32 @@ class TestOverviewMain : public QObject {
         for (int r = 0; r < m_sessions->count(); ++r) {
             auto *s = qobject_cast<qtmux::Session *>(m_sessions->sessionAt(r));
             if (!s || !s->screen() || s->state() != qtmux::BackendState::Running) continue;
-            const char mark = s->screen()->screenText().endsWith(QLatin1Char('~')) ? '^' : '~';
-            // Auch im Verlauf zählen: In einem schmalen Pane rollen die Marken aus dem Bild.
-            const auto marks = [s, mark] {
-                qsizetype n = s->screen()->screenText().count(QLatin1Char(mark));
-                for (int l = 0; l < s->screen()->scrollbackCount(); ++l)
-                    for (const auto &c : s->screen()->scrollbackLine(l)) n += c.text == QLatin1String(&mark, 1);
-                return n;
-            };
-            const auto n = marks();
-            s->write(QByteArray(1, mark));
-            QTRY_VERIFY2(marks() > n, qPrintable(s->screen()->screenText()));
+            // 🔑 Das Terminal übernimmt eine neue Größe erst 60 ms nach der letzten Änderung. Fällt das zwischen Zählen
+            // und Echo, schneidet es gezählte Marken ab, und die neue ersetzt die letzte: Die Zahl käme nie mehr
+            // darüber (CI-Lauf 51591770478, Linux). Dann gilt die alte Zählung nicht; es wird neu gezählt.
+            for (int again = 0; again < 10; ++again) {
+                const char mark = s->screen()->screenText().endsWith(QLatin1Char('~')) ? '^' : '~';
+                // Auch im Verlauf zählen: In einem schmalen Pane rollen die Marken aus dem Bild.
+                const auto marks = [s, mark] {
+                    qsizetype n = s->screen()->screenText().count(QLatin1Char(mark));
+                    for (int l = 0; l < s->screen()->scrollbackCount(); ++l)
+                        for (const auto &c : s->screen()->scrollbackLine(l)) n += c.text == QLatin1String(&mark, 1);
+                    return n;
+                };
+                const QSize size(s->screen()->cols(), s->screen()->rows());
+                const auto resized = [&] { return QSize(s->screen()->cols(), s->screen()->rows()) != size; };
+                const auto n = marks();
+                if (m_beforeMark) std::exchange(m_beforeMark, {})();
+                s->write(QByteArray(1, mark));
+                // Kein QTRY: Das wartet nach einem Fehlschlag im selben Fall nicht mehr und meldete dann einen zweiten.
+                const bool done = QTest::qWaitFor([&] { return marks() > n || resized(); }, 5000);
+                if (marks() > n) break;
+                QVERIFY2(done && again < 9, qPrintable(QStringLiteral("keine Marke '%1' nach %2, %3 Spalten:\n%4").arg(QLatin1Char(mark))
+                                                           .arg(n).arg(s->screen()->cols()).arg(s->screen()->screenText())));
+            }
         }
     }
+    std::function<void()> m_beforeMark;   // nur für echoOutlivesANarrowerPane: zwischen Zählen und Schreiben
     void openOverview()
     {
         if (!overviewOpen()) call("toggleOverview");
@@ -5345,6 +5359,28 @@ private slots:
         }
         QTest::keyRelease(m_win, k);
         spin();
+    }
+    // Der Helfer selbst: Wird das Terminal zwischen Zählen und Echo schmaler, kommt er trotzdem durch.
+    void echoOutlivesANarrowerPane()
+    {
+        const QSize was = m_win->size();
+        const auto back = qScopeGuard([&] { m_beforeMark = {}; m_win->resize(was); });
+        m_win->resize(1600, 800);
+        showWindow(0);
+        qtmux::Session *s = sessionOfWindow(0);
+        const auto cols = [&] { return s->screen()->cols(); };
+        QTRY_VERIFY(cols() > 60);
+        afterEcho();
+        s->write(QByteArray("~^").repeated(30));       // länger als die schmale Zeile
+        afterEcho();
+        const int wide = cols();
+        bool ran = false;
+        m_beforeMark = [&] {
+            m_win->resize(420, 800);
+            ran = QTest::qWaitFor([&] { return cols() < wide; }, 5000);
+        };
+        afterEcho();
+        QVERIFY(ran && cols() < 60);
     }
     // Weicht ein Halt, während ein Dialog oder Menü offen ist, bleibt die Tastatur dort, ohne Umweg. Ist er zu, steht sie
     // an einem sichtbaren Ort (QTMUX-204). ⚠️ `way == {}` ist der einzige Beleg, dass bei offenem Dialog kein Halt als
