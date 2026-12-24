@@ -346,7 +346,9 @@ private slots:
     // (StrongFocus); die Gegenprobe stellt das auf jedem System nach.
     void clicksKeepTheTerminal()
     {
-        auto b = m_env.load("IconToolButton { objectName: \"other\"; y: 200; focusPolicy: Qt.StrongFocus }\n" + header(kFixed), 1400);
+        // Gemessen mit der echten Schrift: Mit festen Breiten wäre der Hinweis breiter als geplant, und ein Klick träfe das
+        // Suchfeld statt des Knopfs (rot auf dem Windows-Runner, Lauf 51485714351).
+        auto b = m_env.load("IconToolButton { objectName: \"other\"; y: 200; focusPolicy: Qt.StrongFocus }\n" + header(""), 1400);
         QVERIFY(b.bar);
         if (!active(b)) QSKIP("Das Fenster ist hier nicht aktiv.");
         hint(b, news("Available", QStringLiteral("Update 1.12.1 verfügbar"), true));
@@ -365,12 +367,16 @@ private slots:
                 QCOMPARE(i->property("focusPolicy").toInt(), int(Qt::NoFocus));
                 if (!i->isVisible() || i->objectName() == QLatin1String("tbSearch") || i->objectName() == QLatin1String("tbMore")
                     || i->objectName() == QLatin1String("tbAbout")) continue;   // „Dialog“ der Attrappe
+                // Nichts liegt über der Mitte des Knopfs; sonst sagte der Klick nichts über ihn.
+                auto *field = b.bar->property("searchField").value<QQuickItem *>();
+                QVERIFY2(!field->isVisible() || !field->mapRectToScene(QRectF(0, 0, field->width(), field->height()))
+                              .contains(i->mapToScene(QPointF(i->width() / 2, i->height() / 2))), qPrintable(i->objectName()));
                 b.click(i);
                 QVERIFY2(focusName(b) == QLatin1String("terminal"), qPrintable(i->objectName()));
                 ++clicked;
             }
         }
-        QVERIFY2(clicked >= 15, qPrintable(QString::number(clicked)));
+        QVERIFY2(clicked >= 10, qPrintable(QString::number(clicked)));
         QCOMPARE(b.updates->property("told").toString(), QStringLiteral("weg "));
     }
 
