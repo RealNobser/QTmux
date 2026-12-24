@@ -95,6 +95,9 @@ ThemedMenu {
     component CountRow: ActRow {
         property int count: 0
         visible: count > 0
+        // 🔑 Qt überspringt mit den Pfeiltasten nur, was keinen Tab-Fokus nimmt, nicht was unsichtbar ist.
+        // An `count`, nicht an `visible`: Das ist bei geschlossenem Menü für jede Zeile falsch.
+        activeFocusOnTab: count > 0
         value: String(count)
         strong: true
         iconName: root.host.fieldIcon(key)

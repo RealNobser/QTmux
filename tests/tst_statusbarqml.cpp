@@ -347,6 +347,36 @@ private slots:
         QCOMPARE(told.take(), QStringList{});
     }
 
+    // Die Pfeiltasten halten nur auf Zeilen, die zu sehen sind und etwas tun.
+    void arrowsSkipHiddenRows()
+    {
+        auto b = m_env.load(footer(kFixed + ";" + kFull), 700);
+        QVERIFY(b.bar);
+        const auto walk = [&] {
+            QStringList keys;
+            QMetaObject::invokeMethod(menuOf(b), "toggle", Q_ARG(QVariant, true));
+            if (!QTest::qWaitFor([&] { return menuOf(b)->property("opened").toBool(); })) return keys;
+            settle(b);
+            for (int i = 0; i < menuOf(b)->property("count").toInt() + 2; ++i) {
+                QQuickItem *r = row(b, menuOf(b)->property("currentIndex").toInt());
+                const QString key = !r ? QStringLiteral("nichts") : r->isVisible() ? r->property("key").toString() : QStringLiteral("unsichtbar");
+                if (keys.isEmpty() || keys.last() != key) keys << key;
+                QTest::keyClick(b.win, Qt::Key_Down);
+            }
+            QTest::keyClick(b.win, Qt::Key_Escape);
+            if (!QTest::qWaitFor([&] { return !menuOf(b)->property("visible").toBool(); })) keys << QStringLiteral("offen");
+            return keys;
+        };
+        const QStringList rest{"mcp", "vault", "broadcast", "design", "scheme"};
+        QCOMPARE(walk(), (QStringList{"session", "ownerWaits", "waiting", "errors", "stalled", "inexact"} + rest));
+        for (const char *k : {"decisionCount", "waitingCount", "errorCount", "notExactCount"}) b.bar->setProperty(k, 0);
+        QCOMPARE(walk(), (QStringList{"session", "stalled"} + rest));
+        b.bar->setProperty("stalledCount", 0);
+        QCOMPARE(walk(), QStringList{"session"} + rest);
+        b.bar->setProperty("waitingCount", 2);          // kommt wieder
+        QCOMPARE(walk(), (QStringList{"session", "waiting"} + rest));
+    }
+
     // Die Zahl aller Meldungen öffnet das Menü; in einem niedrigen Fenster bleibt es darin und rollt.
     void theSumOpensTheMenuInALowWindow()
     {
