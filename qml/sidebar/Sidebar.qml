@@ -181,6 +181,8 @@ Rectangle {
         dropText = r.text || ""
     }
     property bool compact: false
+    property bool autoCollapsed: false  // von selbst eingeklappt, kommt im breiten Fenster zurück (QTMUX-204)
+    property bool sudden: false         // die Breite springt, ohne Animation
     property real targetWidth: 240
     property int sessionsRevision: 0
     property int windowsRevision: 0
@@ -255,7 +257,7 @@ Rectangle {
     // macht die Datei unparsebar (die Arbeitsanweisung schlug genau das vor).
     property real animWidth: sidebar.targetWidth
     Behavior on animWidth {
-        enabled: !App.reduceMotion
+        enabled: !App.reduceMotion && !sidebar.sudden
         NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
     }
     Layout.preferredWidth: animWidth
@@ -329,7 +331,8 @@ Rectangle {
                 TapHandler { onTapped: sidebar.toggleRequested() }
                 AppToolTip {
                     visible: chevHover.hovered
-                    text: (sidebar.compact ? qsTr("Seitenleiste ausklappen (%1)")
+                    text: (sidebar.autoCollapsed ? qsTr("Seitenleiste ausklappen (%1). Im breiten Fenster klappt sie von selbst wieder auf.")
+                                                   : sidebar.compact ? qsTr("Seitenleiste ausklappen (%1)")
                                                    : qsTr("Seitenleiste einklappen (%1)"))
                           .arg(sidebar.toggleShortcutText)
                 }

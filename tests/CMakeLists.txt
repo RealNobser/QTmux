@@ -739,6 +739,16 @@ add_test(NAME test_overviewmain_recipe_wide COMMAND test_overviewmain ownerRecip
 set_tests_properties(test_overviewmain_recipe_wide PROPERTIES TIMEOUT 120
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_RECIPE=1;QTMUX_TEST_WIDE_FONT=1;QTMUX_TEST_SYSTEM_LOCALE=en_US")
 
+# Die Seitenleiste klappt von selbst ein (QTMUX-204), am echten Main.qml.
+qt_add_executable(test_sidebarmain tst_sidebarmain.cpp)
+target_link_libraries(test_sidebarmain PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+add_test(NAME test_sidebarmain COMMAND test_sidebarmain)
+set_tests_properties(test_sidebarmain PROPERTIES TIMEOUT 120
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    set_target_properties(test_sidebarmain PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
 # Lehnt das Hauptfenster das Beenden für das Update ab, ist die Beenden-Rückfrage
 # danach wieder scharf (Rücksetz-Zweig in src/app/UpdateQuit.cpp).
 qt_add_executable(test_updatequitreset tst_updatequitreset.cpp)
