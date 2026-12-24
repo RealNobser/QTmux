@@ -1,4 +1,7 @@
 #include <QtTest>
+#include <QRegularExpression>
+#include <QProcessEnvironment>
+#include <QProcess>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -22,6 +25,8 @@ private slots:
     void defaultTargetIsProfileIndependent();
     void hookExampleNamesAnExistingFile();
     void failsLoudlyOnUnwritableTarget();
+    void bashReportsThePromptLast_data();
+    void bashReportsThePromptLast();
 };
 
 // 🔑 Der eigentliche Wächter für die Ressource: qtmux_core ist eine STATISCHE Bibliothek,
@@ -171,6 +176,63 @@ void TestShellIntegration::failsLoudlyOnUnwritableTarget() {
 
     QFile::setPermissions(ro, QFileDevice::ReadOwner | QFileDevice::WriteOwner
                                   | QFileDevice::ExeOwner);   // sonst scheitert das Aufräumen
+#endif
+}
+
+// Bash führt den DEBUG-Trap auch für PROMPT_COMMAND aus. Steht dort mehr als unser Befehl, kam nach dem Prompt (A) sofort
+// „Befehl startet“ (C), und QTmux hielt die wartende Shell für beschäftigt. An der echten bash dieses Rechners.
+void TestShellIntegration::bashReportsThePromptLast_data() {
+    QTest::addColumn<QByteArray>("before");     // in der .bashrc vor unserer Datei
+    QTest::addColumn<QByteArray>("after");      // und dahinter
+    QTest::newRow("nichts") << QByteArray() << QByteArray();
+    QTest::newRow("history -a") << QByteArray("PROMPT_COMMAND='history -a'\n") << QByteArray();
+    QTest::newRow("Liste") << QByteArray("PROMPT_COMMAND=('history -a' 'printf ZWEITER')\n") << QByteArray();
+    QTest::newRow("Prompt-Werkzeug") << QByteArray("werkzeug() { local x=1; PS1='P> '; }\nPROMPT_COMMAND=werkzeug\n") << QByteArray();
+    QTest::newRow("danach eingetragen") << QByteArray() << QByteArray("PROMPT_COMMAND=\"$PROMPT_COMMAND; history -a\"\n");
+    QTest::newRow("zweimal gelesen") << QByteArray() << QByteArray("source \"$QTMUX_FILE\"\n");
+    QTest::newRow("set -u") << QByteArray("set -u\n") << QByteArray();
+}
+void TestShellIntegration::bashReportsThePromptLast() {
+#ifdef Q_OS_WIN
+    QSKIP("keine bash");
+#else
+    QFETCH(QByteArray, before);
+    QFETCH(QByteArray, after);
+    if (!QFileInfo::exists(QStringLiteral("/bin/bash"))) QSKIP("/bin/bash fehlt");
+    QTemporaryDir dir;
+    const QString file = dir.filePath(QStringLiteral("qtmux.bash")), rc = dir.filePath(QStringLiteral("rc"));
+    QVERIFY(QFile::copy(QStringLiteral(QTMUX_SOURCE_DIR "/shell-integration/qtmux.bash"), file));
+    QFile f(rc);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write(before + "source \"$QTMUX_FILE\"\n" + after);
+    f.close();
+    QProcess p;
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("QTMUX_FILE"), file);
+    env.insert(QStringLiteral("HISTFILE"), dir.filePath(QStringLiteral("verlauf")));
+    env.remove(QStringLiteral("PROMPT_COMMAND"));
+    p.setProcessEnvironment(env);
+    p.start(QStringLiteral("/bin/bash"), {QStringLiteral("--noprofile"), QStringLiteral("--rcfile"), rc, QStringLiteral("-i")});
+    p.write("echo eins\nfalse\n\nexit\n");
+    p.closeWriteChannel();
+    QVERIFY(p.waitForFinished(20000));
+    const QString out = QString::fromUtf8(p.readAllStandardOutput());
+    QString order;
+    static const QRegularExpression mark(QStringLiteral("\033\\]133;([^\007]*)\007|(eins|ZWEITER)"));
+    for (auto it = mark.globalMatch(out); it.hasNext();) { const auto m = it.next(); order += (m.captured(1).isEmpty() ? m.captured(2) : m.captured(1)) + QLatin1Char(' '); }
+    // Wer sich erst danach einträgt, sieht am allerersten Prompt noch ein C zu viel; ab dem zweiten stimmt es.
+    if (!after.isEmpty() && order.startsWith(QStringLiteral("D;0 A C C "))) order.remove(6, 2);
+    // Eine Liste führt bash erst ab 5.1 ganz aus, davor nur ihren ersten Eintrag. Läuft der zweite, dann vor jedem Prompt.
+    if (before.contains("ZWEITER")) {
+        QProcess v;
+        v.start(QStringLiteral("/bin/bash"), {QStringLiteral("-c"), QStringLiteral("echo $((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1]))")});
+        QVERIFY(v.waitForFinished(20000));
+        const int version = v.readAllStandardOutput().trimmed().toInt();
+        QVERIFY(version >= 300);
+        QCOMPARE(order.count(QStringLiteral("ZWEITER A ")), version >= 501 ? 4 : 0);
+        order.remove(QStringLiteral("ZWEITER "));
+    }
+    QVERIFY2(QRegularExpression(QStringLiteral("^D;0 A C eins D;0 A C D;1 A D;1 A C $")).match(order).hasMatch(), qPrintable(order));
 #endif
 }
 
