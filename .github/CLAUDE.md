@@ -183,3 +183,10 @@ Aus „Zustand, der nicht aus Code/Git hervorgeht“ der Wurzel-`CLAUDE.md`:
   `gh workflow list --all`, obwohl sein Branch gelöscht ist — GitHub führt ihn, solange sein
   Lauf existiert. Bewusst nicht entfernt: Lauf `#31128515520` ist der Beleg, dass der
   `push`-Trigger funktioniert. Wirkungslos, verschwindet von selbst.
+
+## Übersprungene Tastatur-Fälle (QTMUX-204)
+
+ctest druckt bestandene Programme nicht, und ein Fall ohne aktives Fenster endet als „SKIP“: Der grüne Schritt sagt also nicht,
+ob die Tastatur-Fälle der Leisten liefen. Der Schritt „Tastatur-Fälle gelaufen?“ (`tools/ci/keyboard_cases.py`) liest die volle
+Ausgabe (macOS und Linux: `build/Testing/Temporary/LastTest.log`) und druckt je Fall eine Zeile. Unter macOS und Linux macht
+„nie bestanden“ ihn rot, unter Windows ist es eine Warnung; ein Fall, der gar nicht vorkommt, ist überall rot.

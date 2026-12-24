@@ -180,6 +180,13 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build --output-on-failure --timeout 120
 
+      # Bestandene Programme druckt ctest nicht: Ob die Tastatur-Fälle der Leisten liefen oder ohne aktives Fenster
+      # übersprungen wurden, sähe man sonst nicht (QTMUX-204). Je Fall eine Zeile; nie gelaufen = rot.
+      - name: Tastatur-Fälle gelaufen? (macOS/Linux)
+        if: matrix.host != 'windows'
+        timeout-minutes: 1
+        run: python3 tools/ci/keyboard_cases.py build/Testing/Temporary/LastTest.log
+
       # Die Windows-Tests laufen über tools/ci-windows-tests.ps1, je Test ein eigener Prozess mit eigener Frist:
       # Ein übrig gebliebener Prozess hielt sonst die Ausgabe des Schritts offen, über timeout-minutes hinaus
       # und ohne Log (Läufe 50978396090, 51180060879). Lässt ein Test einen Prozess zurück, ist er rot.
@@ -218,6 +225,13 @@ jobs:
         run: |
           & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty$' -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-alle" -TotalSeconds 960
           exit $LASTEXITCODE
+
+      # Wie unter macOS/Linux. Dass ein Fenster hier nicht aktiv wird, kam vor: Dann eine Warnung statt rot.
+      - name: Tastatur-Fälle gelaufen? (Windows)
+        if: matrix.host == 'windows'
+        timeout-minutes: 1
+        shell: bash
+        run: PYTHONUTF8=1 python tools/ci/keyboard_cases.py --allow-skipped "$RUNNER_TEMP/tests-alle/*.txt"
 
       # Auch wenn ein Schritt stehen bleibt oder der Lauf abgebrochen wird: Hier steht, WO. Kleine Textdateien.
       - name: Testberichte sichern (Windows)
