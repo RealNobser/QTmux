@@ -414,7 +414,6 @@ private slots:
     void theAssignerLearnsWhoIsAskedAlready()
     {
         const Hierarchy h = fixture();
-        const NumberOf number = [](const QString &uid) { return uid == "t1" ? 7 : 0; };
         const auto told = [](const Result &r, const char *kind) {
             for (const Notice &n : r.notices)
                 if (n.toUid == "c1" && n.kind == QLatin1String(kind)) return n.text;
@@ -423,18 +422,18 @@ private slots:
         const QString self = QStringLiteral("schreibt QTmux selbst: ");
         Book b;
         const TaskRef ref = toState(b, h, State::InProgress);
-        Result r = b.apply(h, S("w1"), ref, Op::Submit, commit(A), kT0 + 2, number);
-        QVERIFY2(told(r, "reported").contains(self + QStringLiteral("Tester #7.")), qPrintable(told(r, "reported")));
-        // Weiter zum nächsten Schritt; ein Prüfer, der nicht läuft, steht ohne Nummer da.
-        r = b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Passed), kT0 + 3, number);
+        Result r = b.apply(h, S("w1"), ref, Op::Submit, commit(A), kT0 + 2);
+        QVERIFY2(told(r, "reported").contains(self + QStringLiteral("Tester.")), qPrintable(told(r, "reported")));
+        // Weiter zum nächsten Schritt.
+        r = b.apply(h, S("t1"), ref, Op::Verdict, verdict("test", A, Verdict::Passed), kT0 + 3);
         QVERIFY2(told(r, "judged").contains(self + QStringLiteral("Reviewer.")), qPrintable(told(r, "judged")));
         // Nach einer Beanstandung und nach dem letzten Schritt wird niemand gebeten.
-        r = b.apply(h, S("r1"), ref, Op::Verdict, verdict("review:intern", A, Verdict::Flagged), kT0 + 4, number);
+        r = b.apply(h, S("r1"), ref, Op::Verdict, verdict("review:intern", A, Verdict::Flagged), kT0 + 4);
         QVERIFY(r.ok && !told(r, "judged").isEmpty() && !told(r, "judged").contains(self));
         // Ohne Prüfer im Projekt behauptet die Nachricht nichts.
         Hierarchy none = fixture();
         QVERIFY(none.clearMembership("t1"));
-        r = b.apply(none, S("w1"), ref, Op::Submit, commit(B), kT0 + 5, number);
+        r = b.apply(none, S("w1"), ref, Op::Submit, commit(B), kT0 + 5);
         QVERIFY(r.ok && !told(r, "reported").isEmpty());
         QCOMPARE(told(r, "reported").contains(self), !gateJudges(none, r.task, "test").isEmpty());
     }

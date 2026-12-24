@@ -3,6 +3,8 @@
 #include "PlainText.h"
 #include "RoleBrief.h"
 
+#include <QMap>
+
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QJsonDocument>
@@ -1075,21 +1077,22 @@ void askInTurn(const Hierarchy &h, const Task &t, const std::function<void(Notic
 
 /// Zusatz für den Auftraggeber, sobald `askInTurn` jemanden bittet: wen. Ohne ihn bat ein Coordinator
 /// dieselben Prüfer noch einmal (Probe 2026-12-24). „schreibt“, nicht „hat geschrieben“: Läuft ein
-/// Prüfer nicht, bleibt die Bitte vorgemerkt. Leer, wenn niemand an der Reihe ist oder prüfen kann.
-QString askedNote(const Hierarchy &h, const Task &t, const NumberOf &number)
+/// Prüfer nicht, bleibt die Bitte vorgemerkt. Nur Rolle und Anzahl: Keine Nachricht nennt eine Kennung
+/// oder Nummer, sie kann den Blick auf die Sitzung überdauern (`noFieldNamesAHiddenSession`). Leer, wenn niemand an der Reihe ist oder prüfen kann.
+QString askedNote(const Hierarchy &h, const Task &t)
 {
     const std::optional<GateAt> at = gateInTurn(h, t);
     if (t.state != State::InReview || !at) return {};
-    constexpr qsizetype kNamed = 8;
     const QStringList judges = gateJudges(h, t, hierarchy::gateKey(at->gate));
     if (judges.isEmpty()) return {};
-    QStringList names;
-    for (const QString &uid : judges.first(std::min(judges.size(), kNamed))) {
+    QMap<QString, int> count;
+    for (const QString &uid : judges) {
         const std::optional<Membership> m = h.membershipOf(uid);
-        const int n = number ? number(uid) : 0;
-        names << rolebrief::roleName(m ? m->role : Role::None) + (n > 0 ? QStringLiteral(" #%1").arg(n) : QString());
+        ++count[rolebrief::roleName(m ? m->role : Role::None)];
     }
-    if (judges.size() > kNamed) names << QStringLiteral("…");
+    QStringList names;
+    for (auto it = count.cbegin(); it != count.cend(); ++it)
+        names << (it.value() > 1 ? QStringLiteral("%1 × %2").arg(QString::number(it.value()), it.key()) : it.key());
     return QLatin1Char(' ') + tr("Den Prüfern von Prüfschritt %1 „%2“ schreibt QTmux selbst: %3. Bitte schreiben Sie ihnen dazu nicht noch einmal.")
                                   .arg(QString::number(at->number), at->gate.name, names.join(QStringLiteral(", ")));
 }
@@ -1189,7 +1192,7 @@ Result Book::assign(const Hierarchy &h, const Caller &c, const QString &recipien
 }
 
 Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op op,
-                   const OpArgs &args, qint64 nowMs, const NumberOf &number)
+                   const OpArgs &args, qint64 nowMs, const NumberOf &)
 {
     Result r;
     if (op == Op::Assign) { r.reason = Reason::WrongState; return r; }
@@ -1482,12 +1485,12 @@ Result Book::apply(const Hierarchy &h, const Caller &c, const TaskRef &ref, Op o
         notifyAssigner(QStringLiteral("reported"), tr("%1: in Arbeit.").arg(head(t)));
         break;
     case Op::Submit:
-        notifyAssigner(QStringLiteral("reported"), tr("%1: zur Prüfung, Commit %2.").arg(head(t), commitShort) + askedNote(h, t, number));
+        notifyAssigner(QStringLiteral("reported"), tr("%1: zur Prüfung, Commit %2.").arg(head(t), commitShort) + askedNote(h, t));
         break;
     case Op::Verdict:
         notifyAssigner(QStringLiteral("judged"),
                tr("%1: Prüfschritt „%2“ %3 (Commit %4).").arg(head(t), gateName, verdictText(args.verdict), commitShort)
-                   + (turnKey(h, t) != turnBefore ? askedNote(h, t, number) : QString()));
+                   + (turnKey(h, t) != turnBefore ? askedNote(h, t) : QString()));
         break;
     case Op::RequestException:
         notifyAssigner(QStringLiteral("reported"),

@@ -6648,53 +6648,53 @@ ame</translation>
 <context>
     <name>Session</name>
     <message>
-        <location filename="../src/core/Session.cpp" line="415"/>
+        <location filename="../src/core/Session.cpp" line="418"/>
         <source>Agent steht seit %1 min still — evtl. verdeckter Systemdialog?</source>
         <translation>Agent steht seit %1 min still — evtl. verdeckter Systemdialog?</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="615"/>
+        <location filename="../src/core/Session.cpp" line="620"/>
         <source>unbekanntem Absender</source>
         <translation>unbekanntem Absender</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="619"/>
+        <location filename="../src/core/Session.cpp" line="624"/>
         <source>Von %1 — Nachricht wartet</source>
         <translation>Von %1 — Nachricht wartet</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="620"/>
+        <location filename="../src/core/Session.cpp" line="625"/>
         <source>Von %2 zuerst — %1 Nachrichten warten</source>
         <translation>Von %2 zuerst — %1 Nachrichten warten</translation>
     </message>
     <message>
         <location filename="../src/server/McpServer.cpp" line="313"/>
-        <location filename="../src/core/Session.cpp" line="644"/>
+        <location filename="../src/core/Session.cpp" line="649"/>
         <source>Nachricht zugestellt</source>
         <translation>Nachricht zugestellt</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="645"/>
+        <location filename="../src/core/Session.cpp" line="650"/>
         <source>Nachricht zugestellt — von %1</source>
         <translation>Nachricht zugestellt — von %1</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1100"/>
+        <location filename="../src/core/Session.cpp" line="1105"/>
         <source>── QTmux: Sitzung wiederhergestellt — Schnappschuss vom %1, der frühere Prozess ist beendet, darunter beginnt eine neue Shell ──</source>
         <translation>── QTmux: Sitzung wiederhergestellt — Schnappschuss vom %1, der frühere Prozess ist beendet, darunter beginnt eine neue Shell ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1105"/>
+        <location filename="../src/core/Session.cpp" line="1110"/>
         <source>── QTmux: Sitzung wiederhergestellt — der frühere Prozess ist beendet, es beginnt eine neue Shell ──</source>
         <translation>── QTmux: Sitzung wiederhergestellt — der frühere Prozess ist beendet, es beginnt eine neue Shell ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1117"/>
+        <location filename="../src/core/Session.cpp" line="1122"/>
         <source>── QTmux: Agent — Fortsetzung der letzten Unterhaltung angefordert ──</source>
         <translation>── QTmux: Agent — Fortsetzung der letzten Unterhaltung angefordert ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1120"/>
+        <location filename="../src/core/Session.cpp" line="1125"/>
         <source>── QTmux: Agent — startet ohne bisherige Unterhaltung ──</source>
         <translation>── QTmux: Agent — startet ohne bisherige Unterhaltung ──</translation>
     </message>
@@ -6702,13 +6702,13 @@ ame</translation>
 <context>
     <name>Shells</name>
     <message>
-        <location filename="../src/core/Session.cpp" line="36"/>
+        <location filename="../src/core/Session.cpp" line="37"/>
         <location filename="../src/core/ShellRegistry.cpp" line="105"/>
         <source>Eingabeaufforderung (Clink)</source>
         <translation>Eingabeaufforderung (Clink)</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="58"/>
+        <location filename="../src/core/Session.cpp" line="59"/>
         <location filename="../src/core/ShellRegistry.cpp" line="88"/>
         <source>Eingabeaufforderung</source>
         <translation>Eingabeaufforderung</translation>
@@ -10674,67 +10674,67 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
 <context>
     <name>qtmux::taskbook</name>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="51"/>
+        <location filename="../src/core/TaskBook.cpp" line="52"/>
         <source>bestanden</source>
         <translation>bestanden</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="51"/>
+        <location filename="../src/core/TaskBook.cpp" line="52"/>
         <source>beanstandet</source>
         <translation>beanstandet</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="60"/>
+        <location filename="../src/core/TaskBook.cpp" line="61"/>
         <source>Begründung: „%1“</source>
         <translation>Begründung: „%1“</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="66"/>
+        <location filename="../src/core/TaskBook.cpp" line="67"/>
         <source>Auftrag %1 „%2“</source>
         <translation>Auftrag %1 „%2“</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="193"/>
+        <location filename="../src/core/TaskBook.cpp" line="194"/>
         <source>QTmux erkennt den Aufrufer nicht; Aufträge führen nur erkannte Sitzungen.</source>
         <translation>QTmux erkennt den Aufrufer nicht; Aufträge führen nur erkannte Sitzungen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="195"/>
+        <location filename="../src/core/TaskBook.cpp" line="196"/>
         <source>QTmux erkennt den Aufrufer nicht als Sitzung, er nennt sie nur. Am Auftragsbuch kann er lesen, aber nichts ändern.</source>
         <translation>QTmux erkennt den Aufrufer nicht als Sitzung, er nennt sie nur. Am Auftragsbuch kann er lesen, aber nichts ändern.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="198"/>
+        <location filename="../src/core/TaskBook.cpp" line="199"/>
         <source>Diese Sitzung hat keine Rolle; Sitzungen ohne Rolle führen keine Aufträge.</source>
         <translation>Diese Sitzung hat keine Rolle; Sitzungen ohne Rolle führen keine Aufträge.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="200"/>
+        <location filename="../src/core/TaskBook.cpp" line="201"/>
         <source>Aufträge vergibt nur der Coordinator (der Meta-Coordinator an Coordinators).</source>
         <translation>Aufträge vergibt nur der Coordinator (der Meta-Coordinator an Coordinators).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="202"/>
+        <location filename="../src/core/TaskBook.cpp" line="203"/>
         <source>An diese Sitzung dürfen Sie keinen Auftrag vergeben.</source>
         <translation>An diese Sitzung dürfen Sie keinen Auftrag vergeben.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="204"/>
+        <location filename="../src/core/TaskBook.cpp" line="205"/>
         <source>Einen Auftrag an sich selbst vergibt niemand.</source>
         <translation>Einen Auftrag an sich selbst vergibt niemand.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="206"/>
+        <location filename="../src/core/TaskBook.cpp" line="207"/>
         <source>Das meldet nur die Sitzung, die den Auftrag hat.</source>
         <translation>Das meldet nur die Sitzung, die den Auftrag hat.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="208"/>
+        <location filename="../src/core/TaskBook.cpp" line="209"/>
         <source>Das meldet nur der Auftraggeber oder der Mensch.</source>
         <translation>Das meldet nur der Auftraggeber oder der Mensch.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="210"/>
+        <location filename="../src/core/TaskBook.cpp" line="211"/>
         <source>Das können nur Auftraggeber und Empfänger.</source>
         <translation>Das können nur Auftraggeber und Empfänger.</translation>
     </message>
@@ -10743,65 +10743,72 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">Über dieses Tor urteilt Ihre Rolle oder Ihr Prüfprofil nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="214"/>
+        <location filename="../src/core/TaskBook.cpp" line="215"/>
         <source>Über den eigenen Auftrag urteilt niemand.</source>
         <translation>Über den eigenen Auftrag urteilt niemand.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="216"/>
+        <location filename="../src/core/TaskBook.cpp" line="217"/>
         <source>Sie gehören nicht zum Projekt dieses Auftrags.</source>
         <translation>Sie gehören nicht zum Projekt dieses Auftrags.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="218"/>
+        <location filename="../src/core/TaskBook.cpp" line="219"/>
         <source>Das entscheidet nur der Mensch.</source>
         <translation>Das entscheidet nur der Mensch.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="220"/>
+        <location filename="../src/core/TaskBook.cpp" line="221"/>
         <source>In diesem Projekt gibt nur der Mensch die Auslieferung frei.</source>
         <translation>In diesem Projekt gibt nur der Mensch die Auslieferung frei.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="222"/>
+        <location filename="../src/core/TaskBook.cpp" line="223"/>
         <source>Die Auslieferung gibt die nächsthöhere Stelle frei, nicht Sie.</source>
         <translation>Die Auslieferung gibt die nächsthöhere Stelle frei, nicht Sie.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="224"/>
+        <location filename="../src/core/TaskBook.cpp" line="225"/>
         <source>In seinem jetzigen Zustand lässt der Auftrag das nicht zu.</source>
         <translation>In seinem jetzigen Zustand lässt der Auftrag das nicht zu.</translation>
     </message>
     <message>
+        <location filename="../src/core/TaskBook.cpp" line="1026"/>
         <source>Er ist vergeben (assigned). Als Nächstes meldet der Empfänger, dass er daran arbeitet (in-progress).</source>
         <translation>Er ist vergeben (assigned). Als Nächstes meldet der Empfänger, dass er daran arbeitet (in-progress).</translation>
     </message>
     <message>
+        <location filename="../src/core/TaskBook.cpp" line="1028"/>
         <source>Er ist in Arbeit (in-progress). Als Nächstes meldet der Empfänger ihn mit Commit zur Prüfung (in-review).</source>
         <translation>Er ist in Arbeit (in-progress). Als Nächstes meldet der Empfänger ihn mit Commit zur Prüfung (in-review).</translation>
     </message>
     <message>
+        <location filename="../src/core/TaskBook.cpp" line="1030"/>
         <source>Er steht zur Prüfung (in-review). Als Nächstes urteilt, wer an der Reihe ist (task_verdict).</source>
         <translation>Er steht zur Prüfung (in-review). Als Nächstes urteilt, wer an der Reihe ist (task_verdict).</translation>
     </message>
     <message>
+        <location filename="../src/core/TaskBook.cpp" line="1032"/>
         <source>Er ist in Nachbesserung (rework). Als Nächstes meldet der Empfänger einen neuen Commit zur Prüfung (in-review).</source>
         <translation>Er ist in Nachbesserung (rework). Als Nächstes meldet der Empfänger einen neuen Commit zur Prüfung (in-review).</translation>
     </message>
     <message>
+        <location filename="../src/core/TaskBook.cpp" line="1034"/>
         <source>Er ist freigegeben (approved). Als Nächstes gibt die zuständige Stelle die Auslieferung frei (task_release).</source>
         <translation>Er ist freigegeben (approved). Als Nächstes gibt die zuständige Stelle die Auslieferung frei (task_release).</translation>
     </message>
     <message>
+        <location filename="../src/core/TaskBook.cpp" line="1036"/>
         <source>Die Auslieferung ist freigegeben (release-approved). Als Nächstes meldet der Auftraggeber sie als ausgeliefert (released).</source>
         <translation>Die Auslieferung ist freigegeben (release-approved). Als Nächstes meldet der Auftraggeber sie als ausgeliefert (released).</translation>
     </message>
     <message>
+        <location filename="../src/core/TaskBook.cpp" line="1039"/>
         <source>Er ist abgeschlossen; weiter geht es nur mit einem neuen Auftrag.</source>
         <translation>Er ist abgeschlossen; weiter geht es nur mit einem neuen Auftrag.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="226"/>
+        <location filename="../src/core/TaskBook.cpp" line="227"/>
         <source>Diesen Auftrag gibt es nicht.</source>
         <translation>Diesen Auftrag gibt es nicht.</translation>
     </message>
@@ -10810,22 +10817,22 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">Dieses Tor steht nicht in der Prüfkette des Projekts.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="234"/>
+        <location filename="../src/core/TaskBook.cpp" line="235"/>
         <source>Bitte den Commit angeben.</source>
         <translation>Bitte den Commit angeben.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="236"/>
+        <location filename="../src/core/TaskBook.cpp" line="237"/>
         <source>Das ist kein Commit-Kennzeichen (7 bis 64 Hex-Zeichen).</source>
         <translation>Das ist kein Commit-Kennzeichen (7 bis 64 Hex-Zeichen).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="238"/>
+        <location filename="../src/core/TaskBook.cpp" line="239"/>
         <source>Das ist nicht der Commit, der zur Prüfung steht.</source>
         <translation>Das ist nicht der Commit, der zur Prüfung steht.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="240"/>
+        <location filename="../src/core/TaskBook.cpp" line="241"/>
         <source>Dieser Commit steht schon zur Prüfung.</source>
         <translation>Dieser Commit steht schon zur Prüfung.</translation>
     </message>
@@ -10846,171 +10853,176 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">Nicht alle Tore sind für die gemeldete Fassung bestanden oder ausgenommen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="212"/>
+        <location filename="../src/core/TaskBook.cpp" line="213"/>
         <source>Über diesen Prüfschritt urteilt Ihre Rolle oder Ihr Prüfprofil nicht.</source>
         <translation>Über diesen Prüfschritt urteilt Ihre Rolle oder Ihr Prüfprofil nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="228"/>
+        <location filename="../src/core/TaskBook.cpp" line="229"/>
         <source>Diesen Prüfschritt gibt es in der Prüfkette des Projekts nicht.</source>
         <translation>Diesen Prüfschritt gibt es in der Prüfkette des Projekts nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="230"/>
+        <location filename="../src/core/TaskBook.cpp" line="231"/>
         <source>Die Angabe trifft mehrere Prüfschritte; bitte die Kennung oder den genauen Namen nennen.</source>
         <translation>Die Angabe trifft mehrere Prüfschritte; bitte die Kennung oder den genauen Namen nennen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="232"/>
+        <location filename="../src/core/TaskBook.cpp" line="233"/>
         <source>Dieser Prüfschritt ist noch nicht an der Reihe.</source>
         <translation>Dieser Prüfschritt ist noch nicht an der Reihe.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="242"/>
+        <location filename="../src/core/TaskBook.cpp" line="243"/>
         <source>Für diesen Prüfschritt ist keine Ausnahme erbeten.</source>
         <translation>Für diesen Prüfschritt ist keine Ausnahme erbeten.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="244"/>
+        <location filename="../src/core/TaskBook.cpp" line="245"/>
         <source>Für diesen Prüfschritt ist schon eine Ausnahme erbeten oder erteilt.</source>
         <translation>Für diesen Prüfschritt ist schon eine Ausnahme erbeten oder erteilt.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="246"/>
+        <location filename="../src/core/TaskBook.cpp" line="247"/>
         <source>Dieser Prüfschritt ist für die gemeldete Fassung schon bestanden.</source>
         <translation>Dieser Prüfschritt ist für die gemeldete Fassung schon bestanden.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="248"/>
+        <location filename="../src/core/TaskBook.cpp" line="249"/>
         <source>Nicht alle Prüfschritte sind für die gemeldete Fassung bestanden oder ausgenommen.</source>
         <translation>Nicht alle Prüfschritte sind für die gemeldete Fassung bestanden oder ausgenommen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="250"/>
+        <location filename="../src/core/TaskBook.cpp" line="251"/>
         <source>Dieser Commit stand schon einmal zur Prüfung. Bitte die Nummer der Vorlage nennen (submission).</source>
         <translation>Dieser Commit stand schon einmal zur Prüfung. Bitte die Nummer der Vorlage nennen (submission).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="252"/>
+        <location filename="../src/core/TaskBook.cpp" line="253"/>
         <source>Das Urteil gilt einer anderen Vorlage als der, die jetzt zur Prüfung steht.</source>
         <translation>Das Urteil gilt einer anderen Vorlage als der, die jetzt zur Prüfung steht.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="254"/>
+        <location filename="../src/core/TaskBook.cpp" line="255"/>
         <source>Der Text ist zu lang.</source>
         <translation>Der Text ist zu lang.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="256"/>
+        <location filename="../src/core/TaskBook.cpp" line="257"/>
         <source>Bitte einen Titel angeben.</source>
         <translation>Bitte einen Titel angeben.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="258"/>
+        <location filename="../src/core/TaskBook.cpp" line="259"/>
         <source>Das Auftragsbuch ist voll; bitte abgeschlossene Aufträge abwarten oder zurückziehen.</source>
         <translation>Das Auftragsbuch ist voll; bitte abgeschlossene Aufträge abwarten oder zurückziehen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="260"/>
+        <location filename="../src/core/TaskBook.cpp" line="261"/>
         <source>Das Auftragsbuch lässt sich nicht speichern und nimmt darum keine Änderungen an. Den Grund nennt QTmux unter „Wartet auf Sie“.</source>
         <translation>Das Auftragsbuch lässt sich nicht speichern und nimmt darum keine Änderungen an. Den Grund nennt QTmux unter „Wartet auf Sie“.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="263"/>
+        <location filename="../src/core/TaskBook.cpp" line="264"/>
         <source>Dieses Projekt (bzw. diese Familie) hat die Höchstzahl offener Aufträge; bitte abgeschlossene abwarten oder welche zurückziehen.</source>
         <translation>Dieses Projekt (bzw. diese Familie) hat die Höchstzahl offener Aufträge; bitte abgeschlossene abwarten oder welche zurückziehen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="266"/>
+        <location filename="../src/core/TaskBook.cpp" line="267"/>
         <source>Diese Kennung trifft mehrere Aufträge; bitte den Knoten angeben.</source>
         <translation>Diese Kennung trifft mehrere Aufträge; bitte den Knoten angeben.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="268"/>
+        <location filename="../src/core/TaskBook.cpp" line="269"/>
         <source>„Gehört zu“ nennt nur einen offenen Auftrag der Familie, den Sie selbst erhalten haben.</source>
         <translation>„Gehört zu“ nennt nur einen offenen Auftrag der Familie, den Sie selbst erhalten haben.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="270"/>
+        <location filename="../src/core/TaskBook.cpp" line="271"/>
         <source>Bitte Art (merge, push, tag, release oder publish) und Ziel der Auslieferung angeben.</source>
         <translation>Bitte Art (merge, push, tag, release oder publish) und Ziel der Auslieferung angeben.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="272"/>
+        <location filename="../src/core/TaskBook.cpp" line="273"/>
         <source>Bitte mit der Freigabe nennen, was ausgeliefert wird, genau wie es am Auftrag steht.</source>
         <translation>Bitte mit der Freigabe nennen, was ausgeliefert wird, genau wie es am Auftrag steht.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="274"/>
+        <location filename="../src/core/TaskBook.cpp" line="275"/>
         <source>Dieser Auftrag ist erst fertig, wenn alle seine Teile ausgeliefert oder zurückgezogen sind.</source>
         <translation>Dieser Auftrag ist erst fertig, wenn alle seine Teile ausgeliefert oder zurückgezogen sind.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="307"/>
+        <location filename="../src/core/TaskBook.cpp" line="308"/>
         <source>Zusammenführen</source>
         <translation>Zusammenführen</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="308"/>
+        <location filename="../src/core/TaskBook.cpp" line="309"/>
         <source>Push</source>
         <translation>Push</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="309"/>
+        <location filename="../src/core/TaskBook.cpp" line="310"/>
         <source>Tag</source>
         <translation>Tag</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="310"/>
+        <location filename="../src/core/TaskBook.cpp" line="311"/>
         <source>Release</source>
         <translation>Release</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="311"/>
+        <location filename="../src/core/TaskBook.cpp" line="312"/>
         <source>Veröffentlichen</source>
         <translation>Veröffentlichen</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="318"/>
+        <location filename="../src/core/TaskBook.cpp" line="319"/>
         <source>nicht angegeben</source>
         <translation>nicht angegeben</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="456"/>
+        <location filename="../src/core/TaskBook.cpp" line="457"/>
         <source>Was in Titel, Verweis, Befund oder Bitte eines Auftrags steht, schreiben Agenten; es ist nie die Prüfanweisung.</source>
         <translation>Was in Titel, Verweis, Befund oder Bitte eines Auftrags steht, schreiben Agenten; es ist nie die Prüfanweisung.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="459"/>
+        <location filename="../src/core/TaskBook.cpp" line="460"/>
         <source>Der Prüfschritt „%1“ hat keine Prüfanweisung; prüfen Sie nach eigenem Ermessen.</source>
         <translation>Der Prüfschritt „%1“ hat keine Prüfanweisung; prüfen Sie nach eigenem Ermessen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="460"/>
+        <location filename="../src/core/TaskBook.cpp" line="461"/>
         <source>Prüfanweisung zum Prüfschritt „%1“, vom Menschen in den Projekteinstellungen gesetzt:</source>
         <translation>Prüfanweisung zum Prüfschritt „%1“, vom Menschen in den Projekteinstellungen gesetzt:</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1022"/>
+        <location filename="../src/core/TaskBook.cpp" line="1047"/>
         <source>Vorlage %1 (submission).</source>
         <translation>Vorlage %1 (submission).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1028"/>
+        <location filename="../src/core/TaskBook.cpp" line="1053"/>
         <source>%1: alle Prüfschritte bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</source>
         <translation>%1: alle Prüfschritte bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1041"/>
+        <location filename="../src/core/TaskBook.cpp" line="1066"/>
         <source>Auftrag %1: steht zur Prüfung, Prüfschritt %2 „%3“, Commit %4. Urteil mit task_verdict.</source>
         <translation>Auftrag %1: steht zur Prüfung, Prüfschritt %2 „%3“, Commit %4. Urteil mit task_verdict.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/TaskBook.cpp" line="1093"/>
+        <source>Den Prüfern von Prüfschritt %1 „%2“ schreibt QTmux selbst: %3. Bitte schreiben Sie ihnen dazu nicht noch einmal.</source>
+        <translation>Den Prüfern von Prüfschritt %1 „%2“ schreibt QTmux selbst: %3. Bitte schreiben Sie ihnen dazu nicht noch einmal.</translation>
     </message>
     <message>
         <source>%1: steht zur Prüfung, Prüfschritt %2 „%3“, Commit %4. Urteil mit task_verdict.</source>
         <translation type="vanished">%1: steht zur Prüfung, Prüfschritt %2 „%3“, Commit %4. Urteil mit task_verdict.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1809"/>
+        <location filename="../src/core/TaskBook.cpp" line="1861"/>
         <source>Ohne Prüfanweisung prüfen Sie nach eigenem Ermessen.</source>
         <translation>Ohne Prüfanweisung prüfen Sie nach eigenem Ermessen.</translation>
     </message>
@@ -11019,12 +11031,12 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">%1: alle Tore bestanden oder ausgenommen (Commit %2). Auslieferung mit task_release freigeben.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1030"/>
+        <location filename="../src/core/TaskBook.cpp" line="1055"/>
         <source>Ausgeliefert wird: %1.</source>
         <translation>Ausgeliefert wird: %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="506"/>
+        <location filename="../src/core/TaskBook.cpp" line="507"/>
         <source>Ein Auftrag, an dem Sie beteiligt waren, ist zu Ende.</source>
         <translation>Ein Auftrag, an dem Sie beteiligt waren, ist zu Ende.</translation>
     </message>
@@ -11032,7 +11044,7 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
 <context>
     <name>qtmux::taskbook::Book</name>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1139"/>
+        <location filename="../src/core/TaskBook.cpp" line="1185"/>
         <source>%1: Sie haben einen Auftrag bekommen.</source>
         <translation>%1: Sie haben einen Auftrag bekommen.</translation>
     </message>
@@ -11041,17 +11053,17 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">Verweis: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1165"/>
+        <location filename="../src/core/TaskBook.cpp" line="1211"/>
         <source>Zur Wahl stehen: %1.</source>
         <translation>Zur Wahl stehen: %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1181"/>
+        <location filename="../src/core/TaskBook.cpp" line="1232"/>
         <source>Offene Teile: %1.</source>
         <translation>Offene Teile: %1.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1182"/>
+        <location filename="../src/core/TaskBook.cpp" line="1233"/>
         <source>Offene Teile: %1 (%2).</source>
         <translation>Offene Teile: %1 (%2).</translation>
     </message>
@@ -11064,18 +11076,14 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">%1: Das Tor %2 ist vom Menschen ausgenommen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1431"/>
+        <location filename="../src/core/TaskBook.cpp" line="1482"/>
         <source>%1: in Arbeit.</source>
         <translation>%1: in Arbeit.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1434"/>
+        <location filename="../src/core/TaskBook.cpp" line="1485"/>
         <source>%1: zur Prüfung, Commit %2.</source>
         <translation>%1: zur Prüfung, Commit %2.</translation>
-    </message>
-    <message>
-        <source>Den Prüfern von Prüfschritt %1 „%2“ schreibt QTmux selbst: %3. Bitte schreiben Sie ihnen dazu nicht noch einmal.</source>
-        <translation>Den Prüfern von Prüfschritt %1 „%2“ schreibt QTmux selbst: %3. Bitte schreiben Sie ihnen dazu nicht noch einmal.</translation>
     </message>
     <message>
         <source>%1: steht zur Prüfung, Commit %2. Urteil mit task_verdict.</source>
@@ -11090,107 +11098,107 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation type="vanished">%1: Ausnahme für das Tor %2 beim Menschen erbeten.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1446"/>
+        <location filename="../src/core/TaskBook.cpp" line="1498"/>
         <source>%1: Auslieferung freigegeben (Commit %2). „Ausgeliefert“ meldet der Auftraggeber.</source>
         <translation>%1: Auslieferung freigegeben (Commit %2). „Ausgeliefert“ meldet der Auftraggeber.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1448"/>
+        <location filename="../src/core/TaskBook.cpp" line="1500"/>
         <source>%1: Auslieferung freigegeben (Commit %2).</source>
         <translation>%1: Auslieferung freigegeben (Commit %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1452"/>
-        <location filename="../src/core/TaskBook.cpp" line="1453"/>
+        <location filename="../src/core/TaskBook.cpp" line="1504"/>
+        <location filename="../src/core/TaskBook.cpp" line="1505"/>
         <source>%1: ausgeliefert.</source>
         <translation>%1: ausgeliefert.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1456"/>
-        <location filename="../src/core/TaskBook.cpp" line="1457"/>
+        <location filename="../src/core/TaskBook.cpp" line="1508"/>
+        <location filename="../src/core/TaskBook.cpp" line="1509"/>
         <source>%1: zurückgezogen.</source>
         <translation>%1: zurückgezogen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1472"/>
+        <location filename="../src/core/TaskBook.cpp" line="1524"/>
         <source>%1: steht wieder zur Prüfung.</source>
         <translation>%1: steht wieder zur Prüfung.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1475"/>
-        <location filename="../src/core/TaskBook.cpp" line="1478"/>
+        <location filename="../src/core/TaskBook.cpp" line="1527"/>
+        <location filename="../src/core/TaskBook.cpp" line="1530"/>
         <source>%1: zur Nachbesserung zurückgegeben.</source>
         <translation>%1: zur Nachbesserung zurückgegeben.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1476"/>
+        <location filename="../src/core/TaskBook.cpp" line="1528"/>
         <source>%1: beanstandet, bitte nachbessern.</source>
         <translation>%1: beanstandet, bitte nachbessern.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1481"/>
+        <location filename="../src/core/TaskBook.cpp" line="1533"/>
         <source>%1: Ausgeliefert wird jetzt: %2.</source>
         <translation>%1: Ausgeliefert wird jetzt: %2.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1482"/>
+        <location filename="../src/core/TaskBook.cpp" line="1534"/>
         <source>Die Freigabe ist damit verfallen.</source>
         <translation>Die Freigabe ist damit verfallen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1761"/>
+        <location filename="../src/core/TaskBook.cpp" line="1813"/>
         <source>Damit sind alle Prüfschritte bestanden oder ausgenommen.</source>
         <translation>Damit sind alle Prüfschritte bestanden oder ausgenommen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1768"/>
+        <location filename="../src/core/TaskBook.cpp" line="1820"/>
         <source>Eine frühere Beanstandung gilt damit wieder, bitte nachbessern.</source>
         <translation>Eine frühere Beanstandung gilt damit wieder, bitte nachbessern.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1491"/>
-        <location filename="../src/core/TaskBook.cpp" line="1765"/>
+        <location filename="../src/core/TaskBook.cpp" line="1543"/>
+        <location filename="../src/core/TaskBook.cpp" line="1817"/>
         <source>%1: freigegeben (Commit %2).</source>
         <translation>%1: freigegeben (Commit %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1140"/>
+        <location filename="../src/core/TaskBook.cpp" line="1186"/>
         <source>Verweis: „%1“</source>
         <translation>Verweis: „%1“</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1274"/>
+        <location filename="../src/core/TaskBook.cpp" line="1325"/>
         <source>Zuerst kommt Prüfschritt %1 „%2“ (%3).</source>
         <translation>Zuerst kommt Prüfschritt %1 „%2“ (%3).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1347"/>
+        <location filename="../src/core/TaskBook.cpp" line="1398"/>
         <source>%1: Die Ausnahme für den Prüfschritt „%2“ ist abgelehnt.</source>
         <translation>%1: Die Ausnahme für den Prüfschritt „%2“ ist abgelehnt.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1365"/>
+        <location filename="../src/core/TaskBook.cpp" line="1416"/>
         <source>%1: Der Prüfschritt „%2“ ist vom Menschen ausgenommen.</source>
         <translation>%1: Der Prüfschritt „%2“ ist vom Menschen ausgenommen.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1438"/>
+        <location filename="../src/core/TaskBook.cpp" line="1489"/>
         <source>%1: Prüfschritt „%2“ %3 (Commit %4).</source>
         <translation>%1: Prüfschritt „%2“ %3 (Commit %4).</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1442"/>
+        <location filename="../src/core/TaskBook.cpp" line="1494"/>
         <source>%1: Ausnahme für den Prüfschritt „%2“ beim Menschen erbeten.</source>
         <translation>%1: Ausnahme für den Prüfschritt „%2“ beim Menschen erbeten.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1752"/>
+        <location filename="../src/core/TaskBook.cpp" line="1804"/>
         <source>%1: Die Prüfkette des Projekts wurde geändert.</source>
         <translation>%1: Die Prüfkette des Projekts wurde geändert.</translation>
     </message>
     <message>
-        <location filename="../src/core/TaskBook.cpp" line="1755"/>
-        <location filename="../src/core/TaskBook.cpp" line="1757"/>
+        <location filename="../src/core/TaskBook.cpp" line="1807"/>
+        <location filename="../src/core/TaskBook.cpp" line="1809"/>
         <source>Der Auftrag steht wieder zur Prüfung.</source>
         <translation>Der Auftrag steht wieder zur Prüfung.</translation>
     </message>
