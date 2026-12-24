@@ -2524,6 +2524,18 @@ private slots:
         const auto shot = [&](const char *n) {
             if (!shots.isEmpty()) m_win->grabWindow().save(shots + QLatin1Char('/') + QLatin1String(n) + QStringLiteral(".png"));
         };
+        // Was ohne aktives Fenster ausfällt, steht am Ende als übersprungen da. Nur der Windows-Runner darf das:
+        // Sonst wird das Fenster offscreen aktiv, und „nicht aktiv“ ist ein Fehler.
+        QStringList unchecked;
+        const auto keys = [&](const char *what) {
+            if (m_win->isActive()) return true;
+            if (!unchecked.contains(QString::fromUtf8(what))) unchecked << QString::fromUtf8(what);
+            return false;
+        };
+#ifndef Q_OS_WIN
+        if (!qEnvironmentVariableIsSet("QTMUX_TEST_INACTIVE"))   // von Hand: den Weg des Windows-Runners nachstellen
+            QTRY_VERIFY2(m_win->isActive(), "Das Fenster ist nicht aktiv: Das Rezept braucht Tasten.");
+#endif
         QTemporaryDir place;
         QObject *role = nullptr, *project = nullptr;
         for (QObject *o : m_win->findChildren<QObject *>()) {
@@ -2553,6 +2565,30 @@ private slots:
                 if (i->isVisible() && i->property("text").toString().contains(text)) return true;
             return false;
         };
+        // Sichtbar da und gesperrt: Ein fehlender Knopf ist kein gesperrter.
+        const auto barred = [&](const QString &text) {
+            QList<QQuickItem *> all;
+            allItems(m_win->contentItem(), all);
+            for (QQuickItem *i : all)
+                if (i->inherits("QQuickAbstractButton") && i->isVisible() && i->height() > 4 && i->property("text").toString() == text)
+                    return !i->isEnabled();
+            return false;
+        };
+        // Rollt mit dem Rad über der Fläche, bis die Mitte von `it` darin steht.
+        const auto wheelTo = [&](QQuickItem *it) {
+            QQuickItem *area = it->parentItem();
+            while (area && !area->inherits("QQuickFlickable")) area = area->parentItem();
+            for (int i = 0; area && i < 80; ++i) {
+                const QRectF seen = area->mapRectToScene(QRectF(0, 0, area->width(), area->height())).intersected(QRectF({}, QSizeF(m_win->size())));
+                const QPointF at = sceneCenter(it);
+                if (at.y() > seen.top() + 12 && at.y() < seen.bottom() - 12)   // solange die Fläche läuft, hält ein Klick sie nur an
+                    return QTest::qWaitFor([&] { return !area->property("moving").toBool(); }) && sceneStill(m_win);
+                QTest::wheelEvent(m_win, seen.center(), QPoint(0, at.y() > seen.center().y() ? -120 : 120), QPoint(0, at.y() > seen.center().y() ? -40 : 40));
+                if (!sceneStill(m_win)) return false;
+            }
+            qWarning().noquote() << "Mit dem Rad nicht zu erreichen:" << it;
+            return false;
+        };
         const auto press = [&](const QString &text) {
             if (!QTest::qWaitFor([&] { return button(text) != nullptr; }, 3000) || !sceneStill(m_win)) {
                 qWarning().noquote() << "Kein freier Knopf" << text;
@@ -2562,8 +2598,7 @@ private slots:
             if (!b) return false;
             for (QQuickItem *c = b->parentItem(); c; c = c->parentItem())   // hinausgerollt: hinrollen wie ein Mensch
                 if (c->clip() && !c->mapRectToScene(QRectF(0, 0, c->width(), c->height())).contains(sceneCenter(b))) {
-                    rollTo(b);
-                    if (!sceneStill(m_win)) return false;
+                    if (!wheelTo(b)) return false;
                     break;
                 }
             const QPoint p = sceneCenter(b);
@@ -2610,8 +2645,19 @@ private slots:
         QCOMPARE(shown(), QStringLiteral("geraet"));
         QVERIFY(says(QStringLiteral("Vorschlag 1 von 2 · noch 2 offen")));
         shot("n1-erster");
+        QTRY_VERIFY(button(QStringLiteral("Später")));
+        QVERIFY(sceneStill(m_win));
+        const QPoint later = sceneCenter(button(QStringLiteral("Später")));
         QVERIFY(press(QStringLiteral("Später")));
         QTRY_COMPARE(shown(), QStringLiteral("auswertung"));
+        // Der zweite Klick eines Doppelklicks trifft die Sperre. Auf einem langsamen Rechner kann sie schon vorbei sein.
+        if (barred(QStringLiteral("Später"))) {
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, later);
+            QCOMPARE(shown(), QStringLiteral("auswertung"));
+            QVERIFY(project->property("visible").toBool());
+        } else {
+            unchecked << QStringLiteral("Klick in der Sperrzeit (1)");
+        }
         QVERIFY(says(QStringLiteral("„geraet“ ist zurückgestellt. Hier steht der nächste Vorschlag.")));
         QVERIFY(says(QStringLiteral("Vorschlag 2 von 2 · noch 1 offen")));
         shot("n1-zweiter");
@@ -2673,11 +2719,11 @@ private slots:
         QVERIFY(press(QStringLiteral("Neue Gruppe …")));
         QTRY_VERIFY(says(QStringLiteral("Fenster einer Gruppe stehen in der Seitenleiste zusammen")));
         QVERIFY(sceneStill(m_win));
-        if (keysArrive()) {
+        if (keys("Gruppenname tippen (4)")) {
             typeText(m_win, QStringLiteral("geraet"));
             QTest::keyClick(m_win, Qt::Key_Return);
         } else {
-            m_windows->setWindowGroup(0, QStringLiteral("geraet"));
+            QVERIFY(focusTarget()->setProperty("text", QStringLiteral("geraet")) && press(QStringLiteral("OK")));
         }
         QTRY_COMPARE(m_windows->windows().at(0)->group(), QStringLiteral("geraet"));
         QTRY_VERIFY(hint());
@@ -2739,8 +2785,10 @@ private slots:
         const auto enter = [&](QObject *d, const QString &name, const QString &text) {
             if (!clickOn(d, name)) return false;
             QQuickItem *f = itemNamed(d->property("contentItem").value<QQuickItem *>(), name);
-            QMetaObject::invokeMethod(f, "selectAll");   // ein neues Prüfprofil hat schon einen Namen
-            if (keysArrive()) typeText(m_win, text);
+            if (keys("Namen tippen (5, 6, 11, 12)")) {
+                QTest::keySequence(m_win, QKeySequence(QKeySequence::SelectAll));   // ein neues Prüfprofil hat schon einen Namen
+                typeText(m_win, text);
+            }
             else { f->setProperty("text", text); QMetaObject::invokeMethod(f, "textEdited"); }
             if (QTest::qWaitFor([&] { return f->property("text").toString() == text; })) return true;
             qWarning().noquote() << name << "enthaelt" << f->property("text").toString() << "Fokus" << m_win->activeFocusItem();
@@ -2809,7 +2857,9 @@ private slots:
         openOverview();
         QTRY_VERIFY(itemNamed(overviewItem(), QStringLiteral("project-") + other));
         QVERIFY(sceneStill(m_win));
-        QQuickItem *card = itemNamed(overviewItem(), QStringLiteral("project-") + other), *frame = itemNamed(overviewItem(), QStringLiteral("family-") + messplatz);
+        // Immer frisch gesucht: Die Übersicht baut ihre Karten neu, auch während gerollt wird.
+        const auto card = [&] { return itemNamed(overviewItem(), QStringLiteral("project-") + other); };
+        const auto frame = [&] { return itemNamed(overviewItem(), QStringLiteral("family-") + messplatz); };
         shot("n7-vor-dem-ziehen");
         // In der schmalen Fläche stehen die Knöpfe unter dem Namen, nicht statt seiner.
         QList<QQuickItem *> inFrame;
@@ -2817,10 +2867,13 @@ private slots:
         for (QQuickItem *i : inFrame) if (i->property("text").toString() == QLatin1String("MESSPLATZ")) QVERIFY(!i->property("truncated").toBool());
         // Die Karte liegt unter dem Rahmen: so weit rollen, dass sie ganz zu sehen ist.
         QQuickItem *canvas = itemNamed(overviewItem(), QStringLiteral("canvas"));
-        const qreal below = card->mapRectToItem(canvas, QRectF(0, 0, card->width(), 60)).bottom() - (canvas->height() - 40);
-        if (below > 0) canvas->setProperty("contentY", canvas->property("contentY").toReal() + below);
-        QVERIFY(sceneStill(m_win));
-        const QPoint from = card->mapToScene(QPointF(card->width() / 2, 6)).toPoint(), to = frame->mapToScene(QPointF(frame->width() / 2, frame->height() - 8)).toPoint();
+        const auto below = [&] { return card()->mapRectToItem(canvas, QRectF(0, 0, card()->width(), 60)).bottom() > canvas->height() - 40; };
+        for (int i = 0; i < 80 && below(); ++i) {
+            QTest::wheelEvent(m_win, sceneCenter(canvas), QPoint(0, -90), QPoint(0, -30));
+            QVERIFY(sceneStill(m_win));
+        }
+        QVERIFY(!below());
+        const QPoint from = card()->mapToScene(QPointF(card()->width() / 2, 6)).toPoint(), to = frame()->mapToScene(QPointF(frame()->width() / 2, frame()->height() - 8)).toPoint();
         QVERIFY(QRect({}, m_win->size()).contains(from) && QRect({}, m_win->size()).contains(to));
         QTest::mousePress(m_win, Qt::LeftButton, {}, from);
         for (int i = 1; i <= 12; ++i) { QTest::mouseMove(m_win, from + (to - from) * i / 12); QTest::qWait(10); }
@@ -2828,7 +2881,7 @@ private slots:
         shot("n7-ziehen");
         QTest::mouseRelease(m_win, Qt::LeftButton, {}, to);
         QTRY_COMPARE(m_store->hierarchy().project(other)->familyId, messplatz);
-        QVERIFY(says(QStringLiteral("Das Projekt „auswertung“ kommt in die Familie „Messplatz“.")));
+        QTRY_VERIFY(says(QStringLiteral("Das Projekt „auswertung“ kommt in die Familie „Messplatz“.")));
         QVERIFY(sceneStill(m_win));
         shot("n7-uebersicht");
         closeOverview();
@@ -2987,12 +3040,17 @@ private slots:
         QVERIFY(text && text->property("field").value<QQuickItem *>());
         text = text->property("field").value<QQuickItem *>();
         QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(text));
-        QMetaObject::invokeMethod(text, "selectAll");
-        if (keysArrive()) typeText(m_win, QStringLiteral("Nur die Messwerte."));
-        else text->setProperty("text", QStringLiteral("Nur die Messwerte."));
+        if (keys("Prüfanweisung tippen, Enter macht eine neue Zeile (10)")) {
+            QTest::keySequence(m_win, QKeySequence(QKeySequence::SelectAll));
+            typeText(m_win, QStringLiteral("Nur die Messwerte."));
+            QTest::keyClick(m_win, Qt::Key_Return);
+            typeText(m_win, QStringLiteral("Zahl nennen."));
+        } else {
+            text->setProperty("text", QStringLiteral("Nur die Messwerte.\nZahl nennen."));
+        }
         QTRY_VERIFY(settings->property("canApply").toBool());
         QVERIFY(press(QStringLiteral("Speichern")) && gone(settings));
-        QCOMPARE(gates().first().instructions, QStringLiteral("Nur die Messwerte."));
+        QCOMPARE(gates().first().instructions, QStringLiteral("Nur die Messwerte.\nZahl nennen."));
         QVERIFY(lookAt(before));
         QVERIFY(says(QStringLiteral("Prüfanweisung, nach der geurteilt wurde")));
         shot("p3-geurteilt");
@@ -3006,7 +3064,7 @@ private slots:
         QTest::mouseDClick(m_win, Qt::LeftButton, {}, sceneCenter(button(QStringLiteral("Folgen ansehen …"))));
         QTRY_VERIFY(says(QStringLiteral("Folgen vor dem Speichern")));
         QVERIFY(dialogsSettled(settings));
-        QVERIFY(says(QStringLiteral("A-1")) && !button(QStringLiteral("Trotzdem speichern")) && says(QStringLiteral("Trotzdem speichern")));
+        QVERIFY(says(QStringLiteral("A-1")) && barred(QStringLiteral("Trotzdem speichern")));
         QCOMPARE(gates().size(), 2);
         shot("p4-folgen");
         QVERIFY(press(QStringLiteral("Zurück")) && press(QStringLiteral("Rückgängig")));
@@ -3023,22 +3081,46 @@ private slots:
             QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(add));
         }
         QTRY_VERIFY(says(QStringLiteral("Prüfschritt 3 von 3")));
-        {   // „Neues Prüfprofil …“ bleibt nicht gewählt, darum nicht über `pick`
+        const auto startProfile = [&] {   // „Neues Prüfprofil …“ bleibt nicht gewählt, darum nicht über `pick`
             QVERIFY(clickOn(settings, QStringLiteral("stepProfile")));
             QQuickItem *b = part("stepProfile"), *last = nullptr;
-            auto *pop = b->property("popup").value<QObject *>();
+            QPointer<QObject> pop = b->property("popup").value<QObject *>();
             QVERIFY(open(pop));
             auto *view = pop->property("contentItem").value<QQuickItem *>();
             QTRY_VERIFY(QMetaObject::invokeMethod(view, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, last), Q_ARG(int, b->property("count").toInt() - 1)) && last);
             QVERIFY(sceneStill(m_win));
             QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(last));
-        }
+            QTRY_VERIFY(!pop || !pop->property("visible").toBool());
+        };
+        const auto inName = [&] { QQuickItem *n = part("newProfileName"); return n && n->isVisible() && isInside(focusTarget(), n); };
+        startProfile();
+        QVERIFY(!QTest::currentTestFailed());
+        QTRY_VERIFY(inName());
+        QVERIFY(enter(settings, QStringLiteral("newProfileName"), QStringLiteral("Weg")));
+        QVERIFY(clickOn(settings, QStringLiteral("newProfileCancel")));   // „Abbrechen“ im Kasten nimmt ihn fort
+        QTRY_VERIFY(!part("newProfileName") || !part("newProfileName")->isVisible());
+        startProfile();
+        QVERIFY(!QTest::currentTestFailed());
+        QTRY_VERIFY(inName());
+        QCOMPARE(part("newProfileName")->property("text").toString(), QString());
         QVERIFY(enter(settings, QStringLiteral("newProfileName"), QStringLiteral("Funk")));
         QVERIFY(choose(0));   // der angefangene Kasten wartet am dritten Schritt
         QTRY_VERIFY(says(QStringLiteral("neues Prüfprofil angefangen")));
-        QVERIFY(!button(QStringLiteral("Speichern")));
+        QVERIFY(barred(QStringLiteral("Speichern")));
         shot("p4-neu");
-        QVERIFY(choose(2));
+        // Ein zweites an „Review“ gibt es nicht: Der Dialog springt zum angefangenen, und die Tastatur mit.
+        QVERIFY(choose(1));
+        startProfile();
+        QVERIFY(!QTest::currentTestFailed());
+        QTRY_VERIFY(says(QStringLiteral("Prüfschritt 3 von 3")));
+        QTRY_VERIFY2(inName(), qPrintable(QDebug::toString(focusTarget())));
+        QVERIFY(sceneStill(m_win) && inName());
+        if (keys("Tippen nach dem Sprung (11)")) {
+            QTest::keyClick(m_win, Qt::Key_End);
+            typeText(m_win, QStringLiteral("x"));
+            QTRY_COMPARE(part("newProfileName")->property("text").toString(), QStringLiteral("Funkx"));
+            QTest::keyClick(m_win, Qt::Key_Backspace);
+        }
         QTRY_VERIFY(part("newProfileName") && part("newProfileName")->property("text").toString() == QStringLiteral("Funk"));
         const QString bare = buttonWithoutArea(settings->property("contentItem").value<QQuickItem *>());
         QVERIFY2(bare.isEmpty(), qPrintable(bare));
@@ -3047,7 +3129,7 @@ private slots:
         shot("p4-kein-pruefer");
         QVERIFY(press(QStringLiteral("Folgen ansehen …")));
         QTRY_VERIFY(says(QStringLiteral("hat danach keinen Prüfer. Jeder Auftrag bleibt daran stehen.")));
-        QVERIFY(dialogsSettled(settings) && !button(QStringLiteral("Trotzdem speichern")));
+        QVERIFY(dialogsSettled(settings) && barred(QStringLiteral("Trotzdem speichern")));
         QVERIFY(press(QStringLiteral("Zurück")) && press(QStringLiteral("Abbrechen")));
         QTRY_VERIFY(says(QStringLiteral("Änderungen verwerfen?")));
         QVERIFY(dialogsSettled(settings) && press(QStringLiteral("Verwerfen")) && gone(settings));
@@ -3062,19 +3144,25 @@ private slots:
         QVERIFY(says(QStringLiteral("Änderungen verwerfen?")));
         shot("p5-verwerfen");
         QVERIFY(dialogsSettled(settings));
-        if (keysArrive()) QTest::keyClick(m_win, Qt::Key_Escape);
+        if (keys("Esc bearbeitet weiter (12)")) QTest::keyClick(m_win, Qt::Key_Escape);
         else QVERIFY(press(QStringLiteral("Weiter bearbeiten")));
         QTRY_VERIFY(!settings->property("asking").toBool() && settings->property("visible").toBool());
         QVERIFY(QMetaObject::invokeMethod(m_win, "requestQuit"));
         QTRY_VERIFY(settings->property("asking").toBool());
-        QVERIFY(!byId(QStringLiteral("quitConfirmDialog"))->property("visible").toBool());
+        QObject *quit = byId(QStringLiteral("quitConfirmDialog"));
+        QVERIFY(!quit->property("visible").toBool());
         QVERIFY(dialogsSettled(settings) && press(QStringLiteral("Verwerfen")) && gone(settings));
+        const QVariant asked = m_win->property("confirmQuit");   // die Tests schalten die Rückfrage sonst ab
+        const auto asBefore = qScopeGuard([&] { m_win->setProperty("confirmQuit", asked); });
+        m_win->setProperty("confirmQuit", true);
+        QVERIFY(QMetaObject::invokeMethod(m_win, "requestQuit") && open(quit));
+        QVERIFY(dialogsSettled(quit) && press(QStringLiteral("Abbrechen")) && gone(quit));
         QCOMPARE(gates().first().name, QStringLiteral("Test"));
 
         // Schritt 13
         QVERIFY(toSettings());
         const auto rowIs = [&](int n, const char *name) { QQuickItem *i = stepRow(n) ? itemNamed(stepRow(n), QStringLiteral("rowName")) : nullptr; return i && i->property("text").toString() == QLatin1String(name); };
-        if (keysArrive()) {
+        if (keys("↓ ↑ Alt+↓ Alt+↑ Entf Enter Tab (13)")) {
             QTest::keyClick(m_win, Qt::Key_Down);
             QTRY_VERIFY(says(QStringLiteral("Prüfschritt 2 von 2")));
             QTest::keyClick(m_win, Qt::Key_Up);
@@ -3088,10 +3176,14 @@ private slots:
             QTest::keyClick(m_win, Qt::Key_Return);
             QTRY_VERIFY(!button(QStringLiteral("Rückgängig")));
             QCOMPARE(line(), QStringLiteral("Keine Änderungen."));
+            QVERIFY(isInside(focusTarget(), part("pathList")));
+            const qreal left = focusTarget()->mapToScene(QPointF()).x();
+            QTest::keyClick(m_win, Qt::Key_Tab);   // nach rechts
+            QVERIFY(!isInside(focusTarget(), part("pathList")) && focusTarget()->mapToScene(QPointF()).x() > left + part("pathList")->width() / 2);
         }
         // Ziehen: Esc bricht ab, Loslassen verschiebt.
         for (const bool stop : {true, false}) {
-            if (stop && !keysArrive()) continue;
+            if (stop && !keys("Esc beim Ziehen (13)")) continue;
             QVERIFY(sceneStill(m_win));
             const QPoint from = sceneCenter(stepRow(0)), at = sceneCenter(stepRow(1)) + QPoint(0, 14);
             QTest::mousePress(m_win, Qt::LeftButton, {}, from);
@@ -3111,12 +3203,31 @@ private slots:
         QVERIFY(m_win->minimumWidth() <= 720 && m_win->minimumHeight() <= 620);
         QVERIFY(toSettings());
         QVERIFY(settings->property("twoColumns").toBool());
-        for (const char *n : {"settingsCancel", "settingsApply"})
-            QVERIFY(QRectF({}, QSizeF(m_win->size())).contains(part(n)->mapRectToScene(QRectF(0, 0, part(n)->width(), part(n)->height()))));
+        const auto everyButtonFits = [&](QObject *d) {   // was in einer Rollfläche liegt, darf hinausgerollt sein
+            auto *content = d->property("contentItem").value<QQuickItem *>();
+            if (const QString bad = buttonWithoutArea(content); !bad.isEmpty()) return bad;
+            QList<QQuickItem *> all;
+            allItems(content, all);
+            int seen = 0;
+            for (QQuickItem *i : all) {
+                if (!i->inherits("QQuickAbstractButton") || !i->isVisible()) continue;
+                bool rolls = false;
+                for (QQuickItem *c = i->parentItem(); c && c != content; c = c->parentItem()) rolls = rolls || c->inherits("QQuickFlickable");
+                if (rolls) continue;
+                ++seen;
+                if (!QRectF({}, QSizeF(m_win->size())).contains(i->mapRectToScene(QRectF(0, 0, i->width(), i->height()))))
+                    return i->property("text").toString() + QStringLiteral(" ragt hinaus");
+            }
+            return seen > 1 ? QString() : QStringLiteral("keine festen Knöpfe gefunden");
+        };
+        QCOMPARE(everyButtonFits(settings), QString());
         shot("p7-klein");
         QVERIFY(press(QStringLiteral("Abbrechen")) && gone(settings));
         QVERIFY(rightClick(rowOf(worker)) && press(QStringLiteral("Rolle und Zugehörigkeit …")) && open(role));
-        QVERIFY(press(QStringLiteral("Abbrechen")) && gone(role));   // `press` verlangt ihn im Fenster
+        QVERIFY(dialogsSettled(role) && sceneStill(m_win));
+        QCOMPARE(everyButtonFits(role), QString());
+        QVERIFY(press(QStringLiteral("Abbrechen")) && gone(role));
+        if (!unchecked.isEmpty()) QSKIP(qPrintable(QStringLiteral("Rezept sonst durchlaufen; hier nicht geprüft: ") + unchecked.join(QStringLiteral("; "))));
     }
     void groupOfTheSameNameStaysAGroup()
     {

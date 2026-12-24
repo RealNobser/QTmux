@@ -182,6 +182,19 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   `QChar`-Stelle kennt ihre Zelle: Vorher verschob jedes Emoji den Treffer um eine Spalte, der
   Anfang des Links war tot und die Unterstreichung stand daneben. Rahmenzeichen (U+2500–257F)
   beenden einen Treffer. Ohne Arbeitsverzeichnis zählen nur absolute Pfade.
+  **Unter Windows heißt absolut nur „Laufwerk plus Trenner“** (QTMUX-188, Textregel an einer Stelle,
+  `LinkDetector::isAbsolutePath`, Plattform als Parameter, darum überall prüfbar). `QDir::isAbsolutePath`
+  zählt auch `\ordner\datei` und `C:ordner\datei` dazu, und Windows löst beide gegen Laufwerk und
+  Verzeichnis des PROZESSES auf, also gegen die von QTmux. Der Trenner am Anfang bekommt deshalb das
+  Laufwerk des Arbeitsverzeichnisses der Sitzung; ist es unbekannt oder ohne Laufwerk (`/c/…` aus einer
+  POSIX-Shell), entsteht kein Link. Laufwerk-relativ ist nie einer: Welches Verzeichnis die Shell auf
+  dem anderen Laufwerk hat, weiß QTmux nicht. Dasselbe gilt für zusammengesetzte Pfade (QTMUX-186).
+  Dieselbe Regel gilt für ausgeschriebene `file:`-Adressen (`localPathOfUrl`): Ohne Laufwerk bleibt
+  `file:///ordner/datei` unter Windows als Adresse hervorgehoben, aber nichts fragt dafür die Platte, und
+  beide Gesten sagen, dass sie nichts tun. Das Laufwerk der Sitzung bekommt sie nicht: Eine Adresse meint
+  einen vollständigen Ort, kein Ziel relativ zur Sitzung. Die Pille sagt beim Überfahren trotzdem „… zum
+  Öffnen“; erst der Klick lehnt ab. Was ein Klick übergibt, entscheidet `urlToOpen`, und zwar wörtlich:
+  `QUrl::fromUserInput` machte aus `mailto:80` ein `http://mailto:80`.
   🔴 **Netzpfade werden nie geprüft oder geöffnet** (`LinkDetector::isNetworkPath`: zwei führende
   Trenner, auch gemischt, auch nach Punkt-Segmenten wie `/.//host` (`QDir::cleanPath` macht daraus
   `//host`), oder das NT-Präfix `\??\`; `isRemoteFileUrl`: prüft `toLocalFile`, also auch jeden Host
@@ -211,7 +224,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Cursor (`\r ESC[2C ESC[1B`), eingerückt, im Zitat mit Balken, in Tabellen mit Rahmen. Eine
   Fortsetzungs-Marke entsteht dabei nicht. 1.9.11 öffnete auf der ersten Zeile das abgeschnittene
   Stück und erkannte die übrigen gar nicht.
-  🔑 **Zusammensetzen geht nicht, gemessen:** Eine hart umbrochene Adresse und eine Adresse, die
+  🔑 **Zusammensetzen geht bei ADRESSEN nicht, gemessen:** Eine hart umbrochene Adresse und eine Adresse, die
   genau am Rand endet und der ein neues Wort folgt, ergeben dasselbe Bild (volle Zeile, keine
   Marke, Folgezeile ab der Einrückung). Auch die Bytes unterscheiden sich nicht. Jede Heuristik
   öffnete bei der zweiten `…adressewort`. Dasselbe gilt für zwei Adressen untereinander im
@@ -251,6 +264,53 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
      endet und der Text folgt, öffnet nicht mehr.
      ⚠️ Lücke: Ein Zweizeiler, den ein Programm schmaler als das Fenster umbricht, ist nicht
      erkennbar; dort öffnet die erste Zeile weiter das abgeschnittene Stück.
+  **Vom Programm umbrochene Dateipfade (QTMUX-186, Owner-Befund 2026-12-23).** Für Pfade gibt es
+  einen Beweis, den Adressen nicht haben: die Platte. `ScreenLinks::pathAcrossRows` setzt sie über
+  höchstens `kMaxPathRows` (5) Zeilen und `kMaxPathLength` (1024) Zeichen zusammen und liefert
+  einen Link nur, wenn das GANZE Ziel existiert; Unterstrich, Pille, Klick und Kontextmenü meinen
+  dann auf jeder Zeile dasselbe. Beginn ist ein Wort, das schon auf seiner Zeile einen Trenner hat
+  (oder `~`) und bis an den Rand reicht (Rand- und Zellenform wie oben), Fortsetzung das erste Wort
+  darunter, auch hinter einem Zitat-Balken (`▎`, `│`) in derselben Spalte. Nie dabei: Adressen,
+  Zellen mit OSC-8-Ziel, Netzpfade (vor jeder Prüfung abgewiesen, auch wenn einer erst durch das
+  Zusammensetzen entstünde), Ziele mit Steuer-, Format- oder Richtungszeichen.
+  Scheitert die Kette an einer Grenze (Zeilen, Länge, verstecktes Zeichen, Netzpfad), ist KEINE
+  ihrer Zeilen ein zusammengesetzter Link: Ein Anfang weiter unten nennte ein anderes Ziel als das
+  gedruckte. Eine Adresse oder ein vom Programm genanntes Ziel DARUNTER beendet die Kette (läuft
+  dasselbe Wort nur über einen Umbruch des Terminals dort hinein, gibt es keinen Treffer); was
+  unter einer am Rand endenden Adresse steht, gehört vielleicht zu ihr und wird nie
+  zusammengesetzt, auch wenn es wie ein absoluter Pfad beginnt.
+  Bewusste Lücken, je mit Test (`gap…` in `tst_screenlinks`); lieber kein Link als der falsche:
+  1. **Kette am Rand:** Reicht auch die letzte passende Zeile bis an den Rand und steht darunter
+     Text, könnte das Ziel abgeschnitten sein, auch wenn es das Stück gibt.
+  2. **Eigener Pfad darunter:** Gibt es die Fortsetzung für sich als absoluten Pfad, wird nicht
+     zusammengesetzt (`/spiegel` über `/etc/hosts`). Als relativen Pfad nur dann nicht, wenn es auch
+     das Stück darüber gibt und beide Lesarten verschiedene Dateien meinen.
+  3. **Werkzeugausgabe:** Claude Code bricht sie sechs Spalten vor dem Rand um. Gleich lange
+     Ordner untereinander (`doc/`, `src/`) sehen genauso aus und sind zwei richtige Links.
+  4. **Ordner vor dem Rand, Wort darunter:** Endet das obere Stück auf einen Trenner und bleibt
+     dahinter noch Platz (vorletzte Spalte, Tabellenzelle), kann darunter ein neues Wort stehen,
+     das es in dem Ordner zufällig gibt. Reicht der Trenner bis in die letzte Spalte, wird
+     zusammengesetzt: So bricht Claude Code um. Endet dort zufällig ein vollständiger Ordner und
+     gibt es das nächste Wort in ihm, nennt der Link Ordner plus Wort; die Pille zeigt es vorher.
+  5. **Nicht vorhandener Pfad, untere Zeile vorhanden:** Gibt es das Zusammengesetzte nicht, wohl
+     aber die untere Zeile für sich als Pfad, öffnet die untere ihren eigenen und die obere nichts.
+     Am Bild ist das von einer Liste zweier Pfade nicht zu unterscheiden; die Pille nennt das Ziel.
+  Kosten: im Normalfall eine Prüfung je Zeile unter der Maus, höchstens 15 (gemessen im
+  gebauten schlimmsten Fall 9). `PathProbe` merkt sie, solange die Maus auf derselben
+  logischen Zeile bleibt, längstens bis die Session ein neues Arbeitsverzeichnis MELDET
+  (`workingDirectoryChanged`). Zwischen Wechsel und Meldung gilt noch das alte; laufend gefragt wird
+  nicht. Ein Wort, das weder an einen Rand reicht noch unter einem solchen steht, fragt nie.
+  **Klick und Kontextmenü nehmen, was die Pille nennt, oder nichts**, bei jeder Art von Link
+  (`TerminalItem::contradictsPill`). Sie prüfen frisch, bei sichtbarer Pille gegen das Verzeichnis,
+  für das sie gilt. Weicht das Ergebnis ab, öffnet nichts („Nicht geöffnet: …“ mit dem gezeigten
+  Ziel), und die Pille wechselt auf das neue; erst der nächste Klick meint es. Lag die Maus schon
+  auf der Zelle und es war KEIN Link gezeigt, gilt dasselbe ohne Hinweis: Die Pille
+  erscheint in dem Augenblick und sagt es selbst. Am sichtbaren Fenster kommt das selten vor, denn
+  Qt schickt in jedem Bild, in dem sich etwas ändert, ein Überfahren an die ruhende Maus nach; die
+  Pille folgt also dem Inhalt (`pillFollowsTheContentUnderARestingMouse`). Ging dem
+  Klick kein Überfahren voraus (Fenster gerade erst aktiv, Session gewechselt, Maus zuletzt auf
+  einer anderen Zelle ohne Link), gibt es nichts zu widersprechen: Dann gilt das frische Ergebnis
+  gegen das heutige Arbeitsverzeichnis.
   **Rückfrage vor dem Öffnen ausführbarer Dateien (QTMUX-151, Owner-Entscheid 2026-11-15).**
   Ein Datei-Link aus dem Text, dessen Ziel das System AUSFÜHREN würde, öffnet erst nach einer
   Rückfrage. Der Pfad stammt aus fremder Ausgabe; ohne sie startete ein Strg-/Cmd-Klick das

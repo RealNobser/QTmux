@@ -4,6 +4,8 @@
 #include <QString>
 #include <QUrl>
 
+#include "FileManagerReveal.h"
+
 // Gui-freie Heuristik: findet in einer Terminal-Zeile anklickbare Ziele — URLs und
 // existierende Dateipfade. Bewusst in qtmux_core (nur Qt6::Core), damit sie ohne GUI
 // testbar ist. OSC-8-Hyperlinks laufen NICHT hierüber (die trägt die Cell direkt); der
@@ -52,5 +54,42 @@ bool isDeclaredFileTarget(const QString &uri);
 // Zeigt eine `file:`-URL auf einen anderen Rechner? Jeder Host zählt, auch `localhost`
 // (`toLocalFile` macht daraus `//localhost/…`). Ungültige URLs gelten ebenfalls als entfernt.
 bool isRemoteFileUrl(const QUrl &url);
+
+// Die Teile der Pfad-Erkennung, die auch ein über mehrere Zeilen zusammengesetzter Pfad braucht
+// (`ScreenLinks::pathAcrossRows`). Dieselben Regeln wie in `detect`, damit beide nicht auseinanderlaufen.
+
+// Gehört das Zeichen in ein Pfad-Wort? Leerraum, Anführungen, `|` und Rahmenzeichen beenden es.
+bool isPathChar(QChar c);
+// Das Wort ohne die Satzzeichen und überzähligen Klammern am Ende.
+QString withoutTrailingPunctuation(const QString &word);
+// Steht ein Zeichen darin, das die Pille nicht oder anders zeigt, als es beim Öffnen ankommt
+// (Leerraum, Steuer- und Formatzeichen, halbe Ersatzzeichen-Folge)?
+bool hasHiddenCharacter(const QString &text);
+// Hängt der Pfad an nichts als sich selbst? Reine Zeichenkettenregel, darum für jede Plattform überall
+// prüfbar. 🔑 Unter Windows heißt das „Laufwerk plus Trenner“ (QTMUX-188): `QDir::isAbsolutePath` nennt dort
+// auch `\ordner\datei` und `C:ordner\datei` absolut, und beide löst Windows gegen Laufwerk und Verzeichnis
+// des laufenden PROZESSES auf, also von QTmux. Einzige Stelle dieser Regel, für Pfade wie für `file:`-Adressen.
+bool isAbsolutePath(const QString &path, FileManagerReveal::Platform platform);
+
+// Der lokale Pfad einer `file:`-Adresse, ohne Zugriff auf die Platte. Leer, wenn sie keinen hat, der an
+// nichts anderem hängt: ein Netzpfad oder unter Windows einer ohne Laufwerk.
+QString localPathOfUrl(const QUrl &url, FileManagerReveal::Platform platform);
+
+// Was ein Klick auf das Ziel dem System zum Öffnen gibt; leer = nicht öffnen (Schema nicht freigegeben,
+// Datei auf einem anderen Rechner, Pfad ohne Laufwerk). Ebenfalls ohne Zugriff auf die Platte.
+QUrl urlToOpen(const QString &target, Span::Kind kind, FileManagerReveal::Platform platform);
+
+// Der Pfad, den das Wort meint, aufgelöst gegen Home- und Arbeitsverzeichnis, OHNE Zugriff auf die
+// Platte. Leer, wenn es keiner ist. 🔴 Leer auch bei einem Netzpfad, gleich ob er dasteht oder erst
+// durch das Auflösen entsteht; `network` sagt das dem Aufrufer.
+//
+// Ein Pfad hängt nie am Arbeitsverzeichnis oder Laufwerk von QTmux selbst: Ohne bekanntes `cwd`
+// zählen nur absolute (`isAbsolutePath`). Unter Windows bekommt `\ordner\datei` darum das Laufwerk von
+// `cwd` (ohne eines: leer), und `C:ordner\datei` ist nie ein Pfad.
+QString candidatePath(const QString &word, const QString &cwd, bool *network = nullptr,
+                      FileManagerReveal::Platform platform = FileManagerReveal::currentPlatform());
+// Existiert der Kandidat (nur aus `candidatePath`)? Dann sein absoluter Pfad, sonst leer. Genau
+// EINE Prüfung auf der Platte.
+QString existingPath(const QString &candidate);
 
 } // namespace LinkDetector

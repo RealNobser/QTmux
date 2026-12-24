@@ -8,6 +8,8 @@
 #include <QGuiApplication>
 #include <QHoverEvent>
 #include <QMouseEvent>
+#include <QQuickWindow>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 
@@ -85,6 +87,25 @@ private:
             return QGuiApplication::clipboard()->text();
         }
     };
+
+    // So meldet eine Shell ihr Arbeitsverzeichnis (OSC 7).
+    static QByteArray cwdReport(const QString &path) {
+        return "\033]7;" + QUrl::fromLocalFile(path).toEncoded() + "\033\\";
+    }
+
+    // Eine lokale Datei, die es nicht geben muss. Unter Windows mit Laufwerk: Ohne eines meint die
+    // Adresse dort keinen Ort und öffnet nicht (QTMUX-188, s. fileUrlWithoutDrive).
+    static QString someLocalFile() {
+#ifdef Q_OS_WIN
+        return QStringLiteral("C:/tmp/x.txt");
+#else
+        return QStringLiteral("/tmp/x.txt");
+#endif
+    }
+    static QByteArray someFileUrl() {
+        const QByteArray path = someLocalFile().toUtf8();
+        return (path.startsWith('/') ? "file://" : "file:///") + path;
+    }
 
     static Qt::KeyboardModifiers revealMods() {
 #if defined(Q_OS_MACOS)
@@ -242,12 +263,12 @@ private slots:
         // Anfrage und Fragment gingen sonst als Text an die Shell, an der Pfad-Prüfung vorbei.
         Fixture f;
         QTRY_VERIFY(f.ready());
-        f.feed("file:///tmp/x.txt?a=1#b\r\n");
+        f.feed(someFileUrl() + "?a=1#b\r\n");
         f.click(f.at(3, 0), Qt::ControlModifier);
         QCOMPARE(m_opened.size(), 1);
         QVERIFY(!m_opened.first().hasQuery());
         QVERIFY(!m_opened.first().hasFragment());
-        QCOMPARE(m_opened.first().toLocalFile(), QStringLiteral("/tmp/x.txt"));
+        QCOMPARE(m_opened.first().toLocalFile(), someLocalFile());
     }
 
     void emojiBeforeALinkAtTheItem() {
@@ -327,14 +348,14 @@ private slots:
         // Klick öffnet nichts, weder die Datei noch die Adresse, und die Pille sagt, warum.
         Fixture f;
         QTRY_VERIFY(f.ready());
-        f.feed("\033]8;;file:///tmp/x.txt\033\\https://example.com/harmlos\033]8;;\033\\\r\n");
+        f.feed("\033]8;;" + someFileUrl() + "\033\\https://example.com/harmlos\033]8;;\033\\\r\n");
         f.hover(f.at(5, 0));
         QCOMPARE(f.item.hoverLinkTarget(), QString());
         f.click(f.at(5, 0), Qt::ControlModifier);
         QVERIFY(m_opened.isEmpty());
         const QString fileNotice = f.item.linkNotice();
         QVERIFY2(fileNotice.contains(QStringLiteral("Datei")), qPrintable(fileNotice));
-        QVERIFY2(fileNotice.contains(QStringLiteral("file:///tmp/x.txt")), qPrintable(fileNotice));
+        QVERIFY2(fileNotice.contains(QString::fromLatin1(someFileUrl())), qPrintable(fileNotice));
         QVERIFY(!f.item.hasSelection());                               // der Klick ist verbraucht
         // Ein anderes abgelehntes Ziel meldet etwas anderes: Der Grund ist nicht derselbe.
         f.feed("\033]8;;javascript:alert(1)\033\\https://example.com/harmlos\033]8;;\033\\\r\n");
@@ -343,10 +364,10 @@ private slots:
         QVERIFY(f.item.linkNotice() != fileNotice);
         QVERIFY(f.item.linkNotice().contains(QStringLiteral("javascript:alert(1)")));
         // Gegenprobe: Steht dieselbe Angabe sichtbar im Text, öffnet sie wie bisher.
-        f.feed("file:///tmp/x.txt\r\n");
+        f.feed(someFileUrl() + "\r\n");
         f.click(f.at(5, 2), Qt::ControlModifier);
         QCOMPARE(m_opened.size(), 1);
-        QCOMPARE(m_opened.first().toLocalFile(), QStringLiteral("/tmp/x.txt"));
+        QCOMPARE(m_opened.first().toLocalFile(), someLocalFile());
     }
 
     // --- Links: Rückfrage vor dem Öffnen ausführbarer Dateien (QTMUX-151) ---------------------
@@ -413,6 +434,268 @@ private slots:
         // Eine verspätete Bestätigung gilt nicht mehr.
         f.item.confirmOpenExecutable();
         QVERIFY(m_opened.isEmpty());
+    }
+
+    void wrappedPathIsOneLinkAndStillAsks() {
+        // Vom Programm umbrochen (QTMUX-186): Pille und Klick meinen auf beiden Zeilen das ganze
+        // Ziel, und die Rückfrage gilt diesem Ziel, nicht dem Stück auf der Zeile.
+        ExecTree tree;
+        QVERIFY(tree.ok);
+        const QByteArray path = "p/" + QFileInfo(tree.exe).fileName().toUtf8();
+        for (int row = 0; row < 2; ++row) {
+            Fixture f;
+            QTRY_VERIFY(f.ready());
+            QSignalSpy asked(&f.item, &TerminalItem::executableOpenRequested);
+            f.feed(tree.cwdSequence());
+            f.feed(QByteArray(55, 'x') + ' ' + path.left(4) + "\r\033[2C\033[1B" + path.mid(4) + "\r\n");
+            const QPointF pos = row == 0 ? f.at(57, 0) : f.at(3, 1);
+            f.hover(pos);
+            QVERIFY2(ExecTree::same(f.item.hoverLinkTarget(), tree.exe), qPrintable(f.item.hoverLinkTarget()));
+            f.click(pos, Qt::ControlModifier);
+            QCOMPARE(asked.count(), 1);
+            QCOMPARE(asked.first().first().toString(), f.item.hoverLinkTarget());
+            QVERIFY(m_opened.isEmpty());
+        }
+    }
+
+    void clickAsksTheDiskAgain() {
+        // Beim Überfahren gemerkt, beim Klick frisch geprüft: Was es nicht mehr gibt, öffnet nicht;
+        // was seither entstanden ist, öffnet.
+        QTemporaryDir dir;
+        const QString base = QFileInfo(dir.path()).canonicalFilePath();
+        QVERIFY(QDir(base).mkpath(QStringLiteral("p")));
+        const auto put = [&base] {
+            QFile file(base + QStringLiteral("/p/abcdefgh.txt"));
+            return file.open(QIODevice::WriteOnly);
+        };
+        QVERIFY(put());
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        QByteArray cwd = base.toUtf8();
+        if (!cwd.startsWith('/')) cwd.prepend('/');
+        f.feed("\033]7;file://" + cwd + "\033\\");
+        f.feed(QByteArray(54, 'x') + " p/abc\r\033[2C\033[1Bdefgh.txt\r\n");
+        const QPointF pos = f.at(3, 1);
+        f.hover(pos);
+        QVERIFY(f.item.hoverLinkTarget().endsWith(QStringLiteral("p/abcdefgh.txt")));
+        QVERIFY(QFile::remove(base + QStringLiteral("/p/abcdefgh.txt")));
+        f.click(pos, Qt::ControlModifier);
+        QVERIFY(m_opened.isEmpty());
+        QVERIFY(put());
+        f.click(pos, Qt::ControlModifier);
+        QCOMPARE(m_opened.size(), 1);
+    }
+
+    void clickOpensWhatThePillNamedOrNothing_data() {
+        QTest::addColumn<QString>("change");
+        QTest::addColumn<bool>("opens");
+        QTest::newRow("unveraendert") << "" << true;
+        QTest::newRow("Ziel geloescht") << "loeschen" << false;
+        QTest::newRow("Zeile nennt eine andere Datei") << "p/zwei.txt" << false;
+        QTest::newRow("Zeile nennt eine Adresse") << "https://example.com/x" << false;
+        QTest::newRow("Zeile ohne Link") << "nur gewoehnlicher Text" << false;
+    }
+    void clickOpensWhatThePillNamedOrNothing() {
+        QFETCH(QString, change);
+        QFETCH(bool, opens);
+        QTemporaryDir dir;
+        const QString base = QFileInfo(dir.path()).canonicalFilePath();
+        QVERIFY(QDir(base).mkpath(QStringLiteral("p")));
+        for (const char *name : {"eins.txt", "zwei.txt"}) {
+            QFile file(base + QStringLiteral("/p/") + QLatin1String(name));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+        }
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        f.feed(cwdReport(base));
+        f.feed("p/eins.txt\r\n");
+        const QPointF pos = f.at(3, 0);
+        f.hover(pos);
+        const QString pill = f.item.hoverLinkTarget();
+        QVERIFY(pill.endsWith(QStringLiteral("/p/eins.txt")));
+        if (change == QLatin1String("loeschen")) QVERIFY(QFile::remove(base + QStringLiteral("/p/eins.txt")));
+        else if (!change.isEmpty()) f.feed("\033[1;1H\033[2K" + change.toUtf8());
+
+        // Das Kontextmenü vor dem Klick: Es bietet dasselbe Ziel an oder keins.
+        Fixture *const fp = &f;
+        const auto menu = [fp, &pos] {
+            QMouseEvent ev(QEvent::MouseButtonPress, pos, pos, pos, Qt::RightButton, Qt::RightButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(&fp->item, &ev);
+            return fp->item.contextLinkTarget();
+        };
+        if (opens) QCOMPARE(menu(), pill);
+        f.click(pos, Qt::ControlModifier);
+        if (opens) {
+            QCOMPARE(m_opened.size(), 1);
+            QCOMPARE(m_opened.first().toLocalFile(), pill);
+            return;
+        }
+        QVERIFY(m_opened.isEmpty());
+        QVERIFY(!f.item.linkNotice().isEmpty());
+        // Steht dort jetzt ein anderes Ziel, nennt es die Pille, und der nächste Klick meint es.
+        const bool other = change.startsWith(QLatin1String("p/")) || change.startsWith(QLatin1String("https"));
+        if (!other) return;
+        QVERIFY(f.item.linkNotice().contains(pill));
+        QVERIFY(f.item.hoverLinkTarget() != pill);
+        QVERIFY(!f.item.hoverLinkTarget().isEmpty());
+        f.click(pos, Qt::ControlModifier);
+        QCOMPARE(m_opened.size(), 1);
+        // Wieder die alte Zeile unter der neuen Pille: Auch das Menü bietet sie nicht an.
+        f.feed("\033[1;1H\033[2Kp/eins.txt");
+        QCOMPARE(menu(), QString());
+        QCOMPARE(menu(), pill);
+    }
+
+    void clickWhereThePillSaidNoLink() {
+        // Die Maus lag schon auf der Zelle, und dort war kein Link. Entsteht das Ziel danach, zeigt es
+        // zuerst die Pille. Eine andere Zelle oder eine andere Session hat noch keine Aussage.
+        QTemporaryDir dir;
+        const QString base = QFileInfo(dir.path()).canonicalFilePath();
+        QVERIFY(QDir(base).mkpath(QStringLiteral("p")));
+        const auto put = [&base] { return QFile(base + QStringLiteral("/p/neu.txt")).open(QIODevice::WriteOnly); };
+        for (const bool sameCell : {true, false}) {
+            QFile::remove(base + QStringLiteral("/p/neu.txt"));
+            m_opened.clear();
+            Fixture f;
+            QTRY_VERIFY(f.ready());
+            f.feed(cwdReport(base));
+            f.feed("p/neu.txt\r\n");
+            f.hover(f.at(3, 0));
+            QCOMPARE(f.item.hoverLinkTarget(), QString());
+            QVERIFY(put());
+            f.click(f.at(sameCell ? 3 : 5, 0), Qt::ControlModifier);
+            QCOMPARE(m_opened.size(), sameCell ? 0 : 1);
+            if (!sameCell) continue;
+            QCOMPARE(f.item.linkNotice(), QString());     // nicht „Kein Link“: Die Pille zeigt ihn ja
+            QVERIFY(f.item.hoverLinkTarget().endsWith(QStringLiteral("/p/neu.txt")));
+            f.click(f.at(3, 0), Qt::ControlModifier);
+            QCOMPARE(m_opened.size(), 1);
+        }
+        m_opened.clear();
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        f.feed("gewoehnlicher Text\r\n");
+        f.hover(f.at(3, 0));
+        Session other;
+        other.attachBackend(new FakeBackend, Session::Type::Shell, 60, 10);
+        other.screen()->inputWrite("https://example.com/x\r\n");
+        f.item.setSession(&other);
+        f.click(f.at(3, 0), Qt::ControlModifier);
+        QCOMPARE(m_opened.size(), 1);
+        f.item.setSession(nullptr);
+    }
+
+    void linkPrintedUnderARestingMouse() {
+        // Das Programm schreibt weiter, die Maus ruht, ein Überfahren blieb aus. Der erste Klick zeigt
+        // den Link, ohne das Gegenteil zu behaupten, auch nicht aus einem älteren Hinweis. Der
+        // zweite öffnet. Das Kontextmenü zeigt ebenso erst und meldet nie etwas.
+        for (const bool menu : {false, true}) {
+            m_opened.clear();
+            Fixture f;
+            QTRY_VERIFY(f.ready());
+            const QPointF pos = f.at(3, 0);
+            const auto act = [&] {
+                if (!menu) return f.click(pos, Qt::ControlModifier);
+                QMouseEvent ev(QEvent::MouseButtonPress, pos, pos, pos, Qt::RightButton, Qt::RightButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(&f.item, &ev);
+            };
+            f.feed("gewoehnlicher Text");
+            f.hover(pos);
+            act();
+            QCOMPARE(f.item.linkNotice().isEmpty(), menu);        // hier stimmt „Kein Link“
+            f.feed("\033[1;1H\033[2Khttps://example.com/x");
+            act();
+            QVERIFY(m_opened.isEmpty());
+            QCOMPARE(f.item.contextLinkTarget(), QString());
+            QCOMPARE(f.item.linkNotice(), QString());
+            QCOMPARE(f.item.hoverLinkTarget(), QStringLiteral("https://example.com/x"));
+            act();
+            QCOMPARE(m_opened.size(), menu ? 0 : 1);
+            QCOMPARE(f.item.contextLinkTarget(), menu ? QStringLiteral("https://example.com/x") : QString());
+        }
+    }
+
+    void clickWithoutHoverFollowsTheWorkingDirectory() {
+        // Ohne Pille gibt es nichts, woran der Klick festhalten müsste: Es zählt das heutige
+        // Verzeichnis, auch wenn dieselbe Zeile schon einmal geprüft wurde.
+        QTemporaryDir dir;
+        const QString base = QFileInfo(dir.path()).canonicalFilePath();
+        for (const char *name : {"eins", "zwei"}) {
+            QVERIFY(QDir(base).mkpath(QLatin1String(name) + QStringLiteral("/p")));
+            QFile file(base + QLatin1Char('/') + QLatin1String(name) + QStringLiteral("/p/abcdefgh.txt"));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+        }
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        f.feed(cwdReport(base + QStringLiteral("/eins")));
+        f.feed(QByteArray(54, 'x') + " p/abc\r\033[2C\033[1Bdefgh.txt\r\n");
+        f.click(f.at(3, 1), Qt::ControlModifier);
+        QCOMPARE(m_opened.size(), 1);
+        QVERIFY(m_opened.last().path().contains(QStringLiteral("/eins/p/")));
+        f.feed(cwdReport(base + QStringLiteral("/zwei")));
+        f.click(f.at(3, 1), Qt::ControlModifier);
+        QCOMPARE(m_opened.size(), 2);
+        QVERIFY2(m_opened.last().path().contains(QStringLiteral("/zwei/p/")), qPrintable(m_opened.last().path()));
+    }
+
+    void changedWorkingDirectoryIsNoticed() {
+        // Dieselbe Zeile unter ruhender Maus, anderes Arbeitsverzeichnis: anderes Ziel.
+        QTemporaryDir dir;
+        const QString base = QFileInfo(dir.path()).canonicalFilePath();
+        const auto cwd = [&base](const char *name) {
+            QByteArray path = (base + QLatin1Char('/')).toUtf8() + name;
+            if (!path.startsWith('/')) path.prepend('/');
+            return QByteArray("\033]7;file://" + path + "\033\\");
+        };
+        for (const char *name : {"eins", "zwei"}) {
+            QVERIFY(QDir(base).mkpath(QLatin1String(name) + QStringLiteral("/p")));
+            QFile file(base + QLatin1Char('/') + QLatin1String(name) + QStringLiteral("/p/abcdefgh.txt"));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+        }
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        f.feed(cwd("eins"));
+        f.feed(QByteArray(54, 'x') + " p/abc\r\033[2C\033[1Bdefgh.txt\r\n");
+        f.hover(f.at(3, 1));
+        QVERIFY(f.item.hoverLinkTarget().contains(QStringLiteral("/eins/p/")));
+        f.feed(cwd("zwei"));
+        f.hover(f.at(4, 1));
+        QVERIFY2(f.item.hoverLinkTarget().contains(QStringLiteral("/zwei/p/")), qPrintable(f.item.hoverLinkTarget()));
+    }
+
+    /// QTMUX-188: Eine Adresse ohne Laufwerk meint unter Windows keinen Ort. Sie öffnet nicht, fragt nicht
+    /// und wird nicht gezeigt, auch wenn es die Datei auf dem Laufwerk von QTmux gibt.
+    void fileUrlWithoutDrive() {
+        ExecTree tree;
+        QVERIFY(tree.ok);
+        const QString before = QDir::currentPath();
+        const auto restore = qScopeGuard([&before] { QDir::setCurrent(before); });
+        QVERIFY(QDir::setCurrent(QFileInfo(tree.exe).absolutePath()));
+        QString path = QDir::fromNativeSeparators(QFileInfo(tree.exe).canonicalFilePath());
+        if (path.at(1) == QLatin1Char(':')) path.remove(0, 2);
+        QVERIFY(QFileInfo::exists(path));
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        QSignalSpy asked(&f.item, &TerminalItem::executableOpenRequested);
+        f.feed("file://" + path.toUtf8() + "\r\n");
+        f.click(f.at(3, 0), Qt::ControlModifier);
+        QVERIFY(m_opened.isEmpty());
+#ifdef Q_OS_WIN
+        QCOMPARE(asked.count(), 0);
+        QVERIFY(f.item.pendingExecutable().isEmpty());
+        QVERIFY(f.item.linkNotice().contains(path));
+        f.click(f.at(3, 0), Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(f.revealed.isEmpty());
+#else
+        QCOMPARE(asked.count(), 1);
+#endif
+        // Auf jeder Plattform: eine Adresse ganz ohne Pfad. Der Hinweis sagt, dass QTmux ablehnt.
+        Fixture g;
+        QTRY_VERIFY(g.ready());
+        g.feed("file://?x\r\n");
+        g.click(g.at(3, 0), Qt::ControlModifier);
+        QVERIFY(m_opened.isEmpty());
+        QCOMPARE(g.item.linkNotice(), QStringLiteral("Dieses Ziel wird nicht geöffnet: file://?x"));
     }
 
     void executableFileOpensOnceAfterConfirm() {
@@ -680,6 +963,28 @@ private slots:
         for (int i = 0; i < 5; ++i) f.feed("neu\r\n");
         f.drag(f.at(0, 0), f.at(10, 0));
         QCOMPARE(f.copied(), top);
+    }
+
+    void pillFollowsTheContentUnderARestingMouse() {
+        // Im Fenster schickt Qt je Bild mit Änderungen ein Überfahren an die ruhende Maus nach. Darauf
+        // stützt sich TerminalItem, statt selbst zu messen. Als Letztes: die Grafik gilt je Prozess.
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+        QQuickWindow window;
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        window.resize(f.item.size().toSize());
+        f.item.setParentItem(window.contentItem());
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        f.feed("gewoehnlicher Text");
+        QTest::mouseMove(&window, f.at(5, 0).toPoint());
+        QTest::mouseMove(&window, f.at(3, 0).toPoint());
+        QCOMPARE(f.item.hoverLinkTarget(), QString());
+        f.feed("\033[1;1H\033[2Khttps://example.com/x");
+        QTRY_COMPARE(f.item.hoverLinkTarget(), QStringLiteral("https://example.com/x"));
+        f.feed("\033[1;1H\033[2Kwieder nur Text");
+        QTRY_COMPARE(f.item.hoverLinkTarget(), QString());
+        f.item.setParentItem(nullptr);
     }
 };
 

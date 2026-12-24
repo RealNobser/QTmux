@@ -239,35 +239,47 @@ vorher den Block „Aufräumen“ am Ende ausführen.
 
     ⌘⇧H, rechts unter „Wartende Prüfungen“ den Pfeil vor `A-1` anklicken. *Erwartet:* „Test“ bestanden mit `#4`, Uhrzeit
     und „12 Tests“, „Review“ offen; „Prüfanweisung“ bei „Test“ zeigt die Vorlage. Esc. In den Projekteinstellungen die
-    Prüfanweisung von „Test“ ändern, „Speichern“. In der Übersicht `A-1` wieder aufklappen.
+    Prüfanweisung von „Test“ ändern, mit Enter eine zweite Zeile (Enter macht hier nur eine neue Zeile), „Speichern“.
+    In der Übersicht `A-1` wieder aufklappen.
     *Erwartet:* Bei „Test“ heißt es nun „Prüfanweisung, nach der geurteilt wurde“, und darunter steht die alte.
 11. **Folgen vor dem Speichern:** Projekteinstellungen, links „Review“, rechts „Entfernen“. *Erwartet:* Die Zeile bleibt
     durchgestrichen mit „Rückgängig“, unten steht „Schwere Folge: Aufträge gelten sofort als freigegeben.“ „Folgen
     ansehen …“ **doppelklicken**. *Erwartet:* Die Folgenseite nennt `A-1`; gespeichert ist nichts, „Trotzdem speichern“
     ist gesperrt, bis das Häkchen sitzt. „Zurück“, „Rückgängig“. *Erwartet:* „Keine Änderungen.“ Dann „Prüfschritt
-    hinzufügen“ › „Review“, rechts bei „Wer das Review machen darf“ „Neues Prüfprofil …“, „Funk“ eintippen und
-    links „Test“ anklicken. *Erwartet:* Am neuen Schritt steht „neues Prüfprofil angefangen“, „Speichern“ ist gesperrt. Zurück auf
-    den neuen Schritt: Der Kasten steht mit „Funk“ noch da. „Anlegen und verlangen“. *Erwartet:* „Schwere Folge: Mindestens ein Prüfschritt hat danach keinen Prüfer.“ „Abbrechen“,
-    „Verwerfen“.
+    hinzufügen“ › „Review“, rechts bei „Wer das Review machen darf“ „Neues Prüfprofil …“. „Abbrechen“ im Kasten nimmt ihn
+    fort. Noch einmal „Neues Prüfprofil …“, „Funk“ eintippen und links „Test“ anklicken. *Erwartet:* Am neuen Schritt steht
+    „neues Prüfprofil angefangen“, „Speichern“ ist gesperrt. Links Schritt 2 „Review“, rechts dort „Neues Prüfprofil …“.
+    *Erwartet:* Der Dialog springt zum neuen Schritt zurück, „Funk“ steht noch da, und was Sie jetzt tippen, landet im
+    Namen. „Anlegen und verlangen“. *Erwartet:* „Schwere Folge: Mindestens ein Prüfschritt hat danach keinen Prüfer.“
+    „Abbrechen“, „Verwerfen“.
 12. **Nichts geht still verloren:** Projekteinstellungen, bei „Test“ den Namen ändern, dann neben den Dialog klicken.
     *Erwartet:* Unten „Änderungen verwerfen?“, der Dialog bleibt. Esc bearbeitet weiter. ⌘Q: *Erwartet:* dieselbe
-    Rückfrage, QTmux läuft weiter. „Verwerfen“ schließt den Dialog.
+    Rückfrage, QTmux läuft weiter. „Verwerfen“ schließt den Dialog. Ein zweites ⌘Q fragt wie immer nach dem Beenden:
+    „Abbrechen“.
 13. **Nur mit Tasten:** Projekteinstellungen. ↓ und ↑ wählen links, Alt+↓ und Alt+↑ verschieben, Entf entfernt, Enter auf
-    der durchgestrichenen Zeile holt sie zurück. Mit der Maus „Test“ nach unten ziehen: Esc beim Ziehen bricht nur das
+    der durchgestrichenen Zeile holt sie zurück. Tab geht nach rechts. Mit der Maus „Test“ nach unten ziehen: Esc beim Ziehen bricht nur das
     Ziehen ab, Loslassen verschiebt. „Abbrechen“, „Verwerfen“.
 
 **Kleines Fenster (1 min)**
 
 14. Das Fenster so klein ziehen, wie es geht. *Erwartet:* Bei etwa 720 × 620 ist Schluss (auf einem kleineren Bildschirm
-    früher). Projekteinstellungen: beide Spalten, alle Knöpfe im Bild. Ebenso `#3` › „Rolle und Zugehörigkeit …“ und
+    früher). Projekteinstellungen: beide Spalten, die Knöpfe unten ganz im Bild, rechts lässt sich rollen. Ebenso `#3` › „Rolle und Zugehörigkeit …“ und
     Datei › Neu › die SSH-Verbindung. **Darauf achten:** Erscheinen beim Rollen lose Rollenzeichen (Raute, Quadrat,
     Dreieck) neben den Knöpfen oder über dem Titel? Erwartet ist nein. Ohne Grafikbeschleunigung treten sie auf; mit
     Beschleunigung, also hier, ist es **ungemessen**. Bitte das Ergebnis notieren, so oder so.
 
-**Selbst nachgefahren:** Schritte 1 bis 14 fährt der Test `test_overviewmain_recipe` in dieser Reihenfolge mit der Maus nach.
-Nicht darin: die native Menüleiste und ⌘Q (er löst den Eintrag aus), bei 10 die `ruf`-Zeilen (er meldet direkt ans
-Auftragsbuch; die Zeilen und der Vorbereitungsblock sind einzeln in einer eigenen Instanz gefahren) und bei 14 das Ziehen am Fensterrand, die SSH-Verbindung (die misst `everyDialogFitsTheSmallestWindow`)
-und die Rollenzeichen.
+**Was der Test davon abdeckt:** `test_overviewmain_recipe` geht die Schritte 1 bis 14 in dieser Reihenfolge durch, mit
+Klicks, Rad und Tasten im Fenster ohne Bildschirm. An diesen Stellen tut er etwas anderes als Sie:
+
+- **Vorbereitung:** Fenster, Ordner und Fenstergröße entstehen im Code, die Suche nach Vorschlägen stößt er selbst an.
+- **Menüs:** „Projekt anlegen …“ in der Menüleiste und ⌘Q löst er direkt aus, ebenso öffnet und schließt er die Übersicht
+  ohne ⌘⇧H und Esc. Das Menü eines Kopfes schiebt er in die Mitte.
+- **Schritt 10:** Er meldet direkt ans Auftragsbuch. Die `ruf`-Zeilen und der Vorbereitungsblock sind einzeln in einer
+  eigenen Instanz gefahren.
+- **Schritt 14:** Die Größe setzt er im Code. Die SSH-Verbindung misst `everyDialogFitsTheSmallestWindow`; nach losen
+  Rollenzeichen sieht niemand.
+- **Ohne aktives Fenster** (kommt auf dem Windows-Runner vor) fehlen Tippen und Tasten. Der Test endet dann als „SKIP“ und
+  zählt auf, was fehlt; unter macOS und Linux ist das ein Fehler.
 
 **Wer noch Zeit hat**
 
