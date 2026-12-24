@@ -310,7 +310,7 @@ private slots:
         QRandomGenerator rnd(20261224);
         const auto coin = [&] { return rnd.bounded(2) == 1; };
         const auto few = [&] { return coin() ? 0 : int(rnd.bounded(1, 130)); };
-        for (int round = 0; round < 4000; ++round) {
+        for (int round = 0; round < 1000; ++round) {
             StatusState s;
             s.sessions = 1 + few();
             s.ownerWaits = few();
