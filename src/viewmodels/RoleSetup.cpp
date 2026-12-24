@@ -172,7 +172,7 @@ QString RoleSetup::titleOf(const QString &uid) const
 {
     if (m_sessions)
         for (const Session *s : m_sessions->sessions())
-            if (s->uid() == uid && !s->title().isEmpty()) return s->title();
+            if (s->uid() == uid && !s->title().isEmpty()) return m_sessions->displayName(s);
     return m_knownTitles.value(uid);
 }
 
@@ -321,7 +321,7 @@ QVariantMap RoleSetup::proposalMap(const proposal::Proposal &p) const
             if (m_sessions)
                 for (Session *x : m_sessions->sessions())
                     if (x->uid() == uid) s = x;
-            sessions << QVariantMap{{"uid", uid}, {"id", s ? s->id() : -1}, {"title", s ? s->title() : QString()}};
+            sessions << QVariantMap{{"uid", uid}, {"id", s ? s->id() : -1}, {"title", s ? m_sessions->displayName(s) : QString()}};
         }
         const HierarchyStore *st = store();
         const hierarchy::Project *join = st ? st->hierarchy().project(m_join.value(keyOf(p)).id) : nullptr;
@@ -634,9 +634,7 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
         if (!h.upsertProject(pr, &why)) return fail(why);
         projectId = pr.id;
     }
-    const hierarchy::Project *proj = h.project(projectId);
-    const QString group = proj && !proj->shortName.isEmpty() ? proj->shortName : (proj ? proj->name : QString());
-    return runPlan(p, h, NodeRef{NodeKind::Project, projectId}, !p.projectExists, createdFamilyId, group);
+    return runPlan(p, h, NodeRef{NodeKind::Project, projectId}, !p.projectExists, createdFamilyId);
 }
 
 QVariantMap RoleSetup::executeFamilySet(const QString &familyId, const QString &dir, const QString &fingerprint)
@@ -650,12 +648,11 @@ QVariantMap RoleSetup::executeFamilySet(const QString &familyId, const QString &
         return fail(tr("Seit der Anzeige hat sich etwas geändert. Bitte den Rollensatz neu ansehen."));
     if (!p.executable()) return fail(tr("Der Rollensatz lässt sich so nicht anlegen."));
     if (p.dirUnchecked && (!env.isDirectory || !env.isDirectory(p.dir))) return fail(tr("Dieses Verzeichnis gibt es nicht."));
-    // Keine Gruppe: Eine Familie hat kein Kürzel, und der Platz in der Seitenleiste folgt der Zugehörigkeit.
-    return runPlan(p, st->hierarchy(), NodeRef{NodeKind::Family, familyId}, false, {}, {});
+    return runPlan(p, st->hierarchy(), NodeRef{NodeKind::Family, familyId}, false, {});
 }
 
 QVariantMap RoleSetup::runPlan(const roleset::Plan &p, hierarchy::Hierarchy h, const NodeRef &node, bool projectCreated,
-                               const QString &createdFamilyId, const QString &group)
+                               const QString &createdFamilyId)
 {
     auto fail = [](const QString &why) { return QVariantMap{{"ok", false}, {"error", why}}; };
     HierarchyStore *st = store();
@@ -749,7 +746,6 @@ QVariantMap RoleSetup::runPlan(const roleset::Plan &p, hierarchy::Hierarchy h, c
         if (!s || s->uid() != uid) return rollback(tr("Eine Sitzung ließ sich nicht anlegen."));
         if (!ps.ref.isEmpty()) m_sessions->setAgentSessionRef(m_sessions->rowForId(s->id()), ps.ref);
         if (!ps.model.isEmpty()) m_sessions->setAgentModel(m_sessions->rowForId(s->id()), ps.model);
-        if (!group.isEmpty()) m_sessions->setSessionGroup(m_sessions->rowForId(s->id()), group);
         out << QVariantMap{{"id", s->id()}, {"uid", uid}, {"title", ps.title}, {"role", hierarchy::roleKey(ps.role)}};
         if (failAt == ps.slot + 1)
             return rollback(tr("Testhilfe: Der Rollensatz scheitert absichtlich an Zeile %1.").arg(failAt));
@@ -758,12 +754,12 @@ QVariantMap RoleSetup::runPlan(const roleset::Plan &p, hierarchy::Hierarchy h, c
     if (!st->commit(h, &why)) return rollback(why);
     refreshProposals();
     // N1: Das Window entsteht erst nach der Rückkehr; die Platzierung meldet `roleSetPlaced`.
-    watchPlacement(created, plannedUids, group, node, projectCreated, createdFamilyId, out);
+    watchPlacement(created, plannedUids, node, projectCreated, createdFamilyId, out);
     return QVariantMap{{"ok", true}, {"error", QString()}, {nodeField(node), node.id}, {"sessions", out},
                        {"placement", QStringLiteral("pending")}};
 }
 
-void RoleSetup::watchPlacement(const QList<int> &ids, const QStringList &uids, const QString &group,
+void RoleSetup::watchPlacement(const QList<int> &ids, const QStringList &uids,
                                const NodeRef &node, bool projectCreated, const QString &createdFamilyId,
                                const QVariantList &sessions)
 {
@@ -795,8 +791,12 @@ void RoleSetup::watchPlacement(const QList<int> &ids, const QStringList &uids, c
         }
         emit roleSetPlaced(r);
     };
-    // Prüft eine Sitzung; hat sie ein Window, bekommt es die Gruppe des Projekts.
-    auto check = [this, w, group, finish](int id) {
+    QHash<int, QString> names;
+    for (const QVariant &v : sessions) names.insert(v.toMap().value("id").toInt(), v.toMap().value("title").toString());
+    // Prüft eine Sitzung; hat sie ein Window, heißt es nach der Rolle. Der Titel der Sitzung wechselt
+    // mit dem Agenten; der Name des Fensters bleibt, auch über einen Neustart, bis der Mensch ihn
+    // ändert. Eine Gruppe bekommt es nicht: Im Projekt gibt es keine (QTMUX-168).
+    auto check = [this, w, names, finish](int id) {
         if (w->done || !w->waiting.contains(id)) return;
         Session *s = m_sessions ? m_sessions->sessionById(id) : nullptr;
         if (!s) {
@@ -806,10 +806,8 @@ void RoleSetup::watchPlacement(const QList<int> &ids, const QStringList &uids, c
             return;
         }
         if (s->windowId() < 0) return;
-        if (m_windows && !group.isEmpty()) {
-            const int wrow = m_windows->rowForId(s->windowId());
-            if (wrow >= 0) m_windows->setWindowGroup(wrow, group);
-        }
+        if (Window *win = m_windows ? m_windows->windowById(s->windowId()) : nullptr; win && win->name().isEmpty())
+            win->setName(names.value(id));
         w->waiting.remove(id);
         if (w->waiting.isEmpty()) finish(true);
     };
@@ -856,8 +854,8 @@ QVariantMap RoleSetup::rollBackRoleSet(const QVariantList &sessions, const QStri
             const int id = v.toMap().value("id").toInt();
             const int row = m_sessions->rowForId(id);
             if (row < 0) continue;   // hat der Mensch geschlossen (`closed`)
-            // Der Titel von jetzt: Der Mensch kann umbenannt haben.
-            const QString title = m_sessions->sessionById(id)->title();
+            // Der Name von jetzt: Der Mensch kann umbenannt haben.
+            const QString title = m_sessions->displayName(m_sessions->sessionById(id));
             const QString name = title.isEmpty() ? v.toMap().value("title").toString() : title;
             if (m_closeForTest) m_closeForTest(row);
             else m_sessions->closeSession(row);

@@ -2997,8 +2997,9 @@ QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args
         if (!sess) { isError = true; text = idProblem(); return {}; }
         const int wrow = m_windows->rowForId(sess->windowId());
         if (wrow < 0) { isError = true; text = QStringLiteral("Session gehört zu keinem Window."); return {}; }
-        m_windows->setWindowGroup(wrow, args.value("group").toString());
-        text = QStringLiteral("ok");
+        text = m_windows->setWindowGroup(wrow, args.value("group").toString());
+        isError = !text.isEmpty();   // der Grund, in den Worten der Oberfläche
+        if (!isError) text = QStringLiteral("ok");
         return {};
     }
     if (name == "set_window_group") {
@@ -3006,8 +3007,9 @@ QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args
         const int wid = args.value("windowId").toInt(-1);
         const int wrow = m_windows->rowForId(wid);
         if (wrow < 0) { isError = true; text = QStringLiteral("Unbekannte windowId: %1.").arg(wid); return {}; }
-        m_windows->setWindowGroup(wrow, args.value("group").toString());
-        text = QStringLiteral("ok");
+        text = m_windows->setWindowGroup(wrow, args.value("group").toString());
+        isError = !text.isEmpty();
+        if (!isError) text = QStringLiteral("ok");
         return {};
     }
     if (name == "rename_group") {

@@ -7,6 +7,8 @@
 #include <QElapsedTimer>
 #include <qqmlintegration.h>
 
+#include <functional>
+
 #include "SessionAlert.h"
 #include "SleepInhibitor.h"   // Mitglied, daher vollständige Definition nötig
 
@@ -289,7 +291,16 @@ public:
     /// Flyout und Toast): {projectId, projectName, familyName, role, roleName}; leer, wenn die
     /// Sitzung zu nichts gehört. Ändert sich der Aufbau, kommt `membershipsChanged`.
     Q_INVOKABLE QVariantMap membershipFor(int sessionId) const;
+    /// Der EINE Name einer Sitzung (QTMUX-168): der ihres Fensters, wie ihn die Seitenleiste zeigt.
+    /// Hat das Fenster mehrere Sitzungen, folgt ihr eigener Titel. Ohne Fenster oder Regel der Titel.
+    /// `displayNamesChanged` meldet, dass sich Fenster oder deren Namen geändert haben; einen neuen
+    /// Titel meldet wie immer `dataChanged`.
+    QString displayName(const Session *s) const;
+    Q_INVOKABLE QString displayNameOf(int sessionId) const { return displayName(sessionById(sessionId)); }
+    /// Die Regel dazu kennt die Fenster und kommt von `SidebarModel`.
+    void setNameRule(std::function<QString(const Session *)> rule) { m_nameRule = std::move(rule); emit displayNamesChanged(); }
 signals:
+    void displayNamesChanged();
     void membershipsChanged();
     /// Ein Ergebnis hat sich geändert (Fortsetzen gescheitert, Agent beendet).
     void restoreReportChanged();
@@ -439,6 +450,7 @@ private:
     bool moveBlock(int first, int last, int dest);
 
     QList<Session *> m_sessions;
+    std::function<QString(const Session *)> m_nameRule;   // s. setNameRule
     QList<SessionConfig> m_configs;   // parallel zu m_sessions
     QTimer *m_cwdPoll = nullptr;      // pollt das Arbeitsverzeichnis aller Sessions
     QTimer *m_stallPoll = nullptr;    // QTMUX-139: läuft nur bei eingeschalteter Erkennung

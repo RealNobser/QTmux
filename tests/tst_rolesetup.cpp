@@ -477,7 +477,7 @@ private slots:
             QVERIFY(!s->agentSessionRef().isEmpty());
             QVERIFY2(rig.lines.at(i).contains(QStringLiteral("--session-id ") + s->agentSessionRef()), qPrintable(rig.lines.at(i)));
             QCOMPARE(s->title(), QStringLiteral("AL ") + rolebrief::roleName(roles.at(i)));
-            QCOMPARE(s->group(), QStringLiteral("AL"));
+            QVERIFY(s->group().isEmpty());   // im Projekt gibt es keine Gruppe
         }
         // Zweiter Lauf: der Coordinator ist schon da.
         const QVariantMap again = rig.setup.planRoleSet("/w/alpha");
@@ -544,6 +544,7 @@ private slots:
         s->setWindowId(static_cast<Window *>(rig.windows.windowAt(wrow))->id());
         QTRY_COMPARE(placed.count(), 1);
         QVERIFY(placed.first().first().toMap().value("ok").toBool());
+        QCOMPARE(static_cast<Window *>(rig.windows.windowAt(wrow))->name(), s->title());
         QVERIFY(!rig.setup.planFamilySet("F").value("executable").toBool());   // schon besetzt
     }
 
@@ -571,7 +572,69 @@ private slots:
         QVERIFY(r.value("ok").toBool());
         QVERIFY(r.value("unplaced").toList().isEmpty());
         for (int row = 0; row < windows.count(); ++row)
-            QCOMPARE(static_cast<Window *>(windows.windowAt(row))->group(), QStringLiteral("AL"));
+            QVERIFY(static_cast<Window *>(windows.windowAt(row))->group().isEmpty());
+    }
+
+    /// Die Rücknahme kennt ihre Sitzungen, nicht einen Namen: Sie findet sie auch umbenannt und
+    /// umgruppiert, und ein fremdes Fenster mit demselben Namen in der Kürzel-Gruppe bleibt.
+    void rollbackFindsItsSessionsWithoutAGroup()
+    {
+        Rig rig;
+        rig.setup.m_placementTimeoutMs = 300;
+        const QString other = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-0000000000f1"), "/w/fremd", "AL");
+        static_cast<Window *>(rig.windows.windowAt(0))->setName(QStringLiteral("AL Coordinator"));
+        rig.setup.setSessions(&rig.sessions);
+        const QVariantMap plan = rig.setup.planRoleSet("/w/alpha");
+        QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+        const QVariantMap res = rig.setup.executeRoleSet("/w/alpha", plan.value("fingerprint").toString(), "Alpha", "AL");
+        QVERIFY2(res.value("ok").toBool(), qPrintable(res.value("error").toString()));
+        const QVariantList list = res.value("sessions").toList();
+        QCOMPARE(list.size(), 3);
+        for (int i = 0; i < 2; ++i) {   // die dritte bekommt kein Fenster
+            auto *w = static_cast<Window *>(rig.windows.windowAt(rig.windows.createWindow()));
+            rig.sessions.sessionById(list.at(i).toMap().value("id").toInt())->setWindowId(w->id());
+            w->setName(QStringLiteral("umbenannt"));
+            w->setGroup(QStringLiteral("woanders"));
+        }
+        QTRY_COMPARE(placed.count(), 1);
+        const QVariantMap r = placed.first().first().toMap();
+        QVERIFY(!r.value("ok").toBool() && r.value("rolledBack").toBool());
+        QCOMPARE(rig.sessions.count(), 1);
+        QCOMPARE(static_cast<Session *>(rig.sessions.sessionAt(0))->uid(), other);
+        QVERIFY(rig.store.hierarchy().projects().isEmpty());
+    }
+
+    /// Das Fenster heißt nach der Rolle und bleibt so, auch wenn die Sitzung nach dem Erkennen den
+    /// Titel des Agenten trägt. Einen Namen, den der Mensch schon gab, rührt niemand an.
+    void roleSetNamesItsWindows()
+    {
+        Rig rig;
+        rig.setup.setSessions(&rig.sessions);
+        const QVariantMap plan = rig.setup.planRoleSet("/w/alpha");
+        QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+        const QVariantMap res = rig.setup.executeRoleSet("/w/alpha", plan.value("fingerprint").toString(), "Alpha", "AL");
+        QVERIFY2(res.value("ok").toBool(), qPrintable(res.value("error").toString()));
+        QList<Window *> made;
+        const QVariantList list = res.value("sessions").toList();
+        QCOMPARE(list.size(), 3);
+        for (int i = 0; i < 3; ++i) {
+            Session *s = rig.sessions.sessionById(list.at(i).toMap().value("id").toInt());
+            QVERIFY(s);
+            // Wie in der App: Die Startzeile kann erkannt sein, bevor es das Fenster gibt.
+            s->setRestoredAgent(QStringLiteral("claude"), QStringLiteral("claude"), false);
+            QCOMPARE(s->title(), QStringLiteral("Claude Code"));
+            made << static_cast<Window *>(rig.windows.windowAt(
+                rig.windows.createWindow(i == 2 ? QStringLiteral("Mein Name") : QString())));
+            s->setWindowId(made.last()->id());
+        }
+        QTRY_COMPARE(placed.count(), 1);
+        QCOMPARE(made.at(0)->name(), QStringLiteral("AL Coordinator"));
+        QCOMPARE(made.at(1)->name(), QStringLiteral("AL Reviewer"));
+        QCOMPARE(made.at(2)->name(), QStringLiteral("Mein Name"));
+        // Danach gehört der Name dem Menschen.
+        made.at(0)->setName(QStringLiteral("Leitung"));
+        rig.sessions.sessionById(list.at(0).toMap().value("id").toInt())->setTitle(QStringLiteral("anders"));
+        QCOMPARE(made.at(0)->name(), QStringLiteral("Leitung"));
     }
 
     /// Z3 (Annahme): Läuft die Platzierung in den Zeitablauf, nimmt der Kern den Lauf zurück

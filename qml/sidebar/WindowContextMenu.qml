@@ -19,6 +19,9 @@ ThemedMenu {
     property string currentName: ""
     property string currentGroup: ""
     property var groupList: []
+    // Warum dieses Fenster in keine Gruppe kann (Fenster im Projekt, QTMUX-168); leer = es kann.
+    // Dann steht der Satz unter „Gruppe“, und was hineinführt, ist gesperrt.
+    property string groupLock: ""
     property bool isController: false
     // Arbeitsverzeichnis des aktiven Panes (QTMUX-103) — beim Öffnen des Menüs gesetzt,
     // damit die beiden Einträge nicht bei jedem Zeichnen einen Getter aufrufen.
@@ -147,13 +150,32 @@ ThemedMenu {
     // --- Window-Gruppen (QTMUX-83, Stufe 5) ---
     MenuItem {
         id: groupHeading
+        objectName: "groupHeading"
         enabled: false
-        height: 26
-        contentItem: Text {
-            textFormat: Text.PlainText
-            text: qsTr("Gruppe"); color: Theme.textDim
-            font.pixelSize: 10; font.bold: true
-            verticalAlignment: Text.AlignVCenter; leftPadding: 8
+        implicitWidth: root.groupLock.length > 0 ? 260 : headingText.implicitWidth   // der Grund bricht um
+        height: root.groupLock.length > 0 ? 26 + lockText.implicitHeight + 6 : 26
+        Accessible.name: root.groupLock.length > 0 ? headingText.text + ". " + root.groupLock : headingText.text
+        contentItem: Item {
+            Text {
+                id: headingText
+                textFormat: Text.PlainText
+                text: qsTr("Gruppe"); color: Theme.textDim
+                font.pixelSize: 10; font.bold: true
+                height: 26 - groupHeading.topPadding - groupHeading.bottomPadding
+                verticalAlignment: Text.AlignVCenter; leftPadding: 8
+            }
+            Text {
+                id: lockText
+                objectName: "groupLockText"
+                visible: root.groupLock.length > 0
+                anchors { left: parent.left; right: parent.right; top: headingText.bottom }
+                textFormat: Text.PlainText      // trägt den Namen des Projekts
+                text: root.groupLock
+                color: Theme.textDim
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+                leftPadding: 8; rightPadding: 8
+            }
         }
     }
     // Kein Repeater: Ändert sich sein Modell nach dem Erzeugen des Menüs, reiht Qt die neuen Einträge
@@ -170,6 +192,7 @@ ThemedMenu {
             id: wGroupItem
             required property string modelData
             label: modelData       // Gruppennamen kommen auch über MCP herein: wörtlich
+            enabled: root.groupLock.length === 0
             checkable: true
             onTriggered: root.groupRequested(root.windowId,
                              wGroupItem.modelData === root.currentGroup ? "" : wGroupItem.modelData)
@@ -182,6 +205,7 @@ ThemedMenu {
     }
     AppMenuItem {
         text: qsTr("Neue Gruppe …")
+        enabled: root.groupLock.length === 0
         icon.source: root.iconSrc("plus")
         onTriggered: root.newGroupRequested(root.windowId)
     }

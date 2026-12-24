@@ -324,6 +324,43 @@ private slots:
                  QUrl(QStringLiteral("qrc:/icons/x.svg")));
     }
 
+    // Fenster im Projekt: Der Grund steht unter „Gruppe“, ganz lesbar, und nichts davon ist wählbar.
+    void groupsAreLockedWithTheReason() {
+        QQmlEngine engine;
+        engine.addImportPath(m_dir.path());
+        QScopedPointer<QObject> win(create(engine,
+            "Window { width: 500; height: 900; visible: true\n"
+            "  property alias menu: m\n"
+            "  WindowContextMenu { id: m; windowId: 3; groupList: [\"A\"] } }\n"));
+        QVERIFY(win);
+        auto *menu = win->property("menu").value<QObject *>();
+        QVERIFY(menu);
+        const QStringList texts = menuTexts(menu);
+        const int a = int(texts.indexOf(QStringLiteral("A"))), fresh = int(texts.indexOf(QStringLiteral("Neue Gruppe …")));
+        QVERIFY(a > 0 && fresh > a);
+        auto *head = qobject_cast<QQuickItem *>(menuItem(menu, a - 1));
+        QVERIFY(head);
+        const auto open = [&] { return menuItem(menu, a)->property("enabled").toBool() && menuItem(menu, fresh)->property("enabled").toBool(); };
+        QVERIFY(open());
+        QCOMPARE(head->height(), 26.0);
+        const QString why = QStringLiteral("Dieses Fenster gehört zum Projekt „<b>Kiosk</b>“ und kann deshalb in keine Gruppe.");
+        menu->setProperty("groupLock", why);
+        QVERIFY(QMetaObject::invokeMethod(menu, "open"));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QVERIFY(!menuItem(menu, a)->property("enabled").toBool() && !menuItem(menu, fresh)->property("enabled").toBool());
+        QQuickItem *line = nullptr;
+        for (QQuickItem *i : head->property("contentItem").value<QQuickItem *>()->childItems())
+            if (i->objectName() == QLatin1String("groupLockText")) line = i;
+        QVERIFY(line && line->isVisible());
+        QCOMPARE(line->property("text").toString(), why);
+        QVERIFY(line->property("lineCount").toInt() >= 2);
+        QVERIFY(line->mapToItem(head, QPointF(0, line->height())).y() <= head->height());
+        QVERIFY(line->property("contentWidth").toReal() <= line->width());
+        menu->setProperty("groupLock", QString());
+        QVERIFY(open());
+        QCOMPARE(head->height(), 26.0);
+    }
+
     // Main.qml setzt `groupList` vor jedem Öffnen, also lange nach dem Erzeugen des Menüs. Die Gruppen
     // stehen trotzdem unter der Kopfzeile „Gruppe“, in ihrer Reihenfolge, und alte verschwinden.
     void groupsStayUnderTheirHeading() {
@@ -394,7 +431,7 @@ private slots:
         QObject *hdr = menuItem(menu, 12);
         QVERIFY(hdr);
         QCOMPARE(hdr->property("enabled").toBool(), false);
-        QObject *hdrText = hdr->property("contentItem").value<QObject *>();
+        QObject *hdrText = hdr->property("contentItem").value<QQuickItem *>()->childItems().value(0);
         QVERIFY(hdrText);
         QCOMPARE(hdrText->property("text").toString(), QStringLiteral("Gruppe"));
 

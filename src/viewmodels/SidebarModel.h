@@ -117,6 +117,11 @@ public:
     /// Fensters bleiben. Leer, wenn es keine übrigen gibt.
     Q_INVOKABLE QString moveNote(QObject *window, int sid) const;
 
+    /// Warum dieses Fenster in keine Gruppe kann (es gehört zu einem Projekt oder einer Familie),
+    /// als Satz; leer = es kann. Dieselbe Regel gilt in `WindowModel::setWindowGroup`, also auch für
+    /// MCP. QML bindet mit `revision`.
+    Q_INVOKABLE QString groupLock(QObject *window) const;
+
     /// Kopf eines Abschnitts. Gruppe: {hierarchy: false}. Sonst {hierarchy: true, familyId,
     /// familyName, familyShort, familyCount, familyCollapsed, firstOfFamily, projectId,
     /// projectName, projectShort, projectCount, projectCollapsed}. `firstOfFamily`: dieser
@@ -217,6 +222,8 @@ private:
     /// dann die übrigen in der Reihenfolge von `WindowModel`.
     void orderSection(QList<Row> &rows, const QString &section) const;
     void bump();
+    /// Die Namensregel für `SessionModel::displayName`.
+    QString nameOf(const Session *s) const;
     /// Rechnet die Köpfe neu; wahr, wenn sich etwas änderte (auch nur ein Name).
     bool refreshHeads();
     QVariantMap nodeHead(const QString &familyId, const QString &projectId, bool first) const;

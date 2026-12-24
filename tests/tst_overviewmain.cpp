@@ -3323,6 +3323,75 @@ private slots:
         QTRY_VERIFY(windowKeeps() && terminalHasFocus());
     }
 
+    // Fenster im Projekt: Menüleiste gesperrt mit Grund, die übrigen Wege lehnen mit demselben Satz ab.
+    // Und ein Name überall: Übersicht und Rollen-Dialog nennen die Sitzung wie die Seitenleiste.
+    void projectWindowHasNoGroupAndOneName()
+    {
+        int row = 0;     // eines mit nur einer Sitzung: Sonst folgt deren Titel dem Namen
+        while (row < m_windows->rowCount() && m_windows->windows().at(row)->paneCount() != 1) ++row;
+        QVERIFY(row < m_windows->rowCount());
+        showWindow(row);
+        qtmux::Session *s = sessionOfWindow(row);
+        auto *w = m_windows->windows().at(row);
+        const QString was = w->name();
+        qtmux::hierarchy::Project p;
+        p.id = QStringLiteral("eins");
+        p.name = QStringLiteral("Kiosk");
+        QObject *bar = m_win->findChild<QObject *>(QStringLiteral("barGroupMenu"));
+        QObject *lock = m_win->findChild<QObject *>(QStringLiteral("groupLockEntry"));
+        QObject *menu = nullptr, *role = nullptr;
+        for (QObject *o : m_win->findChildren<QObject *>()) {
+            if (o->property("groupList").isValid() && o->property("moveTargets").isValid()) menu = o;
+            if (o->property("sessionUid").isValid() && o->property("sessionLabel").isValid()) role = o;
+        }
+        QVERIFY(bar && lock && menu && role);
+        const auto tidy = qScopeGuard([&] {
+            QMetaObject::invokeMethod(role, "close");
+            w->setName(was);
+            m_store->clearMembership(s->uid());
+            m_store->removeProject(p.id);
+        });
+        QVERIFY(!lock->property("visible").toBool() && m_win->property("activeGroupLock").toString().isEmpty());
+        QVERIFY(m_store->upsertProject(p));
+        QVERIFY(m_store->setMembership({s->uid(), {qtmux::hierarchy::NodeKind::Project, p.id}, qtmux::hierarchy::Role::Worker, {}}));
+        QTRY_VERIFY(m_win->property("activeGroupLock").toString().contains(QStringLiteral("Kiosk")));
+        QCOMPARE(lock->property("label").toString(), m_win->property("activeGroupLock").toString());
+        for (int i = 0; i < bar->property("count").toInt(); ++i) {
+            QQuickItem *it = nullptr;
+            QMetaObject::invokeMethod(bar, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+            QVERIFY(it && !it->property("enabled").toBool());
+        }
+        QVERIFY(QMetaObject::invokeMethod(menu, "groupRequested", Q_ARG(int, w->id()), Q_ARG(QString, QStringLiteral("G"))));
+        QVERIFY(QMetaObject::invokeMethod(m_win, "groupWindow", Q_ARG(QVariant, m_windows->rowForId(w->id())), Q_ARG(QVariant, QStringLiteral("G"))));
+        QVERIFY(w->group().isEmpty());
+
+        w->setName(QStringLiteral("KI Coordinator"));
+        QVERIFY(s->title() != w->name());
+        QVariant tile, dialog;
+        QVERIFY(QMetaObject::invokeMethod(m_win, "windowTitle", Q_RETURN_ARG(QVariant, tile), Q_ARG(QVariant, QVariant::fromValue<QObject *>(w)),
+                                          Q_ARG(QVariant, s->id())));
+        QVERIFY(QMetaObject::invokeMethod(m_win, "sessionNameOf", Q_RETURN_ARG(QVariant, dialog), Q_ARG(QVariant, s->id()), Q_ARG(QVariant, QString())));
+        QVERIFY(tile.toString().endsWith(w->name()));
+        QCOMPARE(dialog.toString(), tile.toString());
+        QVERIFY(QMetaObject::invokeMethod(role, "openFor", Q_ARG(QVariant, s->uid()), Q_ARG(QVariant, QVariant()),
+                                          Q_ARG(QVariant, QVariant()), Q_ARG(QVariant, QVariant())));
+        QTRY_VERIFY(role->property("opened").toBool());
+        const QString label = QStringLiteral("%1 (#%2)").arg(tile.toString()).arg(s->id());
+        QTRY_COMPARE(role->property("sessionLabel").toString(), label);
+        auto *overview = role->property("overview").value<QObject *>();
+        QVERIFY(overview);
+        QVariantMap entry;
+        QVERIFY(QMetaObject::invokeMethod(overview, "session", Q_RETURN_ARG(QVariantMap, entry), Q_ARG(QString, s->uid())));
+        QCOMPARE(entry.value(QStringLiteral("title")).toString(), tile.toString());
+        // Umbenannt, während die Übersicht zählt: Sie rechnet neu.
+        QCoreApplication::processEvents();     // was noch gebündelt aussteht, zählt nicht mit
+        const int before = overview->property("revision").toInt();
+        QCoreApplication::processEvents();
+        QCOMPARE(overview->property("revision").toInt(), before);
+        w->setName(QStringLiteral("Leitung"));
+        QTRY_VERIFY(overview->property("revision").toInt() != before);
+    }
+
     // Solange ein Dialog offen ist, landet keine Taste dahinter: auch nicht, wenn etwas anderes
     // (neues Fenster per MCP, Rollensatz) das aktive Pane fokussiert.
     void noKeyReachesTheTerminalBehindADialog_data()
@@ -3910,17 +3979,19 @@ private slots:
             }
             return out;
         };
+        // Vorn steht, unsichtbar und leer, die Zeile für den Grund bei einem Fenster im Projekt.
+        const QStringList reason{QString()};
         const QStringList plain{QStringLiteral("Neue Gruppe …"), QStringLiteral("Aus Gruppe entfernen")};
         QVERIFY(m_windows->groups().isEmpty());
-        QCOMPARE(texts(), plain);
+        QCOMPARE(texts(), reason + plain);
         const auto tidy = qScopeGuard([&] { m_windows->setWindowGroup(0, {}); m_windows->setWindowGroup(1, {}); });
         m_windows->setWindowGroup(0, QStringLiteral("Eins"));
-        QTRY_COMPARE(texts(), QStringList{QStringLiteral("Eins")} + plain);
+        QTRY_COMPARE(texts(), reason + QStringList{QStringLiteral("Eins")} + plain);
         m_windows->setWindowGroup(1, QStringLiteral("Zwei"));
-        QTRY_COMPARE(texts(), m_windows->groups() + plain);
-        QCOMPARE(texts().size(), 4);
+        QTRY_COMPARE(texts(), reason + m_windows->groups() + plain);
+        QCOMPARE(texts().size(), 5);
         m_windows->setWindowGroup(0, {});
-        QTRY_COMPARE(texts(), QStringList{QStringLiteral("Zwei")} + plain);
+        QTRY_COMPARE(texts(), reason + QStringList{QStringLiteral("Zwei")} + plain);
     }
 
     // Das Fenstermenü wirkt auf das Fenster, für das es geöffnet wurde, auch wenn davor inzwischen eines

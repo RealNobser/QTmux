@@ -85,6 +85,10 @@ private slots:
         QCOMPARE(t.entries.at(1).role, Role::Reviewer);
         QCOMPARE(t.entries.at(2).role, Role::Tester);
         for (const Slot &s : t.entries) QCOMPARE(s.agentId, QStringLiteral("claude"));
+        const QString opus = QStringLiteral("claude-opus-5-6");
+        QCOMPARE(t.entries.at(0).model, opus);
+        QCOMPARE(t.entries.at(2).model, opus);
+        QCOMPARE(t.family.model, opus);
         Template back;
         QVERIFY(fromJson(toJson(t), &back));
         QCOMPARE(back, t);
@@ -129,7 +133,7 @@ private slots:
         QVERIFY(p.executable());
         const PlannedSession &c = p.sessions.at(0);
         QCOMPARE(c.title, p.shortName + QStringLiteral(" Coordinator"));
-        QCOMPARE(c.baseLine, QStringLiteral("claude --model claude-opus-5-5"));
+        QCOMPARE(c.baseLine, QStringLiteral("claude --model claude-opus-5-6"));
         QVERIFY2(c.startLine.contains(QStringLiteral("--session-id ") + c.ref), qPrintable(c.startLine));
         QCOMPARE(AgentRegistry::sessionRefInLine(c.startLine), c.ref);
         QVERIFY(p.sessions.at(1).baseLine.contains(QStringLiteral("claude-fable-5-2")));

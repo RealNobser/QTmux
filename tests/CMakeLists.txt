@@ -1308,6 +1308,8 @@ qt_add_executable(test_mcpenforce tst_mcpenforce.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/McpHttp.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/server/AgentInboxClient.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SidebarModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/TaskBoard.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
 target_include_directories(test_mcpenforce PRIVATE

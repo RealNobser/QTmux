@@ -1,6 +1,7 @@
 #include "SidebarModel.h"
 #include "Revision.h"
 
+#include "ActivityMark.h"
 #include "HierarchyStore.h"
 #include "MembershipInfo.h"
 #include "Session.h"
@@ -96,7 +97,7 @@ void SidebarModel::connectStore()
 void SidebarModel::setWindows(WindowModel *m)
 {
     if (m_windows == m) return;
-    if (m_windows) disconnect(m_windows, nullptr, this, nullptr);
+    if (m_windows) { disconnect(m_windows, nullptr, this, nullptr); m_windows->setGroupLock({}); }
     m_windows = m;
     connectSource();
     rebuildAll();
@@ -106,7 +107,7 @@ void SidebarModel::setWindows(WindowModel *m)
 void SidebarModel::setSessions(SessionModel *m)
 {
     if (m_sessions == m) return;
-    if (m_sessions) disconnect(m_sessions, nullptr, this, nullptr);
+    if (m_sessions) { disconnect(m_sessions, nullptr, this, nullptr); m_sessions->setNameRule({}); }
     m_sessions = m;
     if (m_sessions) {
         // Eine neue oder geschlossene Sitzung ändert die Zugehörigkeit eines Fensters erst über
@@ -114,16 +115,50 @@ void SidebarModel::setSessions(SessionModel *m)
         connect(m_sessions, &QAbstractItemModel::rowsInserted, this, &SidebarModel::sync);
         connect(m_sessions, &QAbstractItemModel::rowsRemoved, this, &SidebarModel::sync);
         connect(m_sessions, &QAbstractItemModel::modelReset, this, &SidebarModel::sync);
+        m_sessions->setNameRule([self = QPointer(this)](const Session *s) { return self ? self->nameOf(s) : s->title(); });
     }
     connectStore();
     sync();
     emit sessionsChanged();
 }
 
+QString SidebarModel::groupLock(QObject *window) const
+{
+    auto *w = qobject_cast<Window *>(window);
+    const HierarchyStore *st = store();
+    const Row r = describe(w);
+    if (!r.inHierarchy || !st) return {};
+    if (r.nodeKind == QLatin1String("project"))
+        return tr("Dieses Fenster gehört zum Projekt „%1“ und kann deshalb in keine Gruppe.")
+            .arg(st->hierarchy().project(r.nodeId)->name);
+    return tr("Dieses Fenster gehört zur Familie „%1“ und kann deshalb in keine Gruppe.")
+        .arg(st->hierarchy().family(r.nodeId)->name);
+}
+
+QString SidebarModel::nameOf(const Session *s) const
+{
+    Window *w = m_windows ? m_windows->windowById(s->windowId()) : nullptr;
+    const QList<int> panes = w ? w->sessionIds() : QList<int>();
+    if (!panes.contains(s->id())) return s->title();
+    // Wie `windowTitle` in Main.qml: Es spricht die Sitzung, die den Platz bestimmt, sonst das
+    // aktive Pane; ein eigener Name des Fensters geht ihrem Titel vor.
+    const Row r = describe(w);
+    const Session *speaker = m_sessions->sessionById(r.inHierarchy ? r.memberSid : w->sessionOfPane(w->activePaneId()));
+    if (!speaker) speaker = m_sessions->sessionById(panes.first());
+    const QString name = activitymark::withName(w->name(), speaker ? speaker->title() : QString());
+    if (panes.size() < 2 || s->title().isEmpty() || s->title() == name) return name;
+    return name + QStringLiteral(" · ") + s->title();
+}
+
 void SidebarModel::connectSource()
 {
     WindowModel *src = m_windows;
     if (!src) return;
+    // Zwei Regeln, die nur kennt, wer Fenster, Sitzungen und Aufbau zugleich sieht. Wer sie braucht
+    // (MCP, Übersicht, Dialoge, Auftragsbuch), fragt weiter das Modell, das er schon hat.
+    src->setGroupLock([self = QPointer(this)](const Window *w) {
+        return self ? self->groupLock(const_cast<Window *>(w)) : QString();
+    });
     connect(src, &QAbstractItemModel::rowsAboutToBeRemoved, this,
             [this](const QModelIndex &, int first, int last) {
                 // Vor dem Entfernen in der Quelle: Die Daten der übrigen Zeilen bleiben gültig.
@@ -161,6 +196,7 @@ void SidebarModel::connectSource()
                     if (p >= 0) emit dataChanged(index(p), index(p), roles);
                 }
                 sync();
+                if (m_sessions) emit m_sessions->displayNamesChanged();
             });
     connect(src, &QAbstractItemModel::modelReset, this, [this] { rebuildAll(); });
     connect(src, &QAbstractItemModel::layoutChanged, this, [this] { rebuildAll(); });
@@ -494,7 +530,7 @@ QString SidebarModel::moveNote(QObject *window, int sid) const
     if (!w || !m_sessions) return {};
     auto name = [this](int id) {
         const Session *s = m_sessions->sessionById(id);
-        return s ? tr("„%1“ (#%2)").arg(s->title(), QString::number(id)) : QString();
+        return s ? tr("„%1“ (#%2)").arg(m_sessions->displayName(s), QString::number(id)) : QString();
     };
     QStringList stay;
     for (const int id : w->sessionIds())

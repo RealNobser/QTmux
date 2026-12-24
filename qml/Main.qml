@@ -1226,15 +1226,22 @@ ApplicationWindow {
             return "~" + dir.substring(home.length)
         return dir
     }
-    // Name einer Sitzung in den Dialogen: der ihres Fensters, wie ihn die Seitenleiste zeigt
-    // (`windowTitle`, eine Quelle). Hat das Fenster mehrere Sitzungen, folgt ihr eigener Titel.
-    function sessionNameOf(sid, title) {
-        const s = window.sessionById(sid)
-        const w = s && s.windowId >= 0 ? windows.windowById(s.windowId) : null
-        if (!w) return title
-        const name = window.windowTitle(w)
-        return w.sessionIds().length > 1 && title.length > 0 && title !== name ? name + " · " + title : name
+    // Name einer Sitzung in den Dialogen: der ihres Fensters, wie ihn die Seitenleiste zeigt.
+    // Eine Quelle für alle Dialoge und die Übersicht: `SessionModel::displayName`.
+    function sessionNameOf(sid, title) { return sessions.displayNameOf(sid) || title }
+    // Fenster in eine Gruppe legen (leer = heraus). Ein Fenster im Projekt kann in keine (QTMUX-168):
+    // Dann geschieht nichts, und der Mensch liest den Grund.
+    function groupWindow(row, name) {
+        const why = windows.setWindowGroup(row, name)
+        if (why.length > 0) window.notifyToast(why)
     }
+    function askGroupName(id) {
+        const why = sidebarModel.groupLock(windows.windowById(id))
+        if (why.length > 0) window.notifyToast(why)
+        else groupNameDialog.start(id)
+    }
+    readonly property string activeGroupLock: window.windowsRevision >= 0 && sidebarModel.revision >= 0
+                                              ? sidebarModel.groupLock(window.activeWindowObj()) : ""
 
     // Anzeige einer Kachel der Seitenleiste in EINEM Objekt (QTMUX-167, Stufe 2, Tranche 4).
     // Jedes Feld ist genau der Ausdruck, den die Kachel vorher einzeln gerechnet hat. Alle
@@ -2988,12 +2995,12 @@ ApplicationWindow {
             let cw = window.activeWindowObj()
             let cwTitle = cw ? window.windowTitle(cw) : qsTr("Aktives Fenster")
             c.push({ title: qsTr("Fenster gruppieren …"), sub: cwTitle, icon: "bookmark",
-                     run: function(){ groupNameDialog.start(window.activeWindowId) } })
+                     run: function(){ window.askGroupName(window.activeWindowId) } })
             let gs = windows.groups()
             for (let gi = 0; gi < gs.length; ++gi) {
                 c.push({ title: qsTr("Fenster zu Gruppe: %1").arg(gs[gi]), sub: cwTitle,
                          icon: "bookmark",
-                         run: (function(n){ return function(){ windows.setWindowGroup(windows.activeRow, n) } })(gs[gi]) })
+                         run: (function(n){ return function(){ window.groupWindow(windows.activeRow, n) } })(gs[gi]) })
             }
             c.push({ title: qsTr("Fenster aus Gruppe nehmen"), sub: cwTitle, icon: "x",
                      run: function(){ windows.setWindowGroup(windows.activeRow, "") } })
@@ -3173,6 +3180,14 @@ ApplicationWindow {
                 objectName: "barGroupMenu"
                 title: qsTr("Gruppe")
                 enabled: windows.count > 0 && !window.overviewVisible   // wirkt aufs aktive Fenster
+                // Fenster im Projekt: der Grund als erste Zeile, darunter alles gesperrt (QTMUX-168).
+                NameMenuItem {
+                    objectName: "groupLockEntry"
+                    label: window.activeGroupLock
+                    enabled: false
+                    visible: label.length > 0
+                    height: visible ? implicitHeight : 0
+                }
                 // `windows.groups()` ist eine Funktion, keine Property → ohne den
                 // groupsRevision-Anker friert die Liste auf ihrem ersten Stand ein.
                 // Kein Repeater: Der reiht Einträge, die nach dem Erzeugen des Menüs dazukommen, an
@@ -3182,27 +3197,29 @@ ApplicationWindow {
                     // den ungenutzten linken Teil, sobald er den Ausdruck übersetzen kann, und die Liste
                     // blieb im gebauten Programm für immer leer.
                     model: window.groupsRevision >= 0 ? windows.groups() : []
-                    onObjectAdded: (index, object) => barGroupMenu.insertItem(index, object)
+                    onObjectAdded: (index, object) => barGroupMenu.insertItem(index + 1, object)
                     onObjectRemoved: (index, object) => barGroupMenu.removeItem(object)
                     delegate: NameMenuItem {
                         required property string modelData
                         label: modelData
+                        enabled: window.activeGroupLock.length === 0
                         icon.source: window.icon("bookmark"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
                         checkable: true
                         checked: window.groupsRevision >= 0 && window.activeWindowGroup() === modelData
-                        onTriggered: windows.setWindowGroup(windows.activeRow,
+                        onTriggered: window.groupWindow(windows.activeRow,
                                          window.activeWindowGroup() === modelData ? "" : modelData)
                     }
                 }
                 ShortcutMenuItem {
                     text: qsTr("Neue Gruppe …")
                     icon.source: window.icon("plus"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
-                    onTriggered: groupNameDialog.start(window.activeWindowId)
+                    enabled: window.activeGroupLock.length === 0
+                    onTriggered: window.askGroupName(window.activeWindowId)
                 }
                 ShortcutMenuItem {
                     text: qsTr("Aus Gruppe entfernen")
                     icon.source: window.icon("x"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16
-                    enabled: window.groupsRevision >= 0 && window.activeWindowGroup().length > 0
+                    enabled: window.groupsRevision >= 0 && window.activeGroupLock.length === 0 && window.activeWindowGroup().length > 0
                     onTriggered: windows.setWindowGroup(windows.activeRow, "")
                 }
             }
@@ -3303,6 +3320,7 @@ ApplicationWindow {
                 windowMenu.windowId = tile.windowId
                 windowMenu.currentName = (tile.wobj && tile.wobj.name) ? tile.wobj.name : ""
                 windowMenu.currentGroup = tile.group
+                windowMenu.groupLock = sidebarModel.groupLock(tile.wobj)
                 windowMenu.isController = tile.controller
                 windowMenu.currentDir = now.dir
                 windowMenu.queueSid = tile.queueSid
@@ -4553,7 +4571,7 @@ ApplicationWindow {
             const name = groupNameField.text.trim()
             if (name.length === 0) return
             if (renaming.length > 0) windows.renameGroup(renaming, name)
-            else windows.setWindowGroup(windows.rowForId(windowId), name)
+            else window.groupWindow(windows.rowForId(windowId), name)
         }
         ColumnLayout {
             spacing: 8
@@ -4608,8 +4626,8 @@ ApplicationWindow {
             window.notifyToast(qsTr("Pfad kopiert: %1").arg(dir))
         }
         // Gibt es das Fenster nicht mehr, ist die Zeile -1, und es geschieht nichts.
-        onGroupRequested: (id, group) => windows.setWindowGroup(windows.rowForId(id), group)
-        onNewGroupRequested: (id) => { if (windows.windowById(id)) groupNameDialog.start(id) }
+        onGroupRequested: (id, group) => window.groupWindow(windows.rowForId(id), group)
+        onNewGroupRequested: (id) => { if (windows.windowById(id)) window.askGroupName(id) }
         onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)
         // Die Ziele galten der Sitzung beim Öffnen. Steckt sie nicht mehr in diesem Fenster, geschieht nichts.
         onMoveRequested: (windowId, sid, kind, id) => {

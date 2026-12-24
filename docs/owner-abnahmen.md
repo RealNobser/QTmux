@@ -117,10 +117,12 @@ Testordner erscheinen. Tut es das nicht, Teil B **nicht** ausführen.
 3. In das Feld `//server/freigabe` tippen: Darunter steht „Netzpfad, wird erst beim Anlegen
    geprüft.“, nichts hängt. **Nicht** anlegen; Esc schließt.
 4. Rechtsklick auf eine Kachel und die Befehlspalette (⌘K) führen zum selben Dialog.
-5. Wieder `leer` wählen, „Rollensatz anlegen“: drei neue Fenster in einer Gruppe, Meldung „Rollensatz
+5. Wieder `leer` wählen, „Rollensatz anlegen“: drei neue Fenster unter dem Projekt „leer“, Meldung „Rollensatz
    angelegt: 3 Sitzungen im Projekt „leer“.“, in jedem Fenster die Zeile „Attrappe, kein echter Agent“.
 6. Denselben Dialog noch einmal für `leer`: Er nennt das vorhandene Projekt, die Zeile Coordinator ist
    blass und mit Grund übersprungen. Abbrechen.
+   **Namen:** Die drei Kacheln heißen „… Coordinator“, „… Reviewer“, „… Tester“ und bleiben so, auch in der Übersicht (⌘⇧H).
+   **Gruppe:** Rechtsklick auf eine davon: Unter „Gruppe“ steht, warum es nicht geht; „Neue Gruppe …“ ist grau.
 7. QTmux-Fenster sehr niedrig und schmal ziehen, Dialog öffnen: Der Inhalt rollt, die Knöpfe bleiben
    sichtbar.
 
