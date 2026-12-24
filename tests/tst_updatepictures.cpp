@@ -56,6 +56,16 @@ struct Run {
     qint64 ms = 0;
     QString log;
     QString out;
+
+    // Für die Meldung: Startet das Kind gar nicht (Windows: 0xC0000142), ist seine Ausgabe leer.
+    QString ending() const
+    {
+        return QStringLiteral("Kindprozess: exit=%1 (0x%2) status=%3 beendet=%4 dauer=%5 ms\n%6")
+            .arg(code).arg(quint32(code), 8, 16, QLatin1Char('0'))
+            .arg(status == QProcess::CrashExit ? QStringLiteral("absturz") : QStringLiteral("normal"),
+                 finished ? QStringLiteral("ja") : QStringLiteral("nein"))
+            .arg(ms).arg(out.isEmpty() ? QStringLiteral("(keine Ausgabe)") : out);
+    }
 };
 
 Run runPicture(const QTemporaryDir &work, const QString &label, const QStringList &args,
@@ -209,8 +219,8 @@ private slots:
                                   QStringLiteral("--screenshot"), png,
                                   QStringLiteral("--picture-theme"), theme,
                                   QStringLiteral("--picture-language"), language});
-        QVERIFY2(r.finished, qPrintable(r.out));
-        QVERIFY2(r.status == QProcess::NormalExit && r.code == 0, qPrintable(r.out));
+        QVERIFY2(r.finished, qPrintable(r.ending()));
+        QVERIFY2(r.status == QProcess::NormalExit && r.code == 0, qPrintable(r.ending()));
         static const QRegularExpression qmlError(QStringLiteral(
             "failed to load component|Type \\w+ unavailable|Cannot override FINAL|"
             "ReferenceError|TypeError|is not defined|qrc:/qt/qml/QTmux/\\S+: (?!QML )"));
@@ -272,16 +282,14 @@ private slots:
         const Run bad = runPicture(work, QStringLiteral("unbekannte-szene"),
                                    {QStringLiteral("--update-picture"), QStringLiteral("no-such"),
                                     QStringLiteral("--screenshot"), none});
-        QVERIFY2(bad.finished, qPrintable(bad.out));
-        QCOMPARE(bad.code, 2);
+        QVERIFY2(bad.finished && bad.code == 2, qPrintable(bad.ending()));
         QVERIFY2(bad.out.contains(QLatin1String("unbekannte Szene")), qPrintable(bad.out));
         QVERIFY(!QFileInfo::exists(none));
 
         // Ohne Szene ist das Programm nichts: kein Fenster, keine App.
         const Run noScene = runPicture(work, QStringLiteral("ohne-szene"),
                                        {QStringLiteral("--screenshot"), none});
-        QVERIFY2(noScene.finished, qPrintable(noScene.out));
-        QCOMPARE(noScene.code, 2);
+        QVERIFY2(noScene.finished && noScene.code == 2, qPrintable(noScene.ending()));
         QVERIFY(!QFileInfo::exists(none));
     }
 };
