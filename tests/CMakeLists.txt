@@ -136,12 +136,14 @@ endif()
 # QTMUX-204: Statusleiste und Kopfleiste (qml/bars/) im Attrappen-Modul: Schnittstelle, jeder Klick
 # meldet genau sein Signal, englische Texte der neuen Kontexte.
 foreach(bar statusbar headerbar)
-    qt_add_executable(test_${bar}qml tst_${bar}qml.cpp BarTestEnv.h)
+    qt_add_executable(test_${bar}qml tst_${bar}qml.cpp BarTestEnv.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SmallWindow.cpp)
+    target_include_directories(test_${bar}qml PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
     target_compile_definitions(test_${bar}qml PRIVATE
         QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/.."
         QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
     add_dependencies(test_${bar}qml release_translations)
-    target_link_libraries(test_${bar}qml PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+    target_link_libraries(test_${bar}qml PRIVATE qtmux_core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Test)
     qt_add_resources(test_${bar}qml "test_${bar}qml_icons" PREFIX "/icons"
         BASE "${CMAKE_SOURCE_DIR}/resources/icons" FILES ${QTMUX_ICON_FILES})
     add_test(NAME test_${bar}qml COMMAND test_${bar}qml)
@@ -151,6 +153,11 @@ foreach(bar statusbar headerbar)
         set_target_properties(test_${bar}qml PROPERTIES WIN32_EXECUTABLE FALSE)
     endif()
 endforeach()
+
+# Dasselbe mit breiten Zeichen: Was gemessen wird, muss auch dann zu dem passen, was dasteht.
+add_test(NAME test_statusbarqml_wide COMMAND test_statusbarqml)
+set_tests_properties(test_statusbarqml_wide PROPERTIES TIMEOUT 120
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_WIDE_FONT=1")
 
 # QTMUX-167/172, Tranche 6: Dialoge „Projekt anlegen“ und „Rollensatz anlegen“ mit einer
 # Attrappe für RoleSetup, Tasten und englische Texte gegen die gebaute qtmux_en.qm.
@@ -702,9 +709,13 @@ qt_add_executable(test_overviewmain tst_overviewmain.cpp)
 target_link_libraries(test_overviewmain PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
 target_compile_definitions(test_overviewmain PRIVATE QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm"
     QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+# Zwei Teile (Trennstelle in tst_overviewmain.cpp, main): Am Stück brauchte er am Mac 72 bis 89 s.
 add_test(NAME test_overviewmain COMMAND test_overviewmain)
-set_tests_properties(test_overviewmain PROPERTIES TIMEOUT 180
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+add_test(NAME test_overviewmain_second COMMAND test_overviewmain)
+set_tests_properties(test_overviewmain PROPERTIES TIMEOUT 120
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_PART=1")
+set_tests_properties(test_overviewmain_second PROPERTIES TIMEOUT 120
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_PART=2")
 if(WIN32)
     set_target_properties(test_overviewmain PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
@@ -726,10 +737,11 @@ set_tests_properties(test_overviewmain_smallscreen PROPERTIES TIMEOUT 120
 add_test(NAME test_overviewmain_recipe COMMAND test_overviewmain ownerRecipe)
 set_tests_properties(test_overviewmain_recipe PROPERTIES TIMEOUT 120
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_RECIPE=1")
-# Und mit breiten Zeichen: Der Windows-Runner hat keine Schriften (rot im Lauf 51284541737).
+# Und mit breiten Zeichen auf einem englischen Rechner: Der Windows-Runner hat keine Schriften (rot im Lauf
+# 51284541737), und die Standardknöpfe hießen dort „Cancel“ (rot im Lauf 51469194660).
 add_test(NAME test_overviewmain_recipe_wide COMMAND test_overviewmain ownerRecipe)
 set_tests_properties(test_overviewmain_recipe_wide PROPERTIES TIMEOUT 120
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_RECIPE=1;QTMUX_TEST_WIDE_FONT=1")
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_RECIPE=1;QTMUX_TEST_WIDE_FONT=1;QTMUX_TEST_SYSTEM_LOCALE=en_US")
 
 # Lehnt das Hauptfenster das Beenden für das Update ab, ist die Beenden-Rückfrage
 # danach wieder scharf (Rücksetz-Zweig in src/app/UpdateQuit.cpp).
@@ -1345,6 +1357,36 @@ endif()
 qt_add_executable(test_typedline tst_typedline.cpp)
 target_link_libraries(test_typedline PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_typedline COMMAND test_typedline)
+
+# QTMUX-204: Kleines Fenster ohne Informationsverlust, der Kern: Umschaltregel der Leisten, Ein-
+# und Ausklappen der Seitenleiste, Kürzung und Ansagen, Meldezustand je Sitzung und Fenster.
+qt_add_executable(test_barplan tst_barplan.cpp)
+qt_add_executable(test_sidebarauto tst_sidebarauto.cpp)
+qt_add_executable(test_shorttexts tst_shorttexts.cpp)
+qt_add_executable(test_sessionalert tst_sessionalert.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SidebarModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/TaskBoard.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/WindowModel.cpp)
+target_include_directories(test_sessionalert PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins
+    ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(test_sessionalert qtmux_buildid)
+target_link_libraries(test_sessionalert PRIVATE Qt6::Qml)
+# Die Brücke dazu: QML ruft, das Ergebnis ist das des Kerns.
+qt_add_executable(test_smallwindow tst_smallwindow.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SmallWindow.cpp)
+target_include_directories(test_smallwindow PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
+target_link_libraries(test_smallwindow PRIVATE Qt6::Qml)
+foreach(t test_barplan test_sidebarauto test_shorttexts test_sessionalert test_smallwindow)
+    target_link_libraries(${t} PRIVATE qtmux_core Qt6::Test)
+    add_test(NAME ${t} COMMAND ${t})
+    if(WIN32)
+        set_target_properties(${t} PROPERTIES WIN32_EXECUTABLE FALSE)
+    endif()
+endforeach()
 
 # --- Windows: Kein Kindprozess überlebt seinen Test (QTMUX-171) --------------
 # Für JEDES Testprogramm, auch künftige; darum als Letztes in dieser Datei.

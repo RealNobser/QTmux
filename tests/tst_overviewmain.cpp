@@ -155,6 +155,7 @@ class TestOverviewMain : public QObject {
     std::unique_ptr<qtmux::SettingsIo> m_settingsIo;
     std::unique_ptr<qtmux::GlobalHotkey> m_quake;
     std::unique_ptr<QQmlApplicationEngine> m_engine;
+    QTranslator m_qtTexts;
     std::unique_ptr<QWindow> m_decoy;
     QQuickWindow *m_win = nullptr;
     qtmux::SessionModel *m_sessions = nullptr;
@@ -173,6 +174,14 @@ class TestOverviewMain : public QObject {
     QQuickItem *child(const char *objectName) const
     {
         return m_win->findChild<QQuickItem *>(QString::fromLatin1(objectName));
+    }
+    // Ein Feld der Statusleiste. Die meisten baut ein Repeater, `findChild` sieht sie nicht.
+    QQuickItem *barField(const char *objectName) const
+    {
+        QList<QQuickItem *> all;
+        allItems(qobject_cast<QQuickItem *>(qmlContext(m_win)->objectForName(QStringLiteral("statusBar"))), all);
+        for (QQuickItem *i : std::as_const(all)) if (i->objectName() == QLatin1String(objectName)) return i;
+        return nullptr;
     }
     QQuickItem *overviewItem() const
     {
@@ -512,6 +521,10 @@ private slots:
         m_tasks->load();
 
         m_engine = std::make_unique<QQmlApplicationEngine>();
+        // Standardknöpfe beschriftet Qt. Die Engine lädt dafür nur die Sprache des Rechners; die App lädt danach
+        // wie hier die eigene (main.cpp, applyLanguage). Ohne das hieße „Abbrechen“ auf einem englischen „Cancel“.
+        QVERIFY(m_qtTexts.load(QStringLiteral("qtbase_de"), QStringLiteral(":/i18n")));
+        QVERIFY(QCoreApplication::installTranslator(&m_qtTexts));
         QQmlContext *ctx = m_engine->rootContext();
         ctx->setContextProperty(QStringLiteral("ColorSchemes"), qtmux::ColorSchemeRegistry::instance());
         ctx->setContextProperty(QStringLiteral("Profiles"), qtmux::ConnectionProfileRegistry::instance());
@@ -3769,6 +3782,69 @@ private slots:
         QTRY_VERIFY(terminalHasFocus());
     }
 
+    // Nach dem Befehl ist die Liste zu und die Tastatur im Terminal, auch wenn vorher etwas im Feld stand.
+    void theKeyboardReturnsAfterThePalette_data()
+    {
+        QTest::addColumn<QString>("typed");
+        QTest::addColumn<int>("key");   // 0: Klick auf den Eintrag
+        QTest::newRow("tippen, Enter") << QStringLiteral("ligaturen") << int(Qt::Key_Return);
+        QTest::newRow("tippen, Klick") << QStringLiteral("ligaturen") << 0;
+        QTest::newRow("leeres Feld, Enter") << QString() << int(Qt::Key_Return);
+        QTest::newRow("tippen, Esc") << QStringLiteral("ligaturen") << int(Qt::Key_Escape);
+        QTest::newRow("leeres Feld, Esc") << QString() << int(Qt::Key_Escape);
+    }
+    void theKeyboardReturnsAfterThePalette()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        QFETCH(QString, typed);
+        QFETCH(int, key);
+        showWindow(0);
+        QTRY_VERIFY(terminalHasFocus());
+        auto *input = qobject_cast<QQuickItem *>(byId(QStringLiteral("cmdInput")));
+        QObject *palette = byId(QStringLiteral("cmdPopup"));
+        const QVariant ligatures = prop("terminalLigatures");
+        const auto tidy = qScopeGuard([&] {
+            m_win->setProperty("terminalLigatures", ligatures);
+            input->setProperty("text", QString());
+            QMetaObject::invokeMethod(palette, "close");
+        });
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(input));
+        QTRY_VERIFY(palette->property("opened").toBool());
+        typeText(m_win, typed);
+        QCOMPARE(input->property("text").toString(), typed);
+        // Immer derselbe harmlose Eintrag, auch in der ungefilterten Liste.
+        const QVariantList shown = palette->property("filtered").value<QJSValue>().toVariant().toList();
+        const QString title = QStringLiteral("Ligaturen umschalten");
+        int at = 0;
+        while (at < shown.size() && shown.at(at).toMap().value(QStringLiteral("title")).toString() != title) ++at;
+        QVERIFY(at < shown.size());
+        for (int i = 0; i < at; ++i) QTest::keyClick(m_win, Qt::Key_Down);
+        if (key) {
+            QTest::keyClick(m_win, Qt::Key(key));
+        } else {
+            QList<QQuickItem *> all;
+            allItems(palette->property("contentItem").value<QQuickItem *>(), all);
+            QQuickItem *hit = nullptr;
+            for (QQuickItem *i : std::as_const(all)) if (i->isVisible() && i->property("text").toString() == title) hit = i;
+            QVERIFY(hit && sceneStill(m_win));
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(hit));
+        }
+        QTRY_VERIFY(terminalHasFocus());
+        QVERIFY(!palette->property("visible").toBool());
+        const bool ran = key != Qt::Key_Escape;
+        QTRY_COMPARE(prop("terminalLigatures") != ligatures, ran);
+        const QString left = ran ? QString() : typed;   // Esc lässt den Text stehen
+        QCOMPARE(input->property("text").toString(), left);
+        // Das nächste Zeichen kommt im Terminal an.
+        const auto count = [this] { return screens().count(QLatin1Char('q')); };
+        const auto before = count();
+        QTest::keyClick(m_win, Qt::Key_Q);
+        QTRY_COMPARE(count(), before + 1);
+        QCOMPARE(input->property("text").toString(), left);
+        QVERIFY(!palette->property("visible").toBool());
+        QTest::keyClick(m_win, Qt::Key_Backspace);
+    }
+
     // Menüleiste, Session ▸ Gruppe: Gruppen, die nach dem Start entstehen, stehen vor „Neue Gruppe …“.
     // „Session ▸ Gruppe“: Das Häkchen folgt der Gruppe auch, nachdem es schon einmal angeklickt wurde, und
     // „Aus Gruppe entfernen“ ist nur frei, wenn es etwas zu entfernen gibt.
@@ -4342,7 +4418,7 @@ private slots:
         }
         const char *names[] = {"tbCloseSession", "tbSplitH", "tbSplitV", "tbBroadcast", "sfBroadcast"};
         for (const char *n : names) {
-            QQuickItem *btn = child(n);
+            QQuickItem *btn = qstrcmp(n, "sfBroadcast") == 0 ? barField(n) : child(n);
             QVERIFY2(btn, n);
             if (qstrcmp(n, "sfBroadcast") == 0) QVERIFY(!btn->property("clickable").toBool());
             else QVERIFY2(!btn->isEnabled(), n);
@@ -4674,14 +4750,14 @@ private slots:
         QTRY_VERIFY(terminalHasFocus());
         const auto label = [](QQuickItem *i) { return i->property("label").toString(); };
         QList<QQuickItem *> all, fields;
-        allItems(child("sfBroadcast")->parentItem(), all);
+        allItems(qobject_cast<QQuickItem *>(byId(QStringLiteral("statusBar"))), all);
         for (QQuickItem *i : std::as_const(all))
-            if (i->property("clickable").isValid() && i->isVisible()) fields << i;
+            if (i->property("clickable").isValid() && i->isVisible() && i->objectName() != QLatin1String("sfMore")) fields << i;
         QStringList names;
         for (QQuickItem *f : std::as_const(fields)) names << label(f);
-        QVERIFY2(fields.size() >= 8, qPrintable(names.join(u'|')));   // Bericht und Raster kommen und gehen
+        QVERIFY2(fields.size() >= 6, qPrintable(names.join(u'|')));   // Bericht und Raster kommen und gehen
         for (QQuickItem *f : std::as_const(fields)) {
-            if (label(f).startsWith(QLatin1String("Vault"))) continue;   // öffnet das Einstellungsfenster
+            if (f->property("key").toString() == QLatin1String("vault")) continue;   // öffnet das Einstellungsfenster
             for (int twice = 0; twice < 2; ++twice) {   // Schalter stehen danach wieder wie vorher
                 QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(f));
                 QVERIFY2(terminalHasFocus(), qPrintable(label(f)));
@@ -4708,6 +4784,49 @@ private slots:
     }
 
     // Jede Meldung der beiden Leisten tut in Main.qml das Ihre (QTMUX-204). Schalter kommen zweimal.
+    // Klick auf „wartet“ (QTMUX-204): zur nächsten solchen Sitzung, mit Umlauf, und die Tastatur bleibt im Terminal.
+    void clicksGoToTheNextSuchSession()
+    {
+        const int before = m_windows->count();
+        const QList<qtmux::Session *> s{nullptr, addWindow(), addWindow()};
+        QObject *foot = byId(QStringLiteral("statusBar"));
+        const auto active = [&] { return foot->property("activeSid").toInt(); };
+        const auto click = [&](const char *field) {
+            QQuickItem *f = barField(field);
+            if (!f || !f->isVisible() || !sceneStill(m_win)) return false;
+            QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(f));
+            return true;
+        };
+        for (const auto &[state, field] : std::initializer_list<std::pair<const char *, const char *>>{{"waiting", "sfWaiting"}, {"error", "sfErrors"}}) {
+            showWindow(0);
+            QTRY_COMPARE(m_windows->activeRow(), 0);
+            for (int i : {1, 2}) s.at(i)->requestActivity(QString::fromLatin1(state));
+            QTRY_VERIFY2(barField(field)->isVisible(), field);
+            for (int i : {1, 2, 1}) {                                  // der dritte Klick beginnt von vorn
+                QVERIFY(click(field));
+                QTRY_COMPARE(active(), s.at(i)->id());
+                QTRY_VERIFY(terminalHasFocus());
+            }
+            s.at(2)->requestActivity(QStringLiteral("idle"));
+            QVERIFY(click(field));                                      // nur noch die aktive: nichts geschieht
+            afterEcho();
+            QCOMPARE(active(), s.at(1)->id());
+            QVERIFY(terminalHasFocus());
+            openOverview();
+            QVERIFY(click(field));                                      // die Übersicht gibt den Blick auf sie frei
+            QTRY_VERIFY(!overviewOpen());
+            QTRY_VERIFY(terminalHasFocus());
+            s.at(1)->requestActivity(QStringLiteral("idle"));
+            QTRY_VERIFY2(!barField(field)->isVisible(), field);
+        }
+        while (m_windows->count() > before) {
+            const int n = m_windows->count();
+            QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, n - 1)));
+            QTRY_COMPARE(m_windows->count(), n - 1);
+        }
+        showWindow(0);
+    }
+
     void barsAreWired()
     {
         QObject *foot = byId(QStringLiteral("statusBar")), *head = byId(QStringLiteral("headerBar")), *prefs = byId(QStringLiteral("prefs")),
@@ -5017,7 +5136,27 @@ int main(int argc, char **argv)
         f.setLetterSpacing(QFont::AbsoluteSpacing, 6.0);
         QGuiApplication::setFont(f);
     }
+    // Die Sprache des Rechners nachstellen, auf dem die CI läuft.
+    if (const QString l = qEnvironmentVariable("QTMUX_TEST_SYSTEM_LOCALE"); !l.isEmpty()) QLocale::setDefault(QLocale(l));
     TestOverviewMain t;
-    return QTest::qExec(&t, argc, argv);
+    // In ctest zwei Teile: 1 bis vor `kSecondPart`, 2 ab dort. Nicht abwechselnd wie in tst_roleui: Manche Fälle
+    // brauchen, was frühere hinterlassen (gemessen: abwechselnd fallen dreizehn). Ein neuer Fall landet so in genau
+    // einem Teil; ohne die Variable läuft alles.
+    constexpr const char *kSecondPart = "everyModalDialogIsInTheList()";
+    const int part = qEnvironmentVariableIntValue("QTMUX_TEST_PART");
+    QStringList args = app.arguments();
+    if (part == 1 || part == 2) {
+        const QByteArrayList frame{"initTestCase", "cleanupTestCase", "init", "cleanup"};
+        const QMetaObject *mo = t.metaObject();
+        const int cut = mo->indexOfMethod(kSecondPart);
+        if (cut < 0) qFatal("Testfunktion %s gibt es nicht mehr", kSecondPart);
+        for (int i = mo->methodOffset(); i < mo->methodCount(); ++i) {
+            const QMetaMethod m = mo->method(i);
+            if (m.methodType() != QMetaMethod::Slot || m.returnMetaType().id() != QMetaType::Void || m.parameterCount() > 0
+                || m.name().endsWith("_data") || frame.contains(m.name())) continue;
+            if ((i >= cut) == (part == 2)) args << QString::fromLatin1(m.name());
+        }
+    }
+    return QTest::qExec(&t, args);
 }
 #include "tst_overviewmain.moc"

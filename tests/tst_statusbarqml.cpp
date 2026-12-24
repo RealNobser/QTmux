@@ -1,70 +1,507 @@
 // QTMUX-204: die Statusleiste (qml/bars/StatusBar.qml) allein, mit festen Eingängen. Dass Main.qml sie richtig
-// verdrahtet, prüft test_overviewmain (barsAreWired).
+// verdrahtet, prüft test_overviewmain (barsAreWired, clicksGoToTheNextSuchSession).
 #include "BarTestEnv.h"
+#include "BarPlan.h"
+#include "ButtonArea.h"
+
+#include <QFont>
+#include <QGuiApplication>
+#include <QSet>
+
+using namespace qtmux::barplan;
+
+namespace {
+// Feste Breite je Zeichen: So hängt keine Stufe an einer Schrift. `asked` zählt, wie oft gemessen wurde.
+const QByteArray kFixed = "textWidth: function(t, form) { if (form !== \"dir\") win.asked++; return t.length * 6.62 }";
+// Alles hat etwas zu sagen, wie in den Tafeln des Entwurfs.
+const QByteArray kFull = "activeSid: 3; activeTitle: \"Kalibrierung Temperaturfühler\"; activeRunState: 1;"
+                         " activePath: \"/home/demo/projekte/messgeraet/firmware/kalibrierung/temperaturfuehler\";"
+                         " activeDir: \"~/projekte/messgeraet/firmware/kalibrierung/temperaturfuehler\"; gridText: \"120×40\";"
+                         " sessionCount: 12; decisionCount: 1; waitingCount: 2; errorCount: 1; stalledCount: 1; notExactCount: 2;"
+                         " mcpListening: true; mcpNetworkAccess: true; mcpAddress: \"192.0.2.7\"; mcpPort: 7345; vaultUnlocked: true;"
+                         " broadcastOn: true; schemeName: \"QTmux Hell\"";
+QByteArray footer(const QByteArray &props)
+{
+    // Ein Feld mit Tastatur steht für das Terminal.
+    return "property int asked: 0\nTextInput { objectName: \"terminal\"; focus: true; width: 50; height: 20 }\n"
+           "footer: StatusBar { id: bar; monoFamily: \"Menlo\"; " + props + " }";
+}
+}
 
 class tst_statusbarqml : public QObject {
     Q_OBJECT
     BarTestEnv m_env;
 
+    static QStringList labels(const BarTestEnv::Bar &b)
+    {
+        QStringList out;
+        for (QQuickItem *i : b.all())
+            if (i->isVisible() && i->property("clickable").isValid() && i->objectName() != QLatin1String("sfMore"))
+                out << i->property("label").toString();
+        return out;
+    }
+    static QQuickItem *named(const BarTestEnv::Bar &b, const QString &name)
+    {
+        for (QQuickItem *i : b.all()) if (i->objectName() == name) return i;
+        return nullptr;
+    }
+    static QString fieldName(const QString &key) { return QStringLiteral("sf") + key.at(0).toUpper() + key.mid(1); }
+    static QObject *menuOf(const BarTestEnv::Bar &b) { return b.bar->property("menu").value<QObject *>(); }
+    // Sichtbare Zeilen des offenen Menüs: „Zeile=Wert“.
+    static QStringList rows(const BarTestEnv::Bar &b)
+    {
+        QStringList out;
+        for (int i = 0; i < menuOf(b)->property("count").toInt(); ++i)
+            if (QQuickItem *r = row(b, i); r && r->isVisible() && r->property("key").isValid())
+                out << r->property("key").toString() + u'=' + r->property("value").toString();
+        return out;
+    }
+    static QQuickItem *row(const BarTestEnv::Bar &b, int i)
+    {
+        QQuickItem *r = nullptr;
+        QMetaObject::invokeMethod(menuOf(b), "itemAt", Q_RETURN_ARG(QQuickItem *, r), Q_ARG(int, i));
+        return r;
+    }
+    static QQuickItem *row(const BarTestEnv::Bar &b, const QString &key)
+    {
+        for (int i = 0; i < menuOf(b)->property("count").toInt(); ++i)
+            if (QQuickItem *r = row(b, i); r && r->property("key").toString() == key) return r;
+        return nullptr;
+    }
+    // Reihen und Listen rücken erst mit dem nächsten Bild an ihren Platz.
+    static void settle(const BarTestEnv::Bar &b) { b.win->grabWindow(); }
+    static QString focusName(const BarTestEnv::Bar &b)
+    {
+        return b.win->activeFocusItem() ? b.win->activeFocusItem()->objectName() : QString();
+    }
+    // Was der Plan sagt, ein Zeichen je Feld: F ausgeschrieben, K kurz, Z Zeichen, m im Menü, s in der Summe, - fehlt.
+    static QString forms(const BarTestEnv::Bar &b)
+    {
+        const QVariantMap fields = b.bar->property("plan").toMap().value(QStringLiteral("fields")).toMap();
+        QString out;
+        for (const QString &k : b.bar->property("keys").toStringList()) {
+            const QString f = fields.value(k).toMap().value(QStringLiteral("form")).toString();
+            out += f == u"full" ? u'F' : f == u"short" ? u'K' : f == u"icon" ? u'Z' : f == u"menu" ? u'm' : f == u"summed" ? u's' : u'-';
+        }
+        return out;
+    }
+
 private slots:
-    void initTestCase() { QVERIFY(m_env.prepare({QStringLiteral("AppToolTip"), QStringLiteral("AppPopupBg")})); }
-    void init() { QTest::failOnWarning(QRegularExpression(QStringLiteral("ReferenceError|TypeError|Unable to assign|Binding loop"))); }
+    void initTestCase()
+    {
+        QVERIFY(m_env.prepare({QStringLiteral("AppToolTip"), QStringLiteral("AppPopupBg"), QStringLiteral("ThemedMenu"),
+                               QStringLiteral("DialogFocusGuard")}));
+    }
+    void init() { QTest::failOnWarning(QRegularExpression(QStringLiteral("ReferenceError|TypeError|Unable to assign|Binding loop|SmallWindow|Cannot open"))); }
 
     void showsWhatItIsGiven()
     {
-        auto b = m_env.load("footer: StatusBar { id: bar }");
+        auto b = m_env.load(footer(kFixed), 1600);
         QVERIFY(b.bar);
-        const auto labels = [&] {
-            QStringList out;
-            for (QQuickItem *i : b.all())
-                if (i->isVisible() && i->property("clickable").isValid()) out << i->property("label").toString();
-            return out;
-        };
-        QCOMPARE(labels(), (QStringList{"keine Session", "0 Sessions", "UTF-8", "MCP aus", "Vault zu", "Broadcast", "Hell · "}));
+        QCOMPARE(labels(b), (QStringList{"keine Session", "0 Sessions", "MCP aus", "Vault zu", "Broadcast", "Hell · "}));
         for (const auto &[k, v] : std::initializer_list<std::pair<const char *, QVariant>>{
                  {"activeSid", 3}, {"activeTitle", "<b>A</b>"}, {"activeDir", "~/x"}, {"gridText", "80×24"}, {"sessionCount", 5}, {"waitingCount", 2},
-                 {"errorCount", 1}, {"stalledCount", 4}, {"notExactCount", 6}, {"mcpListening", true}, {"mcpPort", 7000}, {"vaultUnlocked", true}, {"schemeName", "S"}})
+                 {"errorCount", 1}, {"stalledCount", 4}, {"notExactCount", 6}, {"decisionCount", 7}, {"mcpListening", true}, {"mcpPort", 7000},
+                 {"vaultUnlocked", true}, {"schemeName", "S"}})
             QVERIFY2(b.bar->setProperty(k, v), k);
-        QCOMPARE(labels(), (QStringList{"#3  <b>A</b>  ~/x", "5 Sessions · 2 wartet · 1 Fehler · 4 steht still", "6 nicht exakt", "80×24", "UTF-8",
-                                        "MCP :7000", "Vault offen", "Broadcast", "Hell · S"}));
+        QCOMPARE(labels(b), (QStringList{"#3  <b>A</b>", "5 Sessions", "Wartet auf Sie: 7", "2 wartet", "1 Fehler", "4 steht still", "6 nicht exakt",
+                                         "80×24", "MCP :7000", "Vault offen", "Broadcast", "Hell · S"}));
+        QCOMPARE(named(b, QStringLiteral("sfSession"))->property("detail").toString(), QStringLiteral("~/x"));
+        b.bar->setProperty("sessionCount", 1);
         b.bar->setProperty("mcpNetworkAccess", true);
         b.bar->setProperty("activeDir", QString());
-        QCOMPARE(labels().first(), QStringLiteral("#3  <b>A</b>"));
-        QVERIFY(labels().contains(QStringLiteral("MCP LAN :7000")));
+        QVERIFY(labels(b).contains(QStringLiteral("MCP LAN :7000")) && labels(b).contains(QStringLiteral("1 Session")));
+        QCOMPARE(named(b, QStringLiteral("sfSession"))->property("detail").toString(), QString());
         QCOMPARE(b.bar->height(), 26.0);
         b.bar->setProperty("visible", false);
         QCOMPARE(b.bar->height(), 0.0);
     }
 
+    // Jede Stufe einmal: Der Plan nennt die Form, die Leiste zeigt genau sie, und das Menü kennt jede Anzeige.
+    void everyStepShowsItsForms_data()
+    {
+        QTest::addColumn<bool>("busy");
+        QTest::addColumn<QStringList>("expected");
+        // Felder: Sitzungen, Wartet auf Sie, wartet, Fehler, steht still, nicht exakt, Summe, Raster, MCP, Vault, Broadcast, Design
+        QTest::newRow("voll") << true << QStringList{
+            "FFFFFF-FFFFF", "FFFFFF-FFFFK", "FFFFFF-FFFFm", "FFFFFF-mFFFm", "mFFFFF-mFFFm", "mFFFFF-mKFFm", "mFFFFF-mKZFm",
+            "mFFFFF-mKZZm", "mFFFFZ-mKZZm", "mFFFZZ-mKZZm", "mZFFZZ-mKZZm", "mZZFZZ-mKZZm", "mZZZZZ-mKZZm", "mZZZZZ-mKZZm", "msssssZmKZZm"};
+        QTest::newRow("ruhig") << false << QStringList{
+            "F------FFFFF", "F------FFFFK", "F------FFFFm", "F------FFFmm", "F------FFmmm", "F------mFmmm", "F------mmmmm",
+            "m------mmmmm", "m------mmmmm"};
+    }
+    void everyStepShowsItsForms()
+    {
+        QFETCH(bool, busy);
+        QFETCH(QStringList, expected);
+        auto b = m_env.load(footer(kFixed + ";" + (busy ? kFull : QByteArray("activeSid: 1; activeTitle: \"Notizen\"; activeDir: \"~\";"
+            " gridText: \"80×29\"; sessionCount: 7; mcpListening: true; mcpPort: 7345; schemeName: \"QTmux Hell\""))), 1600);
+        QVERIFY(b.bar);
+        const QMap<QString, QStringList> words{   // ausgeschrieben, kurz, Zeichen
+            {"sessions", {busy ? "12 Sessions" : "7 Sessions", "", ""}}, {"ownerWaits", {"Wartet auf Sie: 1", "", "1"}},
+            {"waiting", {"2 wartet", "", "2"}}, {"errors", {"1 Fehler", "", "1"}}, {"stalled", {"1 steht still", "", "1"}},
+            {"inexact", {"2 nicht exakt", "", "2"}}, {"summary", {"", "", "7"}}, {"grid", {busy ? "120×40" : "80×29", "", ""}},
+            {"mcp", {busy ? "MCP LAN :7345" : "MCP :7345", "LAN", ""}}, {"vault", {busy ? "Vault offen" : "Vault zu", "", ""}},
+            {"broadcast", {"Broadcast", "", ""}}, {"design", {"Hell · QTmux Hell", "Hell", ""}}};
+        const QStringList keys = b.bar->property("keys").toStringList();
+        QCOMPARE(keys.size(), kFieldCount);
+        QStringList seen;
+        int last = -1;
+        for (int w = 1600; w >= 160; w -= 3) {
+            b.bar->setWidth(w);
+            if (b.bar->property("step").toInt() == last) continue;
+            last = b.bar->property("step").toInt();
+            const QString now = forms(b);
+            settle(b);
+            seen << now;
+            qreal right = 6;
+            for (int i = 0; i < keys.size(); ++i) {
+                QQuickItem *f = named(b, fieldName(keys.at(i)));
+                QVERIFY(f);
+                const int form = QStringLiteral("FKZ").indexOf(now.at(i));
+                const QByteArray at = keys.at(i).toUtf8() + " bei " + QByteArray::number(w) + " " + now.toUtf8();
+                QVERIFY2(f->isVisible() == (form >= 0), at);
+                if (form < 0) continue;
+                QVERIFY2(f->property("label").toString() == words.value(keys.at(i)).at(form), at + f->property("label").toByteArray());
+                // Wichtiges trägt sein Zeichen in jeder Form, Ruhiges nie.
+                const bool icon = busy && keys.at(i) != u"sessions" && keys.at(i) != u"grid" && keys.at(i) != u"design";
+                QVERIFY2(f->property("iconName").toString().isEmpty() == !icon, at);
+                right = f->mapToItem(b.bar, QPointF(f->width(), 0)).x();
+            }
+            QVERIFY(right <= w - 6);
+        }
+        QCOMPARE(seen, expected);
+    }
+
+    void theTitleMovesNothing()
+    {
+        auto b = m_env.load(footer(kFixed + ";" + kFull), 900);
+        QVERIFY(b.bar);
+        const int step = b.bar->property("step").toInt(), asked = b.root->property("asked").toInt();
+        QVERIFY(asked > 0);
+        QSignalSpy plan(b.bar, SIGNAL(planChanged()));
+        QQuickItem *s = named(b, QStringLiteral("sfSession")), *w = named(b, QStringLiteral("sfWaiting"));
+        const qreal x = w->mapToScene({}).x();
+        for (const QString &t : {QStringLiteral("x"), QString(300, u'W'), QStringLiteral("⠂ arbeitet"), QStringLiteral("Notizen")}) {
+            b.bar->setProperty("activeTitle", t);
+            QCOMPARE(b.bar->property("step").toInt(), step);
+            QCOMPARE(w->mapToScene({}).x(), x);
+            QVERIFY(s->x() + s->width() <= 6 + b.bar->property("plan").toMap().value("sessionWidth").toReal() + 0.5);
+        }
+        QCOMPARE(plan.count(), 0);
+        QCOMPARE(b.root->property("asked").toInt(), asked);
+        // Erst weicht das Verzeichnis, von vorn; der ganze Pfad bleibt im Tooltip.
+        QVERIFY(s->property("detail").toString().startsWith(u'…'));
+        QVERIFY(s->property("tip").toString().contains(b.bar->property("activePath").toString()));
+        b.bar->setProperty("waitingCount", 3);
+        QVERIFY(b.root->property("asked").toInt() > asked);      // Positivprobe
+    }
+
+    // Gekürzt wird nach Zeichen, gepasst nach Breite: chinesische Zeichen sind hier doppelt so breit.
+    void aDirectoryOfWideCharacters()
+    {
+        auto b = m_env.load(footer("textWidth: function(t, form) { let w = 0; for (const c of t) w += c.charCodeAt(0) > 0x2fff ? 13.24 : 6.62; return w };"
+                                   + kFull), 1600);
+        QVERIFY(b.bar);
+        b.bar->setProperty("activeTitle", QStringLiteral("A"));
+        QQuickItem *s = named(b, QStringLiteral("sfSession"));
+        const QString wide = QString(60, QChar(0x6e2c));
+        for (const QString &dir : {QStringLiteral("~/") + wide, QStringLiteral("~/") + QString(60, u'x')}) {
+            b.bar->setProperty("activeDir", dir);
+            const QString shown = s->property("detail").toString();
+            QVERIFY(shown.startsWith(u'…') && shown.size() >= 10);
+            qreal w = 0;
+            for (const QChar c : shown) w += c.unicode() > 0x2fff ? 13.24 : 6.62;
+            const qreal room = s->property("dirRoom").toReal();
+            QVERIFY2(w <= room && w > room - 2 * 13.24, qPrintable(QStringLiteral("%1 von %2").arg(w).arg(room)));
+        }
+    }
+
+    // Überfahren: `muted` wäre auf der helleren Fläche im dunklen Design zu schwach.
+    void quietTextBrightensUnderThePointer()
+    {
+        auto b = m_env.load(footer(kFixed + "; sessionCount: 3"), 1600);
+        QVERIFY(b.bar);
+        QObject *theme = b.engine->singletonInstance<QObject *>("QTmux", "Theme");
+        QQuickItem *vault = named(b, QStringLiteral("sfVault")), *count = named(b, QStringLiteral("sfSessions"));
+        const auto color = [](QQuickItem *f) {
+            for (QQuickItem *t : f->findChildren<QQuickItem *>())
+                if (t->inherits("QQuickText") && t->isVisible()) return t->property("color").value<QColor>();
+            return QColor();
+        };
+        const QColor muted = theme->property("muted").value<QColor>(), bright = theme->property("textBright").value<QColor>();
+        QVERIFY(muted != bright);
+        for (const bool dark : {true, false}) {
+            theme->setProperty("dark", dark);
+            QTest::mouseMove(b.win, QPoint(300, 100));
+            QTRY_VERIFY(!vault->property("hovered").toBool());
+            QCOMPARE(color(vault), muted);
+            QTest::mouseMove(b.win, vault->mapToScene(QPointF(vault->width() / 2, 13)).toPoint());
+            QTRY_VERIFY(vault->property("hovered").toBool());
+            QCOMPARE(color(vault), dark ? bright : muted);
+            QTest::mouseMove(b.win, count->mapToScene(QPointF(count->width() / 2, 13)).toPoint());
+            QTRY_VERIFY(count->property("hovered").toBool());
+            QCOMPARE(color(count), muted);           // keine Fläche, kein Klick: bleibt ruhig
+        }
+    }
+
     void everyClickSaysItsOwn()
     {
-        auto b = m_env.load("footer: StatusBar { id: bar; notExactCount: 1; gridText: \"80×24\"; schemeName: \"S\" }");
+        auto b = m_env.load(footer(kFixed + ";" + kFull), 1600);
         QVERIFY(b.bar);
         BarTestEnv::Told told(b.bar);
-        QCOMPARE(told.count(), 9);   // ein neues Signal gehört unten in die Liste
-        const struct { const char *label; QStringList left, right; } cases[] = {
-            {"keine Session", {"session"}, {}}, {"0 Sessions", {}, {}}, {"1 nicht exakt", {"restoreReport"}, {}}, {"80×24", {}, {}}, {"UTF-8", {}, {}},
-            {"MCP aus", {"mcpToggle"}, {"mcpSettings"}}, {"Vault zu", {"vault"}, {"vault"}}, {"Broadcast", {"broadcastToggle"}, {}},
-            {"Hell", {"themeToggle"}, {"appearance"}}};
-        for (const auto &c : cases) {
-            QQuickItem *f = b.with("label", QString::fromUtf8(c.label));
-            QVERIFY2(f, c.label);
-            b.click(f);
-            QCOMPARE(told.take(), c.left);
-            b.click(f, Qt::RightButton);
-            QCOMPARE(told.take(), c.right);
+        QCOMPARE(told.count(), 12);   // ein neues Signal gehört unten in die Liste
+        const struct { const char *key; QStringList left, right; } cases[] = {
+            {"session", {"session"}, {}}, {"sessions", {}, {}}, {"ownerWaits", {"overview"}, {}}, {"waiting", {"nextWaiting"}, {}},
+            {"errors", {"nextError"}, {}}, {"stalled", {"nextStalled"}, {}}, {"inexact", {"restoreReport"}, {}}, {"grid", {}, {}},
+            {"mcp", {"mcpToggle"}, {"mcpSettings"}}, {"vault", {"vault"}, {"vault"}}, {"broadcast", {"broadcastToggle"}, {}},
+            {"design", {"themeToggle"}, {"appearance"}}};
+        QTRY_COMPARE(focusName(b), QStringLiteral("terminal"));
+        for (const int w : {1600, 700}) {    // ausgeschrieben und als Zeichen
+            b.bar->setWidth(w);
+            settle(b);
+            for (const auto &c : cases) {
+                QQuickItem *f = named(b, fieldName(QString::fromLatin1(c.key)));
+                QVERIFY2(f, c.key);
+                if (!f->isVisible()) continue;
+                b.click(f);
+                QCOMPARE(told.take(), c.left);
+                b.click(f, Qt::RightButton);
+                QCOMPARE(told.take(), c.right);
+                QCOMPARE(focusName(b), QStringLiteral("terminal"));
+            }
         }
         b.bar->setProperty("locked", true);   // Übersicht offen
-        b.click(b.with("label", QStringLiteral("Broadcast")));
+        b.click(named(b, QStringLiteral("sfBroadcast")));
         QCOMPARE(told.take(), QStringList{});
+    }
+
+    void theMenuNamesEverything()
+    {
+        auto b = m_env.load(footer(kFixed + ";" + kFull), 700);
+        QVERIFY(b.bar);
+        b.win->setHeight(620);
+        QTRY_COMPARE(b.bar->mapToScene({}).y(), 594.0);
+        QVERIFY(b.bar);
+        BarTestEnv::Told told(b.bar);
+        QQuickItem *more = named(b, QStringLiteral("sfMore"));
+        QTRY_COMPARE(focusName(b), QStringLiteral("terminal"));
+        const auto open = [&] {
+            b.click(more);
+            const bool ok = QTest::qWaitFor([&] { return menuOf(b)->property("opened").toBool(); });
+            settle(b);
+            return ok;
+        };
+        const auto gone = [&] { return QTest::qWaitFor([&] { return !menuOf(b)->property("visible").toBool(); }); };
+        QVERIFY(open());
+        const QStringList all{"session=/home/demo/projekte/messgeraet/firmware/kalibrierung/temperaturfuehler", "ownerWaits=1", "waiting=2", "errors=1",
+                              "stalled=1", "inexact=2", "sessions=12", "grid=120×40", "encoding=UTF-8", "mcp=im Netz, :7345", "vault=offen",
+                              "broadcast=an", "design=Hell", "scheme=QTmux Hell"};
+        QCOMPARE(rows(b), all);
+        auto *content = menuOf(b)->property("contentItem").value<QQuickItem *>();
+        QCOMPARE(buttonWithoutArea(content), QString());
+        // Über der Leiste, im Fenster, Werte an EINER rechten Kante.
+        const QRectF box = content->mapRectToScene(QRectF(0, 0, content->width(), content->height()));
+        QVERIFY(box.left() >= 0 && box.right() <= b.win->width() && box.top() >= 0 && box.bottom() <= b.bar->mapToScene({}).y() + 1);
+        b.click(more);                                   // derselbe Knopf schließt
+        QVERIFY(gone());
+        QTRY_COMPARE(focusName(b), QStringLiteral("terminal"));
+        QCOMPARE(told.take(), QStringList{"session"});   // Maus: Tastatur ins Terminal
+
+        const struct { const char *key; QStringList says; } cases[] = {
+            {"session", {"session"}}, {"ownerWaits", {"overview"}}, {"waiting", {"nextWaiting"}}, {"errors", {"nextError"}},
+            {"stalled", {"nextStalled"}}, {"inexact", {"restoreReport"}}, {"mcp", {"session", "mcpToggle"}}, {"vault", {"vault"}},
+            {"broadcast", {"session", "broadcastToggle"}}, {"design", {"session", "themeToggle"}}, {"scheme", {"appearance"}}};
+        for (const auto &c : cases) {
+            QVERIFY(open());
+            QQuickItem *r = row(b, QString::fromLatin1(c.key));
+            QVERIFY2(r, c.key);
+            b.click(r);
+            QVERIFY2(gone(), c.key);
+            QStringList says = told.take(), want = c.says;
+            says.sort(); want.sort();                    // die Spione liefern je Signal, nicht nach Zeit
+            QCOMPARE(says, want);
+        }
+        // Auskunft tut nichts und schließt nichts.
+        QVERIFY(open());
+        for (const char *k : {"sessions", "grid", "encoding"}) b.click(row(b, QString::fromLatin1(k)));
+        QCOMPARE(told.take(), QStringList{});
+        QVERIFY(menuOf(b)->property("opened").toBool());
+        // Zähler mit 0 und das Raster ohne Sitzung entfallen, auch während das Menü offen ist.
+        for (const char *k : {"decisionCount", "waitingCount", "errorCount", "stalledCount", "notExactCount"}) b.bar->setProperty(k, 0);
+        for (const char *k : {"mcpNetworkAccess", "vaultUnlocked", "broadcastOn"}) b.bar->setProperty(k, false);
+        b.bar->setProperty("gridText", QString());
+        b.bar->setProperty("activeSid", -1);
+        QCOMPARE(rows(b), (QStringList{"session=", "sessions=12", "encoding=UTF-8", "mcp=an, :7345", "vault=zu", "broadcast=aus", "design=Hell",
+                                       "scheme=QTmux Hell"}));
+        QTest::keyClick(b.win, Qt::Key_Escape);
+        QVERIFY(gone());
+
+        // Mit der Tastatur geöffnet, geht der Fokus auf den Knopf zurück.
+        QVERIFY(QMetaObject::invokeMethod(menuOf(b), "toggle", Q_ARG(QVariant, true)));
+        QTRY_VERIFY(menuOf(b)->property("opened").toBool());
+        told.take();
+        QTest::keyClick(b.win, Qt::Key_Escape);
+        QVERIFY(gone());
+        QTRY_COMPARE(focusName(b), QStringLiteral("sfMore"));
+        QCOMPARE(told.take(), QStringList{});
+    }
+
+    // Die Pfeiltasten halten nur auf Zeilen, die zu sehen sind und etwas tun.
+    void arrowsSkipHiddenRows()
+    {
+        auto b = m_env.load(footer(kFixed + ";" + kFull), 700);
+        QVERIFY(b.bar);
+        const auto walk = [&] {
+            QStringList keys;
+            QMetaObject::invokeMethod(menuOf(b), "toggle", Q_ARG(QVariant, true));
+            if (!QTest::qWaitFor([&] { return menuOf(b)->property("opened").toBool(); })) return keys;
+            settle(b);
+            for (int i = 0; i < menuOf(b)->property("count").toInt() + 2; ++i) {
+                QQuickItem *r = row(b, menuOf(b)->property("currentIndex").toInt());
+                const QString key = !r ? QStringLiteral("nichts") : r->isVisible() ? r->property("key").toString() : QStringLiteral("unsichtbar");
+                if (keys.isEmpty() || keys.last() != key) keys << key;
+                QTest::keyClick(b.win, Qt::Key_Down);
+            }
+            QTest::keyClick(b.win, Qt::Key_Escape);
+            if (!QTest::qWaitFor([&] { return !menuOf(b)->property("visible").toBool(); })) keys << QStringLiteral("offen");
+            return keys;
+        };
+        const QStringList rest{"mcp", "vault", "broadcast", "design", "scheme"};
+        QCOMPARE(walk(), (QStringList{"session", "ownerWaits", "waiting", "errors", "stalled", "inexact"} + rest));
+        for (const char *k : {"decisionCount", "waitingCount", "errorCount", "notExactCount"}) b.bar->setProperty(k, 0);
+        QCOMPARE(walk(), (QStringList{"session", "stalled"} + rest));
+        b.bar->setProperty("stalledCount", 0);
+        QCOMPARE(walk(), QStringList{"session"} + rest);
+        b.bar->setProperty("waitingCount", 2);          // kommt wieder
+        QCOMPARE(walk(), (QStringList{"session", "waiting"} + rest));
+    }
+
+    // Die Zahl aller Meldungen öffnet das Menü; in einem niedrigen Fenster bleibt es darin und rollt.
+    void theSumOpensTheMenuInALowWindow()
+    {
+        auto b = m_env.load(footer(kFixed + ";" + kFull), 300);
+        QVERIFY(b.bar);
+        b.win->setHeight(240);
+        QTRY_COMPARE(b.bar->mapToScene({}).y(), 214.0);
+        QQuickItem *sum = named(b, QStringLiteral("sfSummary"));
+        QVERIFY(sum && sum->isVisible());
+        b.click(sum);
+        QTRY_VERIFY(menuOf(b)->property("opened").toBool());
+        settle(b);
+        auto *content = menuOf(b)->property("contentItem").value<QQuickItem *>();
+        QVERIFY(content->property("contentHeight").toReal() > content->height());
+        QVERIFY(content->property("interactive").toBool());
+        QVERIFY(content->mapToScene({}).y() >= 0 && content->mapToScene(QPointF(0, content->height())).y() <= 214);
+    }
+
+    void namesAndTooltips()
+    {
+        auto b = m_env.load(footer(kFixed + ";" + kFull + "; activeStateText: function() { return \"arbeitet\" }"), 1600);
+        QVERIFY(b.bar);
+        const auto text = [&](const char *key, const char *what) { return named(b, fieldName(QString::fromLatin1(key)))->property(what).toString(); };
+        const QMap<QString, QString> tips{
+            {"session", "Kalibrierung Temperaturfühler  #3\n/home/demo/projekte/messgeraet/firmware/kalibrierung/temperaturfuehler\nKlick: Tastatur ins Terminal"},
+            {"sessions", "12 Sitzungen insgesamt"}, {"ownerWaits", "1 Entscheidung wartet auf Sie\nKlick: Übersicht öffnen"},
+            {"waiting", "2 Sitzungen warten auf Eingabe\nKlick: zur nächsten wechseln"},
+            {"errors", "1 Sitzung meldet einen Fehler\nKlick: zur nächsten wechseln"}, {"stalled", "1 Sitzung steht still\nKlick: zur nächsten wechseln"},
+            {"inexact", "2 Agenten sind nicht mit ihrem Gespräch zurück\nKlick: Liste zeigen"}, {"summary", "7 Meldungen\nKlick: alle zeigen"},
+            {"grid", "Terminal 120 Spalten, 40 Zeilen, UTF-8"},
+            {"mcp", "MCP-Server aus dem Netz erreichbar, Port 7345\nAnfragen an 192.0.2.7:7345 brauchen ein Token.\n"
+                    "Klick: ein- oder ausschalten · Rechtsklick: Einstellungen"},
+            {"vault", "Vault offen\nKlick: Vault verwalten"}, {"broadcast", "Broadcast an, Eingabe geht an alle Sitzungen\nKlick: ein- oder ausschalten"},
+            {"design", "Design Hell, Farbschema QTmux Hell\nKlick: Design umschalten · Rechtsklick: Erscheinungsbild"}, {"more", "Alle Anzeigen"}};
+        for (const int w : {1600, 700, 300}) {          // in jeder Form gleich
+            b.bar->setWidth(w);
+            for (auto it = tips.cbegin(); it != tips.cend(); ++it) {
+                const QByteArray key = it.key().toUtf8();
+                QCOMPARE(text(key, "tip"), it.value());
+                if (key == "session")
+                    QCOMPARE(text(key, "name"), QStringLiteral("Aktive Sitzung #3, Kalibrierung Temperaturfühler, arbeitet, Verzeichnis %1")
+                                                    .arg(b.bar->property("activePath").toString()));
+                else
+                    QVERIFY2(!text(key, "name").isEmpty() && it.value().startsWith(text(key, "name")), key);
+            }
+        }
+    }
+
+    // Mit der Schrift des Rechners (und in `_wide` mit breiten Zeichen): Nichts ragt hinaus, nichts liegt übereinander,
+    // und kein Wort eines Felds ist breiter als das Feld.
+    void nothingSticksOut_data()
+    {
+        QTest::addColumn<QString>("lang");
+        QTest::addColumn<bool>("dark");
+        for (const char *l : {"de", "en"})
+            for (const bool d : {false, true}) QTest::addRow("%s-%s", l, d ? "dunkel" : "hell") << QString::fromLatin1(l) << d;
+    }
+    void nothingSticksOut()
+    {
+        QFETCH(QString, lang);
+        QFETCH(bool, dark);
+        QTranslator en;
+        QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+        if (lang == u"en") QCoreApplication::installTranslator(&en);
+        auto b = m_env.load(footer(kFull), 1400);
+        QVERIFY(b.bar);
+        QObject *theme = b.engine->singletonInstance<QObject *>("QTmux", "Theme");
+        QVERIFY(theme && theme->setProperty("dark", dark));
+        QCOMPARE(b.with("label", lang == u"en" ? QStringLiteral("Waiting for you: 1") : QStringLiteral("Wartet auf Sie: 1")) != nullptr
+                     || b.bar->property("step").toInt() >= OwnerWaitsIcon, true);
+        for (const int w : {1400, 1100, 900, 720}) {
+            b.win->setWidth(w);
+            QTRY_COMPARE(b.bar->width(), qreal(w));
+            settle(b);
+            qreal right = 0;
+            QQuickItem *session = named(b, QStringLiteral("sfSession"));
+            QList<QQuickItem *> fields{session};
+            for (const QString &k : b.bar->property("keys").toStringList())
+                if (QQuickItem *f = named(b, fieldName(k)); f->isVisible()) fields << f;
+            fields << named(b, QStringLiteral("sfMore"));
+            for (QQuickItem *f : std::as_const(fields)) {
+                const QByteArray at = f->objectName().toUtf8() + " bei " + QByteArray::number(w);
+                const qreal x = f->mapToItem(b.bar, QPointF(0, 0)).x();
+                QVERIFY2(x >= right, at);
+                right = x + f->width();
+                QVERIFY2(right <= w, at);
+                for (QQuickItem *t : f->findChildren<QQuickItem *>())
+                    if (t->isVisible() && t->inherits("QQuickText")) {
+                        const QRectF r = t->mapRectToItem(f, QRectF(0, 0, t->width(), t->height()));
+                        QVERIFY2(r.left() >= -0.5 && r.right() <= f->width() + 0.5, at + " Text " + QByteArray::number(r.right()));
+                        if (f != session) QVERIFY2(!t->property("truncated").toBool(), at);
+                    }
+            }
+            b.click(fields.last());
+            QTRY_VERIFY(menuOf(b)->property("opened").toBool());
+            auto *content = menuOf(b)->property("contentItem").value<QQuickItem *>();
+            QVERIFY(content->mapToScene({}).x() >= 0 && content->mapToScene(QPointF(content->width(), 0)).x() <= w);
+            for (int i = 0; i < menuOf(b)->property("count").toInt(); ++i)
+                for (QQuickItem *t : row(b, i)->findChildren<QQuickItem *>())
+                    if (t->isVisible() && t->inherits("QQuickText"))
+                        QVERIFY(t->mapToItem(content, QPointF(t->width(), 0)).x() <= content->width() - 9.5);
+            QVERIFY(QMetaObject::invokeMethod(menuOf(b), "close"));
+            QTRY_VERIFY(!menuOf(b)->property("visible").toBool());
+        }
     }
 
     void englishTexts()
     {
         QCOMPARE(BarTestEnv::english("StatusBar", "keine Session"), QStringLiteral("no session"));
         QCOMPARE(BarTestEnv::english("StatusBar", "Vault zu"), QStringLiteral("Vault locked"));
+        QCOMPARE(BarTestEnv::english("StatusBar", "Wartet auf Sie: %1"), QStringLiteral("Waiting for you: %1"));
+        QCOMPARE(BarTestEnv::english("StatusMenu", "Stehen still"), QStringLiteral("Stalled"));
     }
 };
 
-QTEST_MAIN(tst_statusbarqml)
+int main(int argc, char **argv)
+{
+    QTEST_SET_MAIN_SOURCE_PATH
+    QGuiApplication app(argc, argv);
+    if (qEnvironmentVariableIsSet("QTMUX_TEST_WIDE_FONT")) {   // breite Zeichen wie auf einem Rechner ohne Schriften
+        QFont f = QGuiApplication::font();
+        f.setLetterSpacing(QFont::AbsoluteSpacing, 6.0);
+        QGuiApplication::setFont(f);
+    }
+    tst_statusbarqml t;
+    return QTest::qExec(&t, argc, argv);
+}
 #include "tst_statusbarqml.moc"

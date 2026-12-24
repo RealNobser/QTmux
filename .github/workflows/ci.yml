@@ -37,10 +37,10 @@ jobs:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     # Ein Hänger soll an seinem Schritt enden, dann bleibt dessen Log (QTMUX-168). Darum liegt die
-    # Summe der Schrittgrenzen unter der des Jobs: Windows 30 + 5 + 5 + 12 + 3 = 55, dazu Einrichten.
+    # Summe der Schrittgrenzen unter der des Jobs: Windows 30 + 5 + 5 + 17 + 3 = 60, dazu Einrichten.
     # Gemessen am 2026-12-23: Bauen dort 21, die Testschritte 0,5, 4 und 8 Minuten; der mittlere ist seither
-    # um test_overviewmain kürzer (gerechnet 2,4).
-    timeout-minutes: 60
+    # um test_overviewmain kürzer (gerechnet 2,4). Am 2026-12-24 brauchte der letzte 550, 609 und 631 Sekunden.
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
@@ -207,14 +207,16 @@ jobs:
       # auch die 18 übrigen Windows-Tests still durchgewinkt: ein echter Regressionsfund
       # dort wäre unsichtbar geblieben.
       - name: Tests (Windows, ohne test_pty)
+        # Budget: gemessen am 2026-12-24 bis zu 631 s von damals 690 (Lauf 51473458379); 960 lässt rund die
+        # Hälfte Luft. Einen Hänger beendet nicht dieses Budget, sondern die Frist des einzelnen Tests.
         # Läuft auch, wenn der laute Schritt davor rot war: sein Ergebnis soll den Rest nicht verdecken.
         if: matrix.host == 'windows' && (success() || steps.role_tests.outcome == 'failure')
-        timeout-minutes: 12
+        timeout-minutes: 17
         env:
           QT_QPA_PLATFORM: offscreen
         shell: powershell
         run: |
-          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty$' -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-alle" -TotalSeconds 690
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty$' -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-alle" -TotalSeconds 960
           exit $LASTEXITCODE
 
       # Auch wenn ein Schritt stehen bleibt oder der Lauf abgebrochen wird: Hier steht, WO. Kleine Textdateien.

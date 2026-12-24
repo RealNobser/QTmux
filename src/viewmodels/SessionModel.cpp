@@ -82,11 +82,44 @@ void SessionModel::sampleStalls() {
     }
 }
 
-int SessionModel::stalledCount() const {
-    int n = 0;
-    for (Session *s : m_sessions)
-        if (s && s->stalled()) ++n;
-    return n;
+static_assert(int(SessionAlert::None) == SessionModel::NoAlert
+              && int(SessionAlert::Stalled) == SessionModel::StalledAlert
+              && int(SessionAlert::Waiting) == SessionModel::WaitingAlert
+              && int(SessionAlert::Error) == SessionModel::ErrorAlert);
+
+SessionAlerts SessionModel::alertsOf(const Session *s) {
+    SessionAlerts a;
+    if (!s) return a;
+    a.stalled = s->stalled();
+    a.waiting = s->activity() == Session::Activity::Waiting;
+    a.error = s->activity() == Session::Activity::Error || s->state() == BackendState::Error;
+    return a;
+}
+
+namespace {
+int countAlert(const QList<Session *> &sessions, SessionAlert a) {
+    return int(std::count_if(sessions.cbegin(), sessions.cend(),
+                             [a](const Session *s) { return SessionModel::alertsOf(s).has(a); }));
+}
+} // namespace
+
+int SessionModel::waitingCount() const { return countAlert(m_sessions, SessionAlert::Waiting); }
+int SessionModel::errorCount() const { return countAlert(m_sessions, SessionAlert::Error); }
+int SessionModel::stalledCount() const { return countAlert(m_sessions, SessionAlert::Stalled); }
+
+QVariantMap SessionModel::alertFor(const QList<int> &sessionIds) const {
+    SessionAlert worst = SessionAlert::None;
+    int sid = -1, errors = 0, waiting = 0, stalled = 0;
+    for (int id : sessionIds) {
+        const SessionAlerts a = alertsOf(sessionById(id));
+        errors += a.error;
+        waiting += a.waiting;
+        stalled += a.stalled;
+        if (a.worst() > worst) { worst = a.worst(); sid = id; }
+    }
+    return {{QStringLiteral("alert"), int(worst)}, {QStringLiteral("sid"), sid},
+            {QStringLiteral("errors"), errors}, {QStringLiteral("waiting"), waiting},
+            {QStringLiteral("stalled"), stalled}};
 }
 
 int SessionModel::rowCount(const QModelIndex &parent) const {
@@ -190,6 +223,7 @@ void SessionModel::wireSession(Session *s, int row) {
     // wird. `countersChanged` ist der Bindungsanker für die Statusleiste.
     connect(s, &Session::activityChanged, this, &SessionModel::countersChanged);
     connect(s, &Session::stallChanged, this, &SessionModel::countersChanged);   // QTMUX-139
+    connect(s, &Session::stateChanged, this, &SessionModel::countersChanged);   // Verbindung fehlgeschlagen
 
     // Steigt die Aufmerksamkeit, das Fenster informieren (Dock-/Taskbar-Alert).
     connect(s, &Session::attentionChanged, this, [this, s]() {
@@ -399,20 +433,6 @@ QStringList SessionModel::availableSerialPorts() const {
 QObject *SessionModel::sessionAt(int row) const {
     if (row < 0 || row >= count()) return nullptr;
     return m_sessions.at(row);
-}
-
-int SessionModel::waitingCount() const {
-    int n = 0;
-    for (Session *s : m_sessions)
-        if (s && s->activity() == Session::Activity::Waiting) ++n;
-    return n;
-}
-
-int SessionModel::errorCount() const {
-    int n = 0;
-    for (Session *s : m_sessions)
-        if (s && s->activity() == Session::Activity::Error) ++n;
-    return n;
 }
 
 int SessionModel::rowForId(int id) const {

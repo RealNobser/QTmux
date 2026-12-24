@@ -1,28 +1,46 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Controls.impl
 import QTmux
 
-// Ein Feld der Statusleiste (Design 1a, Teil B): klickbar, mit Hover-Fläche und
-// ToolTip, der die Aktion benennt.
+// Ein Feld der Statusleiste: Zustandspunkt oder Zeichen, Text, dahinter eine leisere Angabe; Hover-Fläche und
+// ToolTip. Sichtbar 20 hoch, die Klickfläche ist die ganze Leiste. Die Breite setzt die Leiste: bei den Anzeigen
+// aus dem Plan (QTMUX-204), bei der Sitzung nach dem Rest. Hier wird sie nie aus dem Text zurückgerechnet
+// (QTMUX-121: Feldbreite aus Textbreite und umgekehrt ist eine Schleife, die QML mit 0 auflöst).
 Item {
     id: sf
+    property string key                 // welche Anzeige („waiting“, „mcp“ …)
     property string label
-    property color labelColor: Theme.textDim
-    property color dotColor: "transparent"
+    property string detail              // leiser hinter dem Text (Verzeichnis)
+    property string iconName            // Zeichen vor dem Text; leer = keins
+    property color iconColor: Theme.menuIcon
+    property bool hasDot: false
+    property color dotColor: Theme.muted
+    property int iconSize: 12
+    property bool important: false      // wichtige Anzeige: heller Text; ruhige stehen in `muted`
+    property string name                // vorgelesen, in jeder Form gleich
     property string tip
     property string fontFamily
     property bool clickable: true
-    // Deckel für die Beschriftung; 0 = unbegrenzt (Vorgabe, für die kurzen Felder).
-    // 🔑 Muss eine EIGENE Property sein und darf nicht aus `sf.width` gerechnet werden:
-    // die Feldbreite entsteht ja aus `sfRow.implicitWidth`, also aus der Textbreite —
-    // ein Rückgriff auf `sf.width` ist eine Bindungsschleife, und QML löst die mit 0 auf
-    // (Symptom: die ganze Statusleiste bleibt leer).
+    property bool toggles: false        // Schalter: wird mit ein/aus vorgelesen
+    property bool on: false
+    // Deckel für `label`, 0 = keiner. Nur die Sitzung setzt ihn, alle anderen Texte sind gemessen.
     property real maxLabelWidth: 0
+    property real maxDetailWidth: 0
+    readonly property real labelWidth: sfLabel.implicitWidth
+    readonly property alias hovered: sfHover.hovered
     signal clicked()
     signal rightClicked()
 
     implicitWidth: sfRow.implicitWidth + 14
-    implicitHeight: 20
+    implicitHeight: 26
+
+    Accessible.role: !sf.clickable ? Accessible.StaticText : sf.toggles ? Accessible.CheckBox : Accessible.Button
+    Accessible.name: sf.name
+    Accessible.checkable: sf.toggles
+    Accessible.checked: sf.on
+    Accessible.onPressAction: if (sf.clickable) sf.clicked()
+    Accessible.onToggleAction: if (sf.clickable) sf.clicked()
 
     Rectangle {
         anchors.fill: parent
@@ -34,33 +52,56 @@ Item {
     Row {
         id: sfRow
         anchors.centerIn: parent
-        spacing: 5
+        spacing: 4
         Rectangle {
-            id: sfDot
-            visible: sf.dotColor !== "transparent"
-            width: 7; height: 7; radius: 3.5
+            visible: sf.hasDot
+            width: 8; height: 8; radius: 4
             color: sf.dotColor
             anchors.verticalCenter: parent.verticalCenter
+            Accessible.ignored: true
+        }
+        IconImage {
+            objectName: "fieldIcon"
+            visible: sf.iconName.length > 0
+            width: sf.iconSize; height: sf.iconSize
+            source: sf.iconName.length > 0 ? "qrc:/icons/" + sf.iconName + ".svg" : ""
+            sourceSize.width: sf.iconSize
+            sourceSize.height: sf.iconSize
+            color: sf.iconColor
+            anchors.verticalCenter: parent.verticalCenter
+            Accessible.ignored: true
         }
         Text {
             id: sfLabel
-            textFormat: Text.PlainText   // Titel und Verzeichnis kommen von Programmen
+            textFormat: Text.PlainText   // Titel und Farbschema kommen von außen
+            visible: sf.label.length > 0
             text: sf.label
-            color: sf.labelColor
+            // Ruhiger Text wird überfahren heller: `muted` auf `sidebarHover` ist im dunklen Design zu schwach.
+            color: sf.important || (sfHover.hovered && sf.clickable && Theme.dark) ? Theme.textBright : Theme.muted
             font.pixelSize: 11
             font.family: sf.fontFamily
             anchors.verticalCenter: parent.verticalCenter
-            // 🔑 Ohne diese zwei Zeilen malt ein langer Text ÜBER die Nachbarfelder:
-            // `Layout.maximumWidth` an der Aufrufstelle begrenzt nur das Item, der Text
-            // darin folgte dem nicht. Sichtbar wird das erst bei einem langen
-            // Arbeitsverzeichnis — mit „~" bleibt der Fehler unentdeckt.
             elide: Text.ElideRight
-            width: sf.maxLabelWidth > 0 ? Math.min(implicitWidth, sf.maxLabelWidth)
-                                        : implicitWidth
+            width: sf.maxLabelWidth > 0 ? Math.min(implicitWidth, sf.maxLabelWidth) : implicitWidth
+            Accessible.ignored: true
+        }
+        Text {
+            objectName: "fieldDetail"
+            textFormat: Text.PlainText
+            visible: sf.detail.length > 0
+            leftPadding: 8
+            text: sf.detail
+            color: Theme.muted
+            font.pixelSize: 11
+            font.family: sf.fontFamily
+            anchors.verticalCenter: parent.verticalCenter
+            elide: Text.ElideLeft        // nur falls ein Zeichen breiter ist als die anderen
+            width: Math.min(implicitWidth, sf.maxDetailWidth)
+            Accessible.ignored: true
         }
     }
     HoverHandler { id: sfHover; cursorShape: sf.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor }
     TapHandler { onTapped: if (sf.clickable) sf.clicked() }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: sf.rightClicked() }
-    AppToolTip { visible: sfHover.hovered && sf.tip.length > 0; text: sf.tip; textFormat: Text.PlainText }
+    AppToolTip { visible: sfHover.hovered && sf.tip.length > 0; text: sf.tip; textFormat: Text.PlainText; maxLines: 8 }
 }

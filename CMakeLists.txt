@@ -131,6 +131,13 @@ add_library(qtmux_core STATIC
     src/core/OwnerDraft.cpp
     src/core/PromptQueue.h
     src/core/PromptQueue.cpp
+    src/core/BarPlan.h
+    src/core/BarPlan.cpp
+    src/core/SidebarAuto.h
+    src/core/SessionAlert.h
+    src/core/PathShorten.h
+    src/core/PathShorten.cpp
+    src/core/AnnounceThrottle.h
     src/core/StallDetector.h
     src/core/StallDetector.cpp
     src/core/SafeFileRead.h
@@ -386,6 +393,7 @@ set(QT_QML_GENERATE_QMLLS_INI_NO_CMAKE_CALLS ON)
 set(QTMUX_STATUSBAR_QML
     qml/bars/StatusBar.qml
     qml/bars/StatusField.qml
+    qml/bars/StatusMenu.qml
 )
 
 # Kopfleiste
@@ -550,6 +558,11 @@ target_sources(qtmux_app PRIVATE
 target_sources(qtmux_app PRIVATE
     src/viewmodels/TaskBoard.h
     src/viewmodels/TaskBoard.cpp
+)
+# QTMUX-204: Brücke zu den Regeln des kleinen Fensters (Leisten, Seitenleiste, Ansagen).
+target_sources(qtmux_app PRIVATE
+    src/viewmodels/SmallWindow.h
+    src/viewmodels/SmallWindow.cpp
 )
 target_link_libraries(qtmux_app PUBLIC Qt6::Network Qt6::Svg qtmux_updater)
 # Ohne das kann der Header beim ersten Übersetzungslauf noch fehlen.
