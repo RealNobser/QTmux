@@ -11,6 +11,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSet>
 #include <QStandardPaths>
 #include <QUuid>
 
@@ -412,7 +413,6 @@ Plan plan(const QString &dirIn, const Template &tpl, const Hierarchy &h, const E
     }
 
     // Die Zeilen.
-    QHash<int, int> perRole;            // Rolle → laufende Zahl für den Titel
     bool coordinatorPlanned = false;
     for (int i = 0; i < tpl.entries.size(); ++i) {
         const Slot &slot = tpl.entries.at(i);
@@ -438,13 +438,9 @@ Plan plan(const QString &dirIn, const Template &tpl, const Hierarchy &h, const E
         fillStart(p, slot, env, &s);
         if (slot.role == Role::Coordinator && !s.skipped) coordinatorPlanned = true;
 
-        const int nth = ++perRole[int(slot.role)];
-        const QString roleText = rolebrief::roleName(slot.role);
-        QString title = p.shortName.isEmpty() ? roleText : p.shortName + QLatin1Char(' ') + roleText;
-        if (nth > 1) title += QStringLiteral(" %1").arg(nth);
-        s.title = title;
         p.sessions << s;
     }
+    nameSessions(&p, env);
 
     // Höchstzahl: was schon am Projekt hängt plus was dazukäme.
     if (maxSessions > 0 && existingMembers + p.createCount() > maxSessions)
@@ -452,6 +448,21 @@ Plan plan(const QString &dirIn, const Template &tpl, const Hierarchy &h, const E
     if (!tpl.entries.isEmpty() && p.createCount() == 0)
         p.issues << Issue{Problem::NothingToCreate, -1, {}, true};
     return p;
+}
+
+void nameSessions(Plan *p, const Environment &env)
+{
+    QSet<QString> taken;
+    if (env.windowNames)
+        for (const QString &n : env.windowNames()) taken.insert(n.trimmed().toCaseFolded());
+    const QString lead = p->familyId.isEmpty() ? p->shortName : rolebrief::cleanName(p->familyName);
+    for (PlannedSession &s : p->sessions) {
+        const QString role = rolebrief::roleName(s.role);
+        const QString base = lead.isEmpty() ? role : lead + QLatin1Char(' ') + role;
+        s.title = base;
+        for (int n = 2; taken.contains(s.title.toCaseFolded()); ++n) s.title = QStringLiteral("%1 %2").arg(base).arg(n);
+        if (!s.skipped) taken.insert(s.title.toCaseFolded());
+    }
 }
 
 QString familyDirectory(const Hierarchy &h, const QString &familyId, const Environment &env)
@@ -521,7 +532,6 @@ Plan planFamily(const QString &familyId, const QString &dirIn, const Template &t
     s.agentId = tpl.family.agentId;
     s.model = tpl.family.model;
     s.extraArgs = tpl.family.extraArgs.simplified();
-    s.title = rolebrief::cleanName(f->name) + QLatin1Char(' ') + rolebrief::roleName(s.role);
     for (const QString &uid : h.sessionsOf(NodeRef{NodeKind::Family, familyId})) {
         if (const auto m = h.membershipOf(uid); s.skipped || !m || m->role != Role::MetaCoordinator) continue;
         const int n = env.sessionNumber ? env.sessionNumber(uid) : -1;
@@ -530,6 +540,7 @@ Plan planFamily(const QString &familyId, const QString &dirIn, const Template &t
     }
     fillStart(p, tpl.family, env, &s);
     p.sessions << s;
+    nameSessions(&p, env);
     if (s.skipped) p.issues << Issue{Problem::NothingToCreate, -1, {}, true};
     return p;
 }

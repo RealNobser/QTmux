@@ -543,6 +543,14 @@ roleset::Environment RoleSetup::environment() const
                     if (s->uid() == uid) return s->id();
             return -1;
         };
+    if (!e.windowNames)
+        e.windowNames = [this] {
+            QStringList out;
+            if (m_windows)
+                for (const Window *w : m_windows->windows())
+                    if (!w->name().isEmpty()) out << w->name();
+            return out;
+        };
     return e;
 }
 
@@ -601,7 +609,7 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
     auto fail = [](const QString &why) { return QVariantMap{{"ok", false}, {"error", why}}; };
     HierarchyStore *st = store();
     if (!st || !m_sessions) return fail(tr("Der Aufbau ist nicht verfügbar."));
-    const roleset::Plan p = roleset::plan(dir, currentTemplate(), st->hierarchy(), environment());
+    roleset::Plan p = roleset::plan(dir, currentTemplate(), st->hierarchy(), environment());
     if (QString::fromLatin1(p.fingerprint()) != fingerprint)
         return fail(tr("Seit der Anzeige hat sich etwas geändert. Bitte den Rollensatz neu ansehen."));
     if (!p.executable()) return fail(tr("Der Rollensatz lässt sich so nicht anlegen."));
@@ -623,6 +631,10 @@ QVariantMap RoleSetup::executeRoleSet(const QString &dir, const QString &fingerp
         pr.name = nameIn.trimmed().isEmpty() ? p.name : nameIn.trimmed();
         pr.shortName = shortIn.trimmed().isEmpty() ? p.shortName : shortIn.trimmed();
         if (const QString bad = familyrules::projectNameProblem(pr.name, pr.shortName); !bad.isEmpty()) return fail(bad);
+        if (pr.shortName != p.shortName) {   // die Fenster heißen nach dem Kürzel, das der Mensch wählte
+            p.shortName = pr.shortName;
+            roleset::nameSessions(&p, environment());
+        }
         pr.dirs = p.dirs;
         if (!familyIn.trimmed().isEmpty()) {
             pr.familyId = familyrules::familyByName(h, familyIn);

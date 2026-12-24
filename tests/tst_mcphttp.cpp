@@ -294,6 +294,12 @@ private slots:
                 a.remove("description");
                 b.remove("description");
             }
+            // QTMUX-168: Ein Window im Projekt kommt in keine Gruppe.
+            if (const QString n = b.value("name").toString(); n == QLatin1String("set_session_group") || n == QLatin1String("set_window_group")) {
+                QVERIFY(a.value("description").toString().contains(QStringLiteral("wird das Hineinlegen abgelehnt")));
+                a.remove("description");
+                b.remove("description");
+            }
             if (b.value("name").toString() == QLatin1String("list_sessions")) {
                 QVERIFY(a.value("description").toString().contains(QLatin1String("agentSessionRef, agentModel")));
                 QVERIFY(a.value("description").toString().contains(QLatin1String("role und node")));

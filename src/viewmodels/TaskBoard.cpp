@@ -491,7 +491,7 @@ QVariantMap TaskBoard::closeDetails(const QString &node, int number) const
     out.insert("ok", true);
     out.insert("key", finishKey(*t));
     out.insert("place", f ? f->name : p ? p->name : QString());
-    out.insert("recipient", s ? s->title() : QString());
+    out.insert("recipient", s ? m_sessions->displayName(s) : QString());
     out.insert("recipientId", s ? s->id() : -1);
     out.insert("commit", t->commit);
     out.insert("shipment", taskbook::shipmentText(t->shipment));

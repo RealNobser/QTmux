@@ -575,6 +575,29 @@ private slots:
             QVERIFY(static_cast<Window *>(windows.windowAt(row))->group().isEmpty());
     }
 
+    /// Zweiter Rollensatz im selben Projekt: Die Namen zählen gegen die Fenster hoch. Und sie folgen dem
+    /// Kürzel, das der Mensch eingab, nicht dem vorgeschlagenen.
+    void secondRoleSetGetsNewNames()
+    {
+        Rig rig;
+        rig.setup.setSessions(&rig.sessions);
+        QStringList names;
+        for (int round = 0; round < 2; ++round) {
+            const QVariantMap plan = rig.setup.planRoleSet("/w/alpha");
+            QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+            const QVariantMap res = rig.setup.executeRoleSet("/w/alpha", plan.value("fingerprint").toString(), "Alpha", "ZQ");
+            QVERIFY2(res.value("ok").toBool(), qPrintable(res.value("error").toString()));
+            for (const QVariant &v : res.value("sessions").toList()) {
+                auto *w = static_cast<Window *>(rig.windows.windowAt(rig.windows.createWindow()));
+                rig.sessions.sessionById(v.toMap().value("id").toInt())->setWindowId(w->id());
+            }
+            QTRY_COMPARE(placed.count(), 1);
+        }
+        for (const Window *w : rig.windows.windows()) names << w->name();
+        QCOMPARE(names, (QStringList{"ZQ Coordinator", "ZQ Reviewer", "ZQ Tester", "ZQ Reviewer 2", "ZQ Tester 2"}));
+    }
+
+    /// Schutz gegen Rückschritt (auch vor QTMUX-168 grün, als die Fenster noch eine Gruppe bekamen):
     /// Die Rücknahme kennt ihre Sitzungen, nicht einen Namen: Sie findet sie auch umbenannt und
     /// umgruppiert, und ein fremdes Fenster mit demselben Namen in der Kürzel-Gruppe bleibt.
     void rollbackFindsItsSessionsWithoutAGroup()

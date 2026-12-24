@@ -140,6 +140,33 @@ private slots:
         QVERIFY(p.sessions.at(0).ref != p.sessions.at(2).ref);
     }
 
+    /// Kein Fenster heißt wie ein vorhandenes, gleich wem das gehört; im Plan selbst auch keines doppelt.
+    void namesCountUpAgainstTheWindows()
+    {
+        Environment e = env();
+        Template t = defaultTemplate();
+        t.entries << Slot{Role::Tester, QStringLiteral("claude"), QString(), {}};
+        const auto titles = [&](const Plan &p) { QStringList out; for (const auto &s : p.sessions) out << s.title; return out; };
+        const Plan fresh = plan(QStringLiteral("/w/alpha"), t, Hierarchy{}, e);
+        const QString k = fresh.shortName;
+        QVERIFY(!k.isEmpty());
+        QCOMPARE(titles(fresh), (QStringList{k + " Coordinator", k + " Reviewer", k + " Tester", k + " Tester 2"}));
+        e.windowNames = [&] { return QStringList{k + " Reviewer", k.toLower() + " tester", k + " Tester 3", "anderes"}; };
+        Plan p = plan(QStringLiteral("/w/alpha"), t, Hierarchy{}, e);
+        QCOMPARE(titles(p), (QStringList{k + " Coordinator", k + " Reviewer 2", k + " Tester 2", k + " Tester 4"}));
+        p.shortName = QStringLiteral("ZZ");
+        nameSessions(&p, e);
+        QCOMPARE(titles(p), (QStringList{"ZZ Coordinator", "ZZ Reviewer", "ZZ Tester", "ZZ Tester 2"}));
+        p.shortName.clear();
+        nameSessions(&p, e);
+        QCOMPARE(titles(p).first(), QStringLiteral("Coordinator"));
+        Hierarchy h;
+        h.upsertFamily({"F", "Werkzeuge"});
+        const QString meta = QStringLiteral("Werkzeuge ") + rolebrief::roleName(Role::MetaCoordinator);
+        e.windowNames = [&] { return QStringList{meta}; };
+        QCOMPARE(titles(planFamily("F", "/w/alpha", t, h, e)), QStringList{meta + " 2"});
+    }
+
     /// J8: Planen fasst keinen Netzpfad an, in keiner Schreibweise und auf jeder Plattform (reine
     /// Textprüfung), auch nicht den eines vorhandenen Projekts. Der Plan sagt es in einem eigenen Feld.
     void planningNeverTouchesANetworkPath()

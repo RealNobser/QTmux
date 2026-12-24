@@ -232,9 +232,52 @@ private slots:
         QVERIFY(w1->group().isEmpty());
     }
 
+    // Angeboten wird nur, was in der Leiste einen Kopf hat: Eine Gruppe, die nur ruht, nennt niemand.
+    void restingGroupsAreNotOffered()
+    {
+        Rig r;
+        r.project("p", "Kiosk");
+        Window *w1 = r.addWindow(1, QStringLiteral("KI"));
+        r.addWindow(2, QStringLiteral("Frei"));
+        QCOMPARE(r.windows.groups(), (QStringList{"KI", "Frei"}));
+        r.set(1, NodeKind::Project, "p", Role::Worker);
+        QCOMPARE(r.windows.groups(), QStringList{"Frei"});
+        QCOMPARE(w1->group(), QStringLiteral("KI"));
+        Window *w3 = r.addWindow(3, QStringLiteral("KI"));      // jetzt trägt sie ein freies Fenster
+        QCOMPARE(r.windows.groups(), (QStringList{"KI", "Frei"}));
+        r.windows.setWindowGroup(r.windows.rowForId(w3->id()), QString());
+        r.unset(1);
+        QCOMPARE(r.windows.groups(), (QStringList{"KI", "Frei"}));
+    }
+
+    // Auf jedem Weg der Oberfläche steht `windowId` vor dem Baum. Nach dem letzten Schritt kommt die Meldung,
+    // und der Name stimmt: beim Wiederherstellen, bei einem neuen Fenster und beim Teilen.
+    void namesAreToldOnceTheWindowIsComplete()
+    {
+        Rig r;
+        const int a = r.addSession(1);
+        Session *s = r.sessions.sessionById(a);
+        QStringList told;
+        connect(&r.sessions, &SessionModel::displayNamesChanged, this, [&] { told << r.sessions.displayName(s); });
+        s->setWindowId(900);                                   // wiederherstellen: Fenster noch nicht da
+        auto *w = static_cast<Window *>(r.windows.windowAt(r.windows.createWindowWithId(900, QStringLiteral("Build"))));
+        w->setLayoutJson(onePane(90, a));
+        QVERIFY(!told.isEmpty());
+        QCOMPARE(told.last(), QStringLiteral("Build"));
+        const int b = r.addSession(2);                         // teilen
+        Session *t = r.sessions.sessionById(b);
+        t->setTitle(QStringLiteral("make"));
+        t->setWindowId(900);
+        told.clear();
+        w->setLayoutJson(QStringLiteral(R"({"children":[{"paneId":90,"sessionId":%1},{"paneId":91,"sessionId":%2}]})").arg(a).arg(b));
+        QVERIFY(!told.isEmpty() && told.last().startsWith(QStringLiteral("Build · ")));
+        QCOMPARE(r.sessions.displayName(t), QStringLiteral("Build · make"));
+    }
+
     // Ein Profil von früher: Die Fenster eines Rollensatzes liegen noch in der Gruppe mit dem Kürzel. Beim
     // Laden (derselbe Weg wie in Main.qml) lehnt die Sperre nichts ab und hängt nichts um; die Gruppe
     // ruht, solange das Fenster im Projekt steht, und wird mit ihm wieder gespeichert.
+    // Schutz gegen Rückschritt: Ohne die Sperre war das auch vorher so.
     void oldGroupsSurviveLoading()
     {
         Rig r;

@@ -3350,7 +3350,28 @@ private slots:
             w->setName(was);
             m_store->clearMembership(s->uid());
             m_store->removeProject(p.id);
+            for (int n = 0; n < m_windows->rowCount(); ++n)
+                for (int i = 0; i < m_windows->rowCount(); ++i) m_windows->setWindowGroup(i, {});
         });
+        // Zwei Gruppen: eine nur an diesem Fenster (sie ruht gleich), eine sichtbare an einem anderen.
+        const auto entries = [&] {
+            QHash<QString, QQuickItem *> out;
+            for (int i = 0; i < bar->property("count").toInt(); ++i) {
+                QQuickItem *it = nullptr;
+                QMetaObject::invokeMethod(bar, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+                if (it) out.insert(it->property("text").toString(), it);
+            }
+            return out;
+        };
+        const QString rests = QStringLiteral("Ruht"), shown = QStringLiteral("Sichtbar"), fresh = QStringLiteral("Neue Gruppe …");
+        m_windows->setWindowGroup(m_windows->rowForId(w->id()), rests);
+        qtmux::Window *other = nullptr;
+        for (qtmux::Window *x : m_windows->windows()) if (x != w) other = x;
+        QVERIFY(other);
+        m_windows->setWindowGroup(m_windows->rowForId(other->id()), shown);
+        QTRY_VERIFY(entries().contains(rests) && entries().contains(shown));
+        QVERIFY(entries().value(rests)->property("checked").toBool() && entries().value(shown)->property("enabled").toBool());
+        QVERIFY(entries().value(fresh)->property("enabled").toBool());
         QVERIFY(!lock->property("visible").toBool() && m_win->property("activeGroupLock").toString().isEmpty());
         QVERIFY(m_store->upsertProject(p));
         QVERIFY(m_store->setMembership({s->uid(), {qtmux::hierarchy::NodeKind::Project, p.id}, qtmux::hierarchy::Role::Worker, {}}));
@@ -3361,9 +3382,36 @@ private slots:
             QMetaObject::invokeMethod(bar, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
             QVERIFY(it && !it->property("enabled").toBool());
         }
-        QVERIFY(QMetaObject::invokeMethod(menu, "groupRequested", Q_ARG(int, w->id()), Q_ARG(QString, QStringLiteral("G"))));
-        QVERIFY(QMetaObject::invokeMethod(m_win, "groupWindow", Q_ARG(QVariant, m_windows->rowForId(w->id())), Q_ARG(QVariant, QStringLiteral("G"))));
-        QVERIFY(w->group().isEmpty());
+        // Die ruhende bietet niemand an, und nichts ist angehakt.
+        QTRY_VERIFY(!entries().contains(rests));
+        QVERIFY(entries().contains(shown) && !entries().value(shown)->property("checked").toBool());
+        // Kontextmenü und Palette: Es geschieht nichts, und der Mensch liest denselben Satz.
+        QObject *toast = byId(QStringLiteral("toast")), *ask = byId(QStringLiteral("groupNameDialog"));
+        QVERIFY(toast && ask);
+        const QString why = m_win->property("activeGroupLock").toString();
+        const auto refused = [&](const char *way) {
+            QVERIFY2(toast->property("text").toString() == why, way);
+            QVERIFY2(w->group() == rests && !ask->property("visible").toBool(), way);
+            toast->setProperty("text", QString());
+        };
+        toast->setProperty("text", QString());
+        QVERIFY(QMetaObject::invokeMethod(menu, "groupRequested", Q_ARG(int, w->id()), Q_ARG(QString, shown)));
+        refused("Kontextmenü");
+        QVariant list;
+        QVERIFY(QMetaObject::invokeMethod(m_win, "paletteCommands", Q_RETURN_ARG(QVariant, list)));
+        const QJSValue commands = list.value<QJSValue>();
+        QStringList titles, ways{QStringLiteral("Fenster gruppieren …"), QStringLiteral("Fenster aus Gruppe nehmen"),
+                                 QStringLiteral("Fenster zu Gruppe: Sichtbar")};
+        for (int i = 0; i < commands.property(QStringLiteral("length")).toInt(); ++i) {
+            const QJSValue c = commands.property(quint32(i));
+            titles << c.property(QStringLiteral("title")).toString();
+            if (!ways.removeOne(titles.last())) continue;
+            QVERIFY(!c.property(QStringLiteral("run")).call().isError());
+            refused(qPrintable(titles.last()));
+            if (QTest::currentTestFailed()) return;
+        }
+        QVERIFY2(ways.isEmpty(), qPrintable(ways.join(QLatin1Char(','))));   // jeder Weg wurde gegangen
+        for (const QString &t : std::as_const(titles)) QVERIFY2(!t.contains(rests), qPrintable(t));
 
         w->setName(QStringLiteral("KI Coordinator"));
         QVERIFY(s->title() != w->name());

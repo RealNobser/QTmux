@@ -359,7 +359,7 @@ bool WindowModel::normalizeGroups() {
 QStringList WindowModel::groups() const {
     QStringList out;
     for (const Window *w : m_windows)
-        if (!w->group().isEmpty() && !out.contains(w->group())) out << w->group();
+        if (!w->group().isEmpty() && !out.contains(w->group()) && groupLock(w).isEmpty()) out << w->group();
     return out;
 }
 
