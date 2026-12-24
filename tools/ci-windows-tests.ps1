@@ -23,7 +23,7 @@ param(
     [string]$Exclude = '^$',
     [int]$TestSeconds = 120,      # deadline of ctest, it names the test
     [int]$GraceSeconds = 15,      # after that this script ends the whole tree
-    [int]$TotalSeconds = 600,     # for all tests, below timeout-minutes of the step
+    [int]$TotalSeconds = 960,     # for all tests (the full step took 631 s on 2026-12-24), below timeout-minutes of the step
     [switch]$OutputOnFailure
 )
 $ErrorActionPreference = 'Stop'
