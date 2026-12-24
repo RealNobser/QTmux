@@ -1275,7 +1275,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   `toggleSidebar()`, der Rand über `sidebarAuto.dragStarted/dragged/dragEnded`. Zuziehen bedeutet dasselbe wie der Klick: Ein
   Zug rechnet immer vom Stand bei seinem Beginn, was er unterwegs streift, ändert weder die Wahl noch die gespeicherte
   Breite. Die Regel startet einmal in `Component.onCompleted`, wenn Einstellungen und Fensterbreite stehen. Steht die Tastatur
-  in der Leiste, wenn sie von selbst einklappt, geht sie ins Terminal. Von selbst springt die Leiste im selben Augenblick wie das Fenster
+  in der Leiste, wenn sie einklappt, geht sie ins Terminal, gleich auf welchem Weg (`foldSidebar`). Von selbst springt die Leiste im selben Augenblick wie das Fenster
   (`sidebarSudden` schaltet die Animation ab), damit ein laufendes Programm genau eine neue Größe bekommt; wartete die Regel
   250 ms, wären es zwei. Von Hand bleibt die Animation: Jedes ihrer Bilder beginnt die Entprellung des Terminals neu
   (60 ms nach der letzten Änderung), auch das ergibt eine Größe, solange kein Bild länger braucht. Test `test_sidebarmain` am echten Hauptfenster.

@@ -481,19 +481,27 @@ private slots:
         QVERIFY2(tip().startsWith(QStringLiteral("Seitenleiste ausklappen (")) && tip().endsWith(QLatin1Char(')')), qPrintable(tip()));
     }
 
-    // Die Tastatur ist nach dem Klappen von selbst im Terminal, wo sie auch vorher war. In der Leiste haben sie die Pfeiltasten,
+    // Die Tastatur ist nach jedem Einklappen im Terminal, wo sie auch vorher war. In der Leiste haben sie die Pfeiltasten,
     // unter Windows und Linux auch ein geklickter Knopf; hier bekommt ihn ein Element auf jedem System von Hand.
     void theKeysEndUpInTheTerminal_data()
     {
         QTest::addColumn<QString>("where");
-        QTest::newRow("Terminal") << QString();
-        QTest::newRow("Pfeiltasten") << QStringLiteral("sidebarNavigator");
-        QTest::newRow("Kachel") << QStringLiteral("Kachel");
-        QTest::newRow("Hinweis Projekt erkannt") << QStringLiteral("hintName");      // eingeklappt nicht zu sehen
+        QTest::addColumn<QString>("how");
+        for (const char *how : {"von selbst", "Befehl", "Ziehen", "von außen"}) {
+            const auto row = [&](const char *name, const char *where) {
+                QTest::addRow("%s, %s", name, how) << QString::fromUtf8(where) << QString::fromUtf8(how);
+            };
+            row("Pfeiltasten", "sidebarNavigator");
+            row("Hinweis Projekt erkannt", "hintName");      // eingeklappt nicht zu sehen
+            if (qstrcmp(how, "von selbst") != 0) continue;   // die übrigen Wege gehen durch dieselbe Funktion
+            row("Terminal", "");
+            row("Kachel", "Kachel");
+        }
     }
     void theKeysEndUpInTheTerminal()
     {
         QFETCH(QString, where);
+        QFETCH(QString, how);
         QQuickItem *bar = splitter()->parentItem()->childItems().first();
         m_win->requestActivate();
         if (!QTest::qWaitFor([&] { return m_win->isActive(); }, 5000))
@@ -508,10 +516,15 @@ private slots:
             QTRY_COMPARE(m_win->activeFocusItem(), where == QStringLiteral("Kachel") ? tile() : item(where.toLatin1().constData()));
             QVERIFY(m_win->activeFocusItem()->isVisible());
         }
-        resizeTo(720);
+        if (how == QStringLiteral("von selbst")) resizeTo(720);
+        else if (how == QStringLiteral("Befehl")) click();
+        else if (how == QStringLiteral("Ziehen")) drag({60});
+        else { m_win->setProperty("sidebarCollapsed", true); settle(); }
         QCOMPARE(shown(), kIcon);
         QTRY_COMPARE(m_win->activeFocusItem(), terminal());
-        resizeTo(1100);
+        if (how == QStringLiteral("von selbst")) resizeTo(1100);
+        else click();
+        QVERIFY(shown() > kIcon);
         QCOMPARE(m_win->activeFocusItem(), terminal());
     }
 

@@ -593,11 +593,14 @@ ApplicationWindow {
     onSidebarCollapsedChanged: if (sidebarCollapsed !== sidebarAuto.userCollapsed) startSidebar()
     // Was von selbst klappt, springt: Mit der Animation bekäme ein laufendes Programm mehrere Größen nacheinander.
     onWidthChanged: if (sidebarReady) {
-        const wasOpen = !sidebarAuto.collapsed, keysInBar = wasOpen && focusIn(sidebar)
         sidebarSudden = true
-        sidebarAuto.resized(width)
+        foldSidebar(() => sidebarAuto.resized(width))
         sidebarSudden = false
-        // Die Tastatur bleibt nie auf etwas, das mit dem Klappen verschwindet.
+    }
+    // Alles, was klappen kann, geht hier durch: Die Tastatur bleibt nie auf etwas, das mit dem Klappen verschwindet.
+    function foldSidebar(change) {
+        const keysInBar = !sidebarAuto.collapsed && focusIn(sidebar)
+        change()
         if (keysInBar && sidebarAuto.collapsed) focusActivePane()
     }
     SidebarAutoState { id: sidebarAuto; onChanged: window.keepSidebarChoice() }
@@ -607,7 +610,7 @@ ApplicationWindow {
     function startSidebar() {
         if (!sidebarReady) return
         sidebarSudden = true
-        sidebarAuto.start(width, sidebarWidth, sidebarCollapsed)
+        foldSidebar(() => sidebarAuto.start(width, sidebarWidth, sidebarCollapsed))
         sidebarSudden = false
         keepSidebarChoice()     // auch wenn sich an der Regel nichts änderte: Gespeichert wird die begrenzte Breite
     }
@@ -624,7 +627,7 @@ ApplicationWindow {
         for (let i = 0; i < item.children.length; ++i) if (focusIn(item.children[i])) return true
         return false
     }
-    function toggleSidebar() { sidebarAuto.toggle(window.width) }
+    function toggleSidebar() { foldSidebar(() => sidebarAuto.toggle(window.width)) }
     // Statusleiste (Design 1a, Teil B) — Vorgabe an, Umschalter in „Ansicht".
     property bool statusBarVisible: true
     // Effektive Breite: EINE Quelle für Layout, Splitter und Animation.
@@ -3299,7 +3302,7 @@ ApplicationWindow {
                     sidebarAuto.dragStarted()
                 }
                 onActiveTranslationChanged: if (active)
-                    sidebarAuto.dragged(window.width, Math.round(sidebarSplitter.startWidth + activeTranslation.x))
+                    window.foldSidebar(() => sidebarAuto.dragged(window.width, Math.round(sidebarSplitter.startWidth + activeTranslation.x)))
             }
             TapHandler { onDoubleTapped: actToggleSidebar.trigger() }
         }
