@@ -49,19 +49,22 @@ Rectangle {
     // Anker für das nächste Menü, wenn die Tastatur es öffnet; mit der Maus null.
     property Item menuAnchor: null
     signal navigationLeft()
+    signal stationRequested(bool forward)   // Tab: weiter zur Nachbarleiste
 
-    function navKeyOf(s) { return (s.kind === "window" ? "w:" : s.kind === "group" ? "g:" : s.kind === "family" ? "f:" : "p:") + s.id }
+    function navKeyOf(s) { return (s.kind === "window" ? "w:" : s.kind === "group" ? "g:" : s.kind === "family" ? "f:" : s.kind === "button" ? "b:" : "p:") + s.id }
     // Haltepunkte in sichtbarer Reihenfolge. Gruppenköpfe gibt es in der schmalen Leiste nicht.
     function navStops() {
         const all = orderModel ? orderModel.stops() : []
         return all.filter(s => s.kind === "group" ? !compact : !(s.kind === "window" && s.group && isGroupCollapsed(s.group)))
+                  .concat([{ kind: "button", id: "new", row: -1 }], compact ? [] : [{ kind: "button", id: "type", row: -1 }])
     }
+    // Wahr = betreten.
     function enterNavigation() {
         const stops = navStops()
         const cur = stops.find(s => s.kind === "window" && s.row === sessionList.currentIndex) || stops[0]
-        if (!cur) return
         navigator.forceActiveFocus()
         navTo(cur)
+        return true
     }
     function navTo(stop) {
         navKey = navKeyOf(stop)
@@ -92,17 +95,35 @@ Rectangle {
     // nächsten Haltepunkt weiter.
     function navPress(key, modifiers) {
         const stops = navStops()
-        if (stops.length === 0) return false
         let i = stops.findIndex(s => navKeyOf(s) === navKey)
         if (i < 0) i = 0
         const s = stops[i]
-        const head = s.kind !== "window"
+        if (key === Qt.Key_Tab || key === Qt.Key_Backtab) {
+            stationRequested(key === Qt.Key_Tab && !(modifiers & Qt.ShiftModifier))
+            return true
+        }
+        if (s.kind === "button") {
+            switch (key) {
+            case Qt.Key_Left: navTo(stops.find(o => o.kind === "button")); return true
+            case Qt.Key_Right: navTo(stops[stops.length - 1]); return true
+            case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space:
+                if (s.id === "new") newSessionRequested()
+                else typeMenuRequested(caretBtn)
+                return true
+            case Qt.Key_Menu: return true
+            }
+        }
+        const head = s.kind !== "window" && s.kind !== "button"
         const closed = s.kind === "group" ? isGroupCollapsed(s.id) : s.collapsed
         switch (key) {
         case Qt.Key_Up: navTo(stops[Math.max(0, i - 1)]); return true
         case Qt.Key_Down: navTo(stops[Math.min(stops.length - 1, i + 1)]); return true
         case Qt.Key_Home: navTo(stops[0]); return true
-        case Qt.Key_End: navTo(stops[stops.length - 1]); return true
+        case Qt.Key_End: {      // die letzte Zeile der Liste; die Knöpfe darunter erreicht ↓
+            const rows = stops.filter(o => o.kind !== "button")
+            navTo(rows.length > 0 ? rows[rows.length - 1] : stops[0])
+            return true
+        }
         case Qt.Key_Left:
             // Offener Kopf: zuklappen. Sonst zum Kopf darüber (Kachel → Projekt → Familie).
             if (head && !closed) { navToggle(s); return true }
@@ -124,11 +145,21 @@ Rectangle {
         case Qt.Key_Menu: navMenu(s); return true
         case Qt.Key_F10:
             if (!(modifiers & Qt.ShiftModifier)) return false
-            navMenu(s)
+            if (s.kind !== "button") navMenu(s)
             return true
         case Qt.Key_Escape: navigationLeft(); return true
         }
         return false
+    }
+    component NavFrame: Rectangle {
+        property bool shown: false
+        objectName: "navButtonFrame"
+        visible: shown
+        anchors.fill: parent
+        radius: 8
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.accent
     }
     Item {
         id: navigator
@@ -545,6 +576,8 @@ Rectangle {
                 palette.buttonText: Theme.textBright
                 font.pixelSize: 13
                 onClicked: sidebar.newSessionRequested()
+                Accessible.name: sidebar.newTypeLabel
+                NavFrame { shown: sidebar.navKey === "b:new" }
                 background: Rectangle {
                     // links abgerundet, rechts eckig (verschmilzt mit dem Caret).
                     radius: 8
@@ -573,6 +606,8 @@ Rectangle {
                 icon.color: Theme.textBright
                 icon.width: 14; icon.height: 14
                 onClicked: sidebar.typeMenuRequested(caretBtn)
+                Accessible.name: qsTr("Session-Typ wählen")
+                NavFrame { shown: sidebar.navKey === "b:type" }
                 background: Rectangle {
                     // rechts abgerundet, links eckig.
                     radius: 8

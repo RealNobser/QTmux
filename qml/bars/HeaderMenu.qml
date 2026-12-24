@@ -5,41 +5,12 @@ import QTmux
 
 // Mehr-Menü der Kopfleiste (QTMUX-204): NUR die gewichenen Knöpfe, mit Zeichen, Namen, Zustand und Kürzel. (Das der
 // Statusleiste, StatusMenu.qml, zeigt dagegen immer alles.)
-ThemedMenu {
-    id: root            // nicht „menu“: So heißt schon eine Eigenschaft jedes MenuItem, sie verdeckte die id
-    required property var host          // die HeaderBar; `var`, sonst wäre es ein Zyklus der beiden Typen
-    required property Item more         // der Mehr-Knopf
-    property bool byKeyboard: false     // so geöffnet: dann geht der Fokus auf den Knopf zurück
-    property string _chosen             // gewählte Zeile, ausgeführt erst nach dem Schließen
-
+BarMenu {
+    id: root
     title: qsTr("Weitere Knöpfe")
-    parent: root.more
-    x: root.more.width - width
     y: root.more.height
     margins: 4
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-
-    function toggle(keyboard) {
-        if (root.visible) { root.close(); return }
-        root.byKeyboard = keyboard
-        root._chosen = ""
-        root.open()
-    }
-    onOpened: {
-        if (!root.byKeyboard) return
-        for (let i = 0; i < root.count; ++i)
-            if (root.itemAt(i).key && !root.host.shows(root.itemAt(i).key)) { root.currentIndex = i; break }
-    }
-    // 🔑 Erst schließen, dann handeln: Solange das Menü offen ist, holt der Wächter in ThemedMenu den Fokus
-    // zurück, und der Dialog, den eine Zeile öffnet, bekäme die Tastatur nicht.
-    onClosed: {
-        const key = root._chosen
-        root._chosen = ""
-        if (root.byKeyboard && root.more.visible) root.more.forceActiveFocus(Qt.TabFocusReason)
-        else root.host.leaveRequested()
-        // Erst nach dem Zurückgeben, das selbst einen Durchlauf wartet: Der Dialog bekommt die Tastatur als Letzter.
-        if (key.length > 0) Qt.callLater(root.host.act, key)
-    }
+    onLeaving: root.host.leaveRequested()
     // Wird das Fenster breit, ist nichts mehr darin.
     Connections {
         target: root.more
@@ -55,7 +26,6 @@ ThemedMenu {
         readonly property string shortcut: root.host.buttonShortcut(key)
         objectName: "row_" + key
         visible: !root.host.shows(key)
-        activeFocusOnTab: !root.host.shows(key)     // sonst blieben die Pfeiltasten auf unsichtbaren Zeilen stehen
         enabled: root.host.buttonEnabled(key)
         height: visible ? implicitHeight : 0
         implicitWidth: Math.max(312, 26 + rowLabel.implicitWidth + 16 + rowState.implicitWidth + 12 + rowKeys.implicitWidth + leftPadding + rightPadding)

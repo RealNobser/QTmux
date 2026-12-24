@@ -31,11 +31,13 @@ Item {
     implicitHeight: 28
     visible: shown
     opacity: shown ? 1 : 0
-    // Per Tab erreichbar; Enter oder Leertaste wirken wie ein Klick (Entwurf §8).
-    activeFocusOnTab: shown
-    Keys.onReturnPressed: Updates.openFromHint()
-    Keys.onEnterPressed: Updates.openFromHint()
-    Keys.onSpacePressed: Updates.openFromHint()
+    // Ein Halt der Kopfleiste, das × ein eigener; Enter oder Leertaste wirken wie ein Klick (Entwurf §8).
+    property var station: null
+    readonly property alias dismissButton: dismiss
+    function trigger() { Updates.openFromHint() }
+    Keys.onPressed: (e) => { e.accepted = root.station !== null && root.station.press(root, e) }
+    Keys.onReleased: (e) => { e.accepted = root.station !== null && root.station.released(root, e) }
+    onVisibleChanged: if (!visible && activeFocus && station) station.lost()
     Behavior on opacity { NumberAnimation { duration: App.reduceMotion ? 0 : 150 } }
 
     function roleColor(r) {
@@ -97,6 +99,10 @@ Item {
                 objectName: "hintDismiss"
                 focusPolicy: Qt.NoFocus      // ein Klick nimmt dem Terminal die Tastatur nicht
                 visible: root.showsClose
+                function trigger() { dismiss.clicked() }
+                Keys.onPressed: (e) => { e.accepted = root.station !== null && root.station.press(dismiss, e) }
+                Keys.onReleased: (e) => { e.accepted = root.station !== null && root.station.released(dismiss, e) }
+                onVisibleChanged: if (!visible && activeFocus && root.station) root.station.lost()
                 implicitWidth: 18
                 implicitHeight: 18
                 padding: 0
@@ -107,6 +113,8 @@ Item {
                 background: Rectangle {
                     radius: 9
                     color: dismiss.hovered ? Theme.sidebarHover : "transparent"
+                    border.width: dismiss.activeFocus ? 2 : 0
+                    border.color: Theme.accent
                 }
                 Accessible.name: root.h.dismissLabel || ""
                 ToolTip.visible: hovered && (root.h.dismissLabel || "").length > 0

@@ -77,6 +77,9 @@ HotkeyRegistry::HotkeyRegistry(QObject *parent) : QObject(parent) {
         {QStringLiteral("actAbout"),          QString()},
         // QTMUX-168: Übersicht ein und aus (Entscheid 11: nicht Ctrl+Shift+O, das teilt).
         {QStringLiteral("actOverview"),       QStringLiteral("Ctrl+Shift+H")},
+        // QTMUX-204: Leisten mit der Tastatur bedienen, frei belegbar (die F-Tasten gehören dem Terminal).
+        {QStringLiteral("actHeaderBarKeys"),  QString()},
+        {QStringLiteral("actStatusBarKeys"),  QString()},
         {QStringLiteral("actQuit"),           QStringLiteral("Ctrl+Q")},
     };
     loadOverrides();

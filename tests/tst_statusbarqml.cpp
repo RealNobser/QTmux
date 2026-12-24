@@ -5,6 +5,8 @@
 #include "BarPlan.h"
 #include "ButtonArea.h"
 
+#include <QAccessible>
+#include <QElapsedTimer>
 #include <QFont>
 #include <QGuiApplication>
 #include <QSet>
@@ -91,7 +93,7 @@ private slots:
     void initTestCase()
     {
         QVERIFY(m_env.prepare({QStringLiteral("AppToolTip"), QStringLiteral("AppPopupBg"), QStringLiteral("ThemedMenu"),
-                               QStringLiteral("DialogFocusGuard")}));
+                               QStringLiteral("DialogFocusGuard"), QStringLiteral("IconToolButton")}));
     }
     void init() { QTest::failOnWarning(QRegularExpression(QStringLiteral("ReferenceError|TypeError|Unable to assign|Binding loop|SmallWindow|Cannot open"))); }
 
@@ -257,7 +259,7 @@ private slots:
         auto b = m_env.load(footer(kFixed + ";" + kFull), 1600);
         QVERIFY(b.bar);
         BarTestEnv::Told told(b.bar);
-        QCOMPARE(told.count(), 12);   // ein neues Signal gehört unten in die Liste
+        QCOMPARE(told.count(), 13);   // ein neues Signal gehört unten in die Liste
         const struct { const char *key; QStringList left, right; } cases[] = {
             {"session", {"session"}, {}}, {"sessions", {}, {}}, {"ownerWaits", {"overview"}, {}}, {"waiting", {"nextWaiting"}, {}},
             {"errors", {"nextError"}, {}}, {"stalled", {"nextStalled"}, {}}, {"inexact", {"restoreReport"}, {}}, {"grid", {}, {}},
@@ -316,19 +318,29 @@ private slots:
         QCOMPARE(told.take(), QStringList{"session"});   // Maus: Tastatur ins Terminal
 
         const struct { const char *key; QStringList says; } cases[] = {
+            // Immer zuerst die Tastatur zurück ins Terminal, dann handeln: Was die Zeile öffnet, bekommt sie als Letztes.
             {"session", {"session"}}, {"ownerWaits", {"overview"}}, {"waiting", {"nextWaiting"}}, {"errors", {"nextError"}},
-            {"stalled", {"nextStalled"}}, {"inexact", {"restoreReport"}}, {"mcp", {"session", "mcpToggle"}}, {"vault", {"vault"}},
-            {"broadcast", {"session", "broadcastToggle"}}, {"design", {"session", "themeToggle"}}, {"scheme", {"appearance"}}};
+            {"stalled", {"nextStalled"}}, {"inexact", {"restoreReport"}}, {"mcp", {"mcpToggle"}}, {"vault", {"vault"}},
+            {"broadcast", {"broadcastToggle"}}, {"design", {"themeToggle"}}, {"scheme", {"appearance"}}};
         for (const auto &c : cases) {
             QVERIFY(open());
             QQuickItem *r = row(b, QString::fromLatin1(c.key));
             QVERIFY2(r, c.key);
             b.click(r);
             QVERIFY2(gone(), c.key);
-            QStringList says = told.take(), want = c.says;
-            says.sort(); want.sort();                    // die Spione liefern je Signal, nicht nach Zeit
-            QCOMPARE(says, want);
+            QStringList says;
+            QTRY_VERIFY2((says += told.take()).size() >= 2, c.key);
+            QCOMPARE(says, QStringList{"session"} + c.says);
         }
+        // Das Zahnrad an der Zeile führt in die Einstellungen und schaltet nichts.
+        QVERIFY(open());
+        auto *gear = row(b, QStringLiteral("mcp"))->findChild<QQuickItem *>(QStringLiteral("mcpGear"));
+        QVERIFY(gear);
+        b.click(gear);
+        QVERIFY(gone());
+        QStringList says;
+        QTRY_VERIFY((says += told.take()).size() >= 2);
+        QCOMPARE(says, (QStringList{"session", "mcpSettings"}));
         // Auskunft tut nichts und schließt nichts.
         QVERIFY(open());
         for (const char *k : {"sessions", "grid", "encoding"}) b.click(row(b, QString::fromLatin1(k)));
@@ -356,8 +368,187 @@ private slots:
         QCOMPARE(told.take(), QStringList{});
     }
 
-    // Die Pfeiltasten halten nur auf Zeilen, die zu sehen sind und etwas tun.
-    void arrowsSkipHiddenRows()
+    // --- Die Leiste mit der Tastatur (Entwurf „Tastatur und Vorleseprogramm“) ---
+    static QStringList ringed(const BarTestEnv::Bar &b)
+    {
+        QStringList out;
+        for (QQuickItem *i : b.all()) if (i->objectName() == QLatin1String("focusRing") && i->isVisible()) out << i->parentItem()->objectName();
+        return out;
+    }
+    static bool enter(const BarTestEnv::Bar &b)
+    {
+        QVariant ok;
+        QMetaObject::invokeMethod(b.bar, "enterStation", Q_RETURN_ARG(QVariant, ok));
+        return ok.toBool();
+    }
+    void theBarByKeyboard()
+    {
+        auto b = m_env.load(footer(kFixed + ";" + kFull), 1600);
+        QVERIFY(b.bar);
+        if (!QTest::qWaitFor([&] { return b.win->isActive(); }, 2000)) QSKIP("Das Fenster ist hier nicht aktiv.");
+        BarTestEnv::Told told(b.bar);
+        const auto key = [&](Qt::Key k, Qt::KeyboardModifiers m = {}) { QTest::keyClick(b.win, k, m); return focusName(b); };
+        QCOMPARE(ringed(b), QStringList{});
+        QVERIFY(enter(b));
+        QCOMPARE(focusName(b), QStringLiteral("sfOwnerWaits"));       // die erste Meldung
+        QCOMPARE(ringed(b), QStringList{"sfOwnerWaits"});
+        QCOMPARE(key(Qt::Key_Home), QStringLiteral("sfSession"));
+        QCOMPARE(key(Qt::Key_Left), QStringLiteral("sfSession"));
+        // → durch alles, auch die Auskünfte. An jedem Halt: Enter und Leertaste wie ein Klick, Menütaste und Umschalt+F10
+        // wie ein Rechtsklick; der Fokus bleibt.
+        const struct { const char *name; QStringList left, right; } stops[] = {
+            {"sfSession", {"session"}, {}}, {"sfSessions", {}, {}}, {"sfOwnerWaits", {"overview"}, {}}, {"sfWaiting", {"nextWaiting"}, {}},
+            {"sfErrors", {"nextError"}, {}}, {"sfStalled", {"nextStalled"}, {}}, {"sfInexact", {"restoreReport"}, {}}, {"sfGrid", {}, {}},
+            {"sfMcp", {"mcpToggle"}, {"mcpSettings"}}, {"sfVault", {"vault"}, {"vault"}}, {"sfBroadcast", {"broadcastToggle"}, {}},
+            {"sfDesign", {"themeToggle"}, {"appearance"}}};
+        for (const auto &s : stops) {
+            const QString name = QString::fromLatin1(s.name);
+            QCOMPARE(focusName(b), name);
+            QCOMPARE(ringed(b), QStringList{name});
+            for (const Qt::Key k : {Qt::Key_Return, Qt::Key_Enter, Qt::Key_Space}) {
+                QCOMPARE(key(k), name);
+                QCOMPARE(told.take(), s.left);
+            }
+            QCOMPARE(key(Qt::Key_Menu), name);
+            QCOMPARE(told.take(), s.right);
+            QCOMPARE(key(Qt::Key_F10, Qt::ShiftModifier), name);
+            QCOMPARE(told.take(), s.right);
+            QCOMPARE(key(Qt::Key_F10), name);                         // ohne Umschalt gehört F10 nicht der Leiste
+            QCOMPARE(told.take(), QStringList{});
+            key(Qt::Key_Right);
+        }
+        QCOMPARE(focusName(b), QStringLiteral("sfMore"));
+        QCOMPARE(key(Qt::Key_Right), QStringLiteral("sfMore"));
+        QCOMPARE(key(Qt::Key_Left), QStringLiteral("sfDesign"));
+        QCOMPARE(key(Qt::Key_End), QStringLiteral("sfMore"));
+        // Ausgelöst wird beim Loslassen, und nur, was hier gedrückt wurde.
+        key(Qt::Key_Home);
+        QTest::keyPress(b.win, Qt::Key_Return);
+        QCOMPARE(told.take(), QStringList{});
+        key(Qt::Key_Right);
+        QTest::keyRelease(b.win, Qt::Key_Return);
+        QCOMPARE(told.take(), QStringList{});
+        key(Qt::Key_Tab);
+        key(Qt::Key_Backtab, Qt::ShiftModifier);
+        QCOMPARE(told.take(), (QStringList{"station vor", "station zurück"}));
+        key(Qt::Key_Escape);
+        QCOMPARE(told.take(), QStringList{"session"});
+
+        // Weicht die Anzeige mit dem Fokus ins Menü oder verschwindet sie, geht es am Mehr-Knopf weiter.
+        for (const bool narrow : {true, false}) {
+            QVERIFY(enter(b));
+            if (narrow) { key(Qt::Key_End); QCOMPARE(key(Qt::Key_Left), QStringLiteral("sfDesign")); b.bar->setWidth(700); }
+            else b.bar->setProperty("decisionCount", 0);
+            QTRY_COMPARE(focusName(b), QStringLiteral("sfMore"));
+            b.bar->setWidth(1600);
+        }
+        QCOMPARE(told.take(), QStringList{});
+        // Ohne Meldung: die aktive Sitzung.
+        for (const char *k : {"waitingCount", "errorCount", "stalledCount", "notExactCount"}) b.bar->setProperty(k, 0);
+        QVERIFY(enter(b));
+        QCOMPARE(focusName(b), QStringLiteral("sfSession"));
+        // Schmal steht statt der Meldungen ihre Summe da.
+        b.bar->setProperty("errorCount", 1);
+        b.bar->setWidth(300);
+        if (named(b, QStringLiteral("sfSummary"))->isVisible()) { QVERIFY(enter(b)); QCOMPARE(focusName(b), QStringLiteral("sfSummary")); }
+        // Wird die Leiste ausgeblendet, gehört die Tastatur dem Terminal.
+        told.take();
+        b.bar->setProperty("visible", false);
+        QTRY_COMPARE(told.log(), QStringList{"session"});
+        told.take();
+        QVERIFY(!enter(b));
+    }
+
+    // Das Mehr-Menü mit der Tastatur: Auskünfte sind ein Halt und tun nichts, → geht auf das Zahnrad, ← zurück.
+    void theMenuByKeyboard()
+    {
+        auto b = m_env.load(footer(kFixed + ";" + kFull), 700);
+        QVERIFY(b.bar);
+        if (!QTest::qWaitFor([&] { return b.win->isActive(); }, 2000)) QSKIP("Das Fenster ist hier nicht aktiv.");
+        BarTestEnv::Told told(b.bar);
+        const auto key = [&](Qt::Key k) { QTest::keyClick(b.win, k); return focusName(b); };
+        const auto opened = [&] { return QTest::qWaitFor([&] { return menuOf(b)->property("opened").toBool(); }); };
+        const auto gone = [&] { return QTest::qWaitFor([&] { return !menuOf(b)->property("visible").toBool(); }); };
+        QQuickItem *more = named(b, QStringLiteral("sfMore"));
+        const auto spoken = [&] { return QAccessible::queryAccessibleInterface(more)->text(QAccessible::Name); };
+        QVERIFY(enter(b));
+        key(Qt::Key_End);
+        QCOMPARE(spoken(), QStringLiteral("Alle Anzeigen, zu"));
+        for (const Qt::Key k : {Qt::Key_Return, Qt::Key_Space}) {
+            key(k);
+            QVERIFY(opened());
+            QCOMPARE(spoken(), QStringLiteral("Alle Anzeigen, offen"));
+            QCOMPARE(focusName(b), QStringLiteral("row_session"));
+            QCOMPARE(key(Qt::Key_End), QStringLiteral("row_scheme"));
+            QCOMPARE(key(Qt::Key_Down), QStringLiteral("row_scheme"));
+            QCOMPARE(key(Qt::Key_Home), QStringLiteral("row_session"));
+            QCOMPARE(key(Qt::Key_Up), QStringLiteral("row_session"));
+            key(Qt::Key_Escape);
+            QVERIFY(gone());
+            QTRY_COMPARE(focusName(b), QStringLiteral("sfMore"));
+            QCOMPARE(told.take(), QStringList{});
+        }
+        key(Qt::Key_Return);
+        QVERIFY(opened());
+        while (focusName(b) != QLatin1String("row_sessions") && focusName(b) != QLatin1String("row_scheme")) key(Qt::Key_Down);
+        for (const Qt::Key k : {Qt::Key_Return, Qt::Key_Enter, Qt::Key_Space}) QCOMPARE(key(k), QStringLiteral("row_sessions"));
+        QVERIFY(menuOf(b)->property("opened").toBool());
+        while (focusName(b) != QLatin1String("row_mcp") && focusName(b) != QLatin1String("row_scheme")) key(Qt::Key_Down);
+        QCOMPARE(key(Qt::Key_Right), QStringLiteral("mcpGear"));
+        QCOMPARE(QAccessible::queryAccessibleInterface(b.win->activeFocusItem())->text(QAccessible::Name), QStringLiteral("Einstellungen zum MCP-Server …"));
+        QCOMPARE(key(Qt::Key_Right), QStringLiteral("mcpGear"));
+        QCOMPARE(key(Qt::Key_Left), QStringLiteral("row_mcp"));
+        key(Qt::Key_Right);
+        QCOMPARE(key(Qt::Key_Down), QStringLiteral("row_vault"));
+        QCOMPARE(key(Qt::Key_Up), QStringLiteral("row_mcp"));
+        for (const Qt::Key k : {Qt::Key_Return, Qt::Key_Space}) {
+            if (!menuOf(b)->property("visible").toBool()) {
+                key(Qt::Key_Return);
+                QVERIFY(opened());
+                while (focusName(b) != QLatin1String("row_mcp") && focusName(b) != QLatin1String("row_scheme")) key(Qt::Key_Down);
+            }
+            key(Qt::Key_Right);
+            key(k);
+            QVERIFY(gone());
+            QTRY_COMPARE(told.log(), QStringList{"mcpSettings"});
+            told.take();
+            QCOMPARE(focusName(b), QStringLiteral("sfMore"));
+        }
+    }
+
+    // Vorgelesen, wenn eine Zahl steigt: höflich, höchstens alle fünf Sekunden, nicht beim Sinken, nicht beim Start,
+    // nicht bei verborgener Leiste.
+    void risesAreAnnounced()
+    {
+        auto b = m_env.load(footer(kFixed + "; waitingCount: 1"), 1600);
+        QVERIFY(b.bar);
+        QSignalSpy spy(b.bar, SIGNAL(announced(QString)));
+        QVERIFY(spy.isValid());
+        const auto take = [&] { QStringList out; while (!spy.isEmpty()) out << spy.takeFirst().at(0).toString(); return out; };
+        b.bar->setProperty("waitingCount", 2);              // noch nicht freigegeben: das Wiederherstellen
+        b.bar->setProperty("announces", true);
+        QCOMPARE(take(), QStringList{});
+        b.bar->setProperty("waitingCount", 1);              // sinkt
+        QCOMPARE(take(), QStringList{});
+        QElapsedTimer since;
+        since.start();
+        b.bar->setProperty("waitingCount", 3);
+        QCOMPARE(take(), QStringList{"3 Sitzungen warten auf Eingabe"});
+        b.bar->setProperty("errorCount", 1);                // binnen fünf Sekunden: kommt danach, nicht dazwischen
+        QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 9000);
+        QVERIFY2(since.elapsed() >= 4900, qPrintable(QString::number(since.elapsed())));
+        QCOMPARE(take(), QStringList{"1 Sitzung meldet einen Fehler"});
+        b.bar->setProperty("visible", false);
+        b.bar->setProperty("errorCount", 4);
+        b.bar->setProperty("visible", true);
+        QTest::qWait(5300);                                 // länger als die Sperre: Es kommt auch nicht verspätet
+        QCOMPARE(take(), QStringList{});
+        b.bar->setProperty("decisionCount", 1);
+        QCOMPARE(take(), QStringList{"1 Entscheidung wartet auf Sie"});
+    }
+
+    // Die Pfeiltasten halten auf jeder Zeile, die zu sehen ist, und nur dort.
+    void arrowsStopAtEveryVisibleRow()
     {
         auto b = m_env.load(footer(kFixed + ";" + kFull), 700);
         QVERIFY(b.bar);
@@ -376,7 +567,7 @@ private slots:
             if (!QTest::qWaitFor([&] { return !menuOf(b)->property("visible").toBool(); })) keys << QStringLiteral("offen");
             return keys;
         };
-        const QStringList rest{"mcp", "vault", "broadcast", "design", "scheme"};
+        const QStringList rest{"sessions", "grid", "encoding", "mcp", "vault", "broadcast", "design", "scheme"};
         QCOMPARE(walk(), (QStringList{"session", "ownerWaits", "waiting", "errors", "stalled", "inexact"} + rest));
         for (const char *k : {"decisionCount", "waitingCount", "errorCount", "notExactCount"}) b.bar->setProperty(k, 0);
         QCOMPARE(walk(), (QStringList{"session", "stalled"} + rest));

@@ -289,6 +289,92 @@ private slots:
         QCOMPARE(focusName(b), QStringLiteral("tbMore"));
     }
 
+    // Die Leiste mit der Tastatur: betreten, wandern, auslösen, verlassen, und was mit dem Fokus beim Weichen geschieht.
+    void theBarByKeyboard()
+    {
+        auto b = m_env.load(header(kFixed), 1400);
+        QVERIFY(b.bar);
+        if (!active(b)) QSKIP("Das Fenster ist hier nicht aktiv.");
+        hint(b, news("Available", QStringLiteral("Update 1.12.1 verfügbar"), true));
+        b.win->grabWindow();
+        BarTestEnv::Told told(b.bar);
+        const auto key = [&](Qt::Key k, Qt::KeyboardModifiers m = {}) { QTest::keyClick(b.win, k, m); return focusName(b); };
+        const auto enter = [&] { QVariant ok; QMetaObject::invokeMethod(b.bar, "enterStation", Q_RETURN_ARG(QVariant, ok)); return ok.toBool(); };
+        const auto ringed = [&] {
+            QStringList out;
+            for (QQuickItem *i : b.all()) if (i->objectName() == QLatin1String("focusRing") && i->isVisible()) out << i->parentItem()->objectName();
+            return out;
+        };
+        QVERIFY(enter());
+        const struct { const char *name; QStringList says; } stops[] = {
+            {"tbNew", {"newSession"}}, {"tbType", {"typeMenu"}}, {"tbSsh", {"ssh"}}, {"tbSerial", {"serial"}}, {"tbConnections", {"connections"}},
+            {"tbVault", {"vault"}}, {"tbCloseSession", {"close"}}, {"tbSplitH", {"split 1"}}, {"tbSplitV", {"split 2"}},
+            {"tbBroadcast", {"broadcastToggle"}}, {"tbDesign", {"themeToggle"}}, {"tbMcp", {"mcpToggle"}}, {"tbSettings", {"settings"}}};
+        for (const auto &s : stops) {
+            const QString name = QString::fromLatin1(s.name);
+            QCOMPARE(focusName(b), name);
+            QCOMPARE(ringed(), QStringList{name});
+            for (const Qt::Key k : {Qt::Key_Return, Qt::Key_Enter, Qt::Key_Space}) {
+                QCOMPARE(key(k), name);
+                QCOMPARE(told.take(), s.says);
+            }
+            QCOMPARE(key(Qt::Key_Menu), name);                 // oben hat nichts einen Rechtsklick
+            QCOMPARE(told.take(), QStringList{});
+            key(Qt::Key_Right);
+        }
+        QCOMPARE(focusName(b), QStringLiteral("tbAbout"));
+        QCOMPARE(key(Qt::Key_Right), QStringLiteral("updateHint"));
+        key(Qt::Key_Return);
+        QCOMPARE(b.updates->property("told").toString(), QStringLiteral("auf "));
+        QCOMPARE(key(Qt::Key_Right), QStringLiteral("hintDismiss"));
+        key(Qt::Key_Space);
+        QCOMPARE(b.updates->property("told").toString(), QStringLiteral("auf weg "));
+        QCOMPARE(key(Qt::Key_Home), QStringLiteral("tbNew"));
+        QCOMPARE(key(Qt::Key_End), QStringLiteral("updateHint"));
+        // Geht der Hinweis, während der Fokus darauf liegt: ohne Mehr-Knopf ins Terminal.
+        told.take();
+        hint(b, {});
+        QTRY_COMPARE(focusName(b), QStringLiteral("terminal"));
+        QCOMPARE(told.take(), QStringList{"leave"});
+        QVERIFY(enter());
+        QCOMPARE(key(Qt::Key_End), QStringLiteral("tbAbout"));
+        key(Qt::Key_Tab);
+        key(Qt::Key_Backtab, Qt::ShiftModifier);
+        QCOMPARE(told.take(), (QStringList{"station vor", "station zurück"}));
+        key(Qt::Key_Escape);
+        QTRY_COMPARE(focusName(b), QStringLiteral("terminal"));
+        // Weicht der Knopf mit dem Fokus ins Menü, geht es am Mehr-Knopf weiter; verschwindet auch der, im Terminal.
+        QVERIFY(enter());
+        key(Qt::Key_Right);
+        QCOMPARE(key(Qt::Key_Right), QStringLiteral("tbSsh"));
+        b.bar->setWidth(300);
+        QTRY_COMPARE(focusName(b), QStringLiteral("tbMore"));
+        QCOMPARE(key(Qt::Key_Right), QStringLiteral("tbMore"));
+        // Der Suchknopf ist ein Halt; Enter öffnet das Feld, und das Loslassen führt darin nichts aus.
+        while (focusName(b) != QLatin1String("tbSearch") && focusName(b) != QLatin1String("tbNew")) key(Qt::Key_Left);
+        for (const Qt::Key k : {Qt::Key_Return, Qt::Key_Space}) {
+            QCOMPARE(focusName(b), QStringLiteral("tbSearch"));
+            QCOMPARE(key(k), QStringLiteral("cmdInput"));
+            for (int i = 0; i < 5; ++i) QCoreApplication::processEvents();
+            QCOMPARE(b.root->property("ran").toList().size(), 0);
+            QCOMPARE(b.win->activeFocusItem()->property("text").toString(), QString());
+            key(Qt::Key_Escape);
+            QTRY_COMPARE(focusName(b), QStringLiteral("terminal"));
+            QVERIFY(enter());
+            while (focusName(b) != QLatin1String("tbSearch") && focusName(b) != QLatin1String("tbMore")) key(Qt::Key_Right);
+        }
+        key(Qt::Key_End);
+        QCOMPARE(focusName(b), QStringLiteral("tbMore"));
+        b.bar->setWidth(1400);
+        QTRY_COMPARE(focusName(b), QStringLiteral("terminal"));
+        // Bei offener Übersicht sind die gesperrten Knöpfe kein Halt.
+        b.bar->setProperty("overviewOpen", true);
+        QVERIFY(enter());
+        QStringList way{focusName(b)};
+        for (int i = 0; i < 14; ++i) if (const QString n = key(Qt::Key_Right); n != way.last()) way << n;
+        QCOMPARE(way, (QStringList{"tbNew", "tbType", "tbSsh", "tbSerial", "tbConnections", "tbVault", "tbDesign", "tbMcp", "tbSettings", "tbAbout"}));
+    }
+
     // Die Befehlssuche in jeder Stufe: öffnen, tippen, Enter; danach Liste zu, Feld leer, Tastatur im Terminal.
     void theSearchWorksInEveryStep_data()
     {
@@ -617,7 +703,7 @@ private slots:
         auto b = m_env.load("header: HeaderBar { id: bar; hasSession: true; newTypeLabel: \"Shell\" }");
         QVERIFY(b.bar);
         BarTestEnv::Told told(b.bar);
-        QCOMPARE(told.count(), 14);   // ein neues Signal gehört unten in die Liste
+        QCOMPARE(told.count(), 15);   // ein neues Signal gehört unten in die Liste
         const struct { const char *tip; const char *says; bool locked; } cases[] = {
             {"Neue Session: Shell", "newSession", false}, {"Session-Typ wählen", "typeMenu", false}, {"Neue SSH-Verbindung", "ssh", false},
             {"Neue serielle Verbindung", "serial", false}, {"Verbindungen verwalten", "connections", false}, {"Secrets-Vault", "vault", false},

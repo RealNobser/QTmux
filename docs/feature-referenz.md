@@ -1327,7 +1327,19 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Nachbarn auf, solange es die Tastatur hat.
   🔑 `IconToolButton.keepsFocus`: Unter Windows und Linux nimmt ein Knopf beim Klick den Fokus, dem Terminal also die
   Tastatur; in der Leiste nicht. In den Einstellungen bleibt die Vorgabe von Qt, dort muss Tab wirken.
-  🔑 Ausgeblendete Zeilen eines Menüs brauchen `activeFocusOnTab: false`, sonst bleiben die Pfeiltasten auf ihnen stehen.
+  **Die Leisten mit der Tastatur (QTMUX-204).** Eine Leiste ist eine Station: Man betritt sie über die Befehlssuche oder ein
+  eigenes Kürzel (`actHeaderBarKeys`, `actStatusBarKeys`, ab Werk leer), nie mit Tab aus dem Terminal und nie mit einem Klick.
+  Die Tasten beider Leisten stehen einmal in `BarStation.qml`; jeder Halt reicht Drücken und Loslassen dorthin. Die Reihe
+  Kopfleiste, Seitenleiste, Statusleiste, Terminal kennt allein `nextStation` in `Main.qml`; bei offener Übersicht steht sie
+  an der Stelle des Terminals, und die Seitenleiste entfällt. In der Seitenleiste sind auch Neu-Knopf und Pfeil Haltepunkte.
+  🔑 Ausgelöst wird beim LOSLASSEN: Beim Drücken bekäme das Loslassen, was eben aufging, und ein Menü löste seine erste
+  Zeile aus. 🔑 Ein unsichtbar gewordenes Element behält in Qt den Fokus; `BarStation.lost` gibt ihn dem Mehr-Knopf, sonst
+  dem Terminal, einen Durchlauf später, weil der Plan mehrere Teile nacheinander umblendet.
+  Beide Mehr-Menüs sind `BarMenu.qml`. 🔑 Es geht seine Zeilen selbst durch: Die Pfeiltasten von Qt überspringen, was keinen
+  Tab-Fokus nimmt (Auskünfte, die vorgelesen werden sollen), aber nicht, was unsichtbar ist.
+  **Vorlesen:** Steigt eine Zahl, sagt `Accessible.announce` den Namen der Anzeige, höchstens alle fünf Sekunden
+  (`RiseAnnouncer`, Regel in `core/AnnounceThrottle.h`); nicht vor `announcesRises` (Ende des Wiederherstellens) und nicht bei
+  ausgeblendeter Statusleiste.
   🔑 Ohne offene Liste behält das Suchfeld die Tastatur nie (`cmdPopup.onClosed`), und `runCurrent` führt aus einer
   geschlossenen nichts aus: Sonst träfe Enter nach einem Klick auf die Leiste einen Befehl, den niemand sieht.
   Die Kurzformen des Hinweises baut `UpdateHint.qml` (`shortText`), der Hub kennt nur den ganzen Satz; die Prozentzahl

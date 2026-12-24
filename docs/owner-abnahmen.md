@@ -268,6 +268,29 @@ vorher den Block „Aufräumen“ am Ende ausführen.
     Dreieck) neben den Knöpfen oder über dem Titel? Erwartet ist nein. Ohne Grafikbeschleunigung treten sie auf; mit
     Beschleunigung, also hier, ist es **ungemessen**. Bitte das Ergebnis notieren, so oder so.
 
+**Kleines Fenster: Leisten und Seitenleiste (5 min, QTMUX-204)**
+
+Einmal im hellen, einmal im dunklen Design (Klick auf „Hell“ bzw. „Dunkel“ unten rechts).
+
+a. Das Fenster von breit (etwa 1400) nach schmal ziehen und zurück. *Erwartet:* Unten und oben weichen Anzeigen und Knöpfe
+   nacheinander, ohne Sprung hin und her, nichts ragt hinaus. Zuerst schrumpft das Suchfeld, dann wird es zum Knopf. Beim
+   Verbreitern kommt alles wieder. Unter 720 Punkte kommt man nur auf einem kleinen Bildschirm.
+b. Beide Mehr-Knöpfe (⋯) anklicken. *Erwartet:* Unten stehen ALLE Anzeigen, oben nur die gewichenen Knöpfe. Nach Esc landet
+   Tippen wieder im Terminal. Das Zahnrad an „MCP-Server“ öffnet die Einstellungen und schaltet nichts um.
+c. In zwei Terminals `(sleep 2; printf '\033]133;D;1\007') &` eingeben und zwei Sekunden warten. *Erwartet:* Unten steht
+   „2 Fehler“; jeder Klick darauf wechselt zum nächsten, Tippen landet im gezeigten Terminal. („wartet“ meldet nur ein Agent.)
+d. In einem Terminal ein Programm laufen lassen (`top`), dann das Fenster schmal ziehen. *Erwartet:* Die Seitenleiste klappt von
+   selbst ein, das Programm läuft weiter und zeichnet sich richtig; breit klappt sie wieder auf.
+e. ⌘K, „Statusleiste mit der Tastatur bedienen“. *Erwartet:* ein Rahmen um die erste Meldung; ← und → wandern, Enter wirkt wie
+   ein Klick, Tab geht ins Terminal, Esc ebenso. ⌘K, „Kopfleiste mit der Tastatur bedienen“, dann Tab: Seitenleiste, noch
+   einmal Tab: Statusleiste.
+f. Im Terminal `ls ` tippen und Tab drücken. *Erwartet:* Die Shell ergänzt; der Fokus bleibt im Terminal.
+
+**Nur am echten Fenster zu sehen:** ob das Ziehen flüssig bleibt, ob VoiceOver (⌘F5) die Namen und die Ansage „1 Sitzung wartet auf
+Eingabe“ wirklich spricht, und unter Windows und Linux die Menütaste. Alles andere fahren `test_overviewmain` (Fälle
+`bothBarsGiveWayAndComeBack`, `clicksGoToTheNextSuchSession`, `theBarsByKeyboard`), `test_sidebarmain`, `test_statusbarqml` und
+`test_headerbarqml` ohne Bildschirm nach.
+
 **Was der Test davon abdeckt:** `test_overviewmain_recipe` geht die Schritte 1 bis 14 in dieser Reihenfolge durch, mit
 Klicks, Rad und Tasten im Fenster ohne Bildschirm. An diesen Stellen tut er etwas anderes als Sie:
 

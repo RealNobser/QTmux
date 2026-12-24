@@ -1089,6 +1089,8 @@ private slots:
             "    onWindowContextMenuRequested: (t) => root.add(\"wmenu \" + t.windowId + \" \" + (sb.menuAnchor !== null))\n"
             "    onWindowActivated: (r) => root.add(\"act \" + r)\n"
             "    onNavigationLeft: { root.add(\"left\"); keys.forceActiveFocus() }\n"
+            "    onNewSessionRequested: root.add(\"new\")\n"
+            "    onTypeMenuRequested: (a) => root.add(\"type \" + (a ? Math.round(a.height) : -1))\n"
             "    onWindowMoveRequested: (f, t) => root.add(\"move \" + f + \" \" + t) } }\n");
     }
     static QQuickItem *findByLabel(QQuickItem *root, const QString &name, const QString &label) {
@@ -1228,7 +1230,7 @@ private slots:
         QCOMPARE(countNamed(bar, "navFrame"), 1);
         QStringList way;
         for (int i = 0; i < 9; ++i) { QVERIFY(press(Qt::Key_Down)); way << at(); }
-        QCOMPARE(way.join(QLatin1Char(' ')), QStringLiteral("g:Alpha w:12 p:beta w:13 p:gamma w:14 f:fam p:leer p:leer"));
+        QCOMPARE(way.join(QLatin1Char(' ')), QStringLiteral("g:Alpha w:12 p:beta w:13 p:gamma w:14 f:fam p:leer b:new"));
         QCOMPARE(countNamed(bar, "navFrame"), 0);         // auf einem Kopf: dessen eigener Rahmen
         press(Qt::Key_Home);
         QCOMPARE(at(), QStringLiteral("w:11"));
@@ -1270,11 +1272,40 @@ private slots:
         press(Qt::Key_Escape);
         QCOMPARE(last(), QStringLiteral("left"));
         QTRY_COMPARE(at(), QString());
+        // Unter der Liste: der Neu-Knopf und sein Pfeil, sonst mit der Tastatur nicht zu erreichen (QTMUX-204).
+        QVERIFY(QMetaObject::invokeMethod(bar, "enterNavigation"));
+        press(Qt::Key_End);
+        press(Qt::Key_Down);
+        QCOMPARE(at(), QStringLiteral("b:new"));
+        QCOMPARE(countNamed(bar, "navButtonFrame"), 1);
+        press(Qt::Key_Return);
+        QCOMPARE(last(), QStringLiteral("new"));
+        press(Qt::Key_Right);
+        QCOMPARE(at(), QStringLiteral("b:type"));
+        press(Qt::Key_Down);
+        QCOMPARE(at(), QStringLiteral("b:type"));
+        press(Qt::Key_Space);
+        QVERIFY2(last().startsWith(QStringLiteral("type ")), qPrintable(last()));
+        press(Qt::Key_Left);
+        QCOMPARE(at(), QStringLiteral("b:new"));
+        press(Qt::Key_Up);
+        QCOMPARE(at(), QStringLiteral("p:leer"));
+        QCOMPARE(countNamed(bar, "navButtonFrame"), 0);
+        QSignalSpy tab(bar, SIGNAL(stationRequested(bool)));
+        QVERIFY(press(Qt::Key_Tab) && press(Qt::Key_Backtab, Qt::ShiftModifier));
+        QCOMPARE(tab.size(), 2);
+        QVERIFY(tab.at(0).at(0).toBool() && !tab.at(1).at(0).toBool());
+        press(Qt::Key_Escape);
+        QTRY_COMPARE(at(), QString());
         // Schmale Leiste: ohne Gruppenköpfe, die gibt es dort nicht.
         bar->setProperty("compact", true);
         QVERIFY(QMetaObject::invokeMethod(bar, "enterNavigation"));
         press(Qt::Key_Down);
         QCOMPARE(at(), QStringLiteral("w:12"));
+        press(Qt::Key_End);
+        press(Qt::Key_Down);
+        press(Qt::Key_Right);
+        QCOMPARE(at(), QStringLiteral("b:new"));          // schmal gibt es den Pfeil nicht
     }
 
     // Bricht das System das Ziehen ab (hier: Touch-Abbruch), wird nichts abgelegt, nichts umsortiert

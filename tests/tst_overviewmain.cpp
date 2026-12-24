@@ -5083,6 +5083,122 @@ private slots:
         QVERIFY(terminalHasFocus());
     }
 
+    // Kopfleiste, Seitenleiste, Statusleiste, Terminal: über die Befehlssuche oder ein eigenes Kürzel betreten, mit Tab
+    // reihum, mit Esc zurück. Im Terminal gehört Tab dem Programm (QTMUX-204).
+    void theBarsByKeyboard()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        showWindow(0);
+        QTRY_VERIFY(terminalHasFocus());
+        QObject *foot = byId(QStringLiteral("statusBar")), *head = byId(QStringLiteral("headerBar"));
+        const auto at = [&] { return m_win->activeFocusItem() ? m_win->activeFocusItem()->objectName() : QString(); };
+        const auto command = [&](const QString &words) {
+            QVERIFY(QMetaObject::invokeMethod(head, "openPalette"));
+            typeText(m_win, words);
+            QTest::keyClick(m_win, Qt::Key_Return);
+        };
+        QTRY_VERIFY(prop("announcesRises").toBool() && foot->property("announces").toBool());
+
+        // Tab kommt als Zeichen beim Programm an und verlässt das Terminal nicht.
+        qtmux::Session *shell = m_sessions->sessionById(activePaneSid());
+        typeText(m_win, QStringLiteral("q"));
+        QTest::keyClick(m_win, Qt::Key_Tab);
+        QVERIFY(terminalHasFocus());
+        typeText(m_win, QStringLiteral("j"));
+        QTRY_VERIFY2(QRegularExpression(QStringLiteral("q {1,8}j")).match(shell->screen()->screenText()).hasMatch(),
+                     qPrintable(shell->screen()->screenText()));
+        releaseDrafts();
+
+        command(QStringLiteral("Statusleiste mit"));
+        QTRY_COMPARE(at(), QStringLiteral("sfSession"));                 // keine Meldung
+        QTest::keyClick(m_win, Qt::Key_Escape);
+        QTRY_VERIFY(terminalHasFocus());
+        command(QStringLiteral("Kopfleiste mit"));
+        QTRY_COMPARE(at(), QStringLiteral("tbNew"));
+        QStringList round;
+        const auto step = [&](Qt::Key k, Qt::KeyboardModifiers m) {
+            QTest::keyClick(m_win, k, m);
+            afterEcho();                                                  // focusActivePane wartet einen Durchlauf
+            round << (terminalHasFocus() ? QStringLiteral("Terminal") : at());
+        };
+        for (int i = 0; i < 3; ++i) step(Qt::Key_Tab, {});
+        QCOMPARE(round, (QStringList{"sidebarNavigator", "sfSession", "Terminal"}));
+        round.clear();
+        QVERIFY(QMetaObject::invokeMethod(m_win, "enterStation", Q_ARG(QVariant, QStringLiteral("status"))));
+        for (int i = 0; i < 3; ++i) step(Qt::Key_Backtab, Qt::ShiftModifier);
+        QCOMPARE(round, (QStringList{"sidebarNavigator", "tbNew", "Terminal"}));
+
+        // Pfeile neben „Neue Session“, in der Seitenleiste und oben: Enter und Leertaste öffnen die Liste, und dasselbe
+        // Loslassen wählt nicht schon ihre erste Zeile.
+        QObject *types = byId(QStringLiteral("typeMenu"));
+        const int sessions = m_sessions->count();
+        for (const char *station : {"sidebar", "header"})
+            for (const Qt::Key k : {Qt::Key_Return, Qt::Key_Space}) {
+                QVERIFY(QMetaObject::invokeMethod(m_win, "enterStation", Q_ARG(QVariant, QString::fromLatin1(station))));
+                if (qstrcmp(station, "sidebar") == 0) { QTest::keyClick(m_win, Qt::Key_End); QTest::keyClick(m_win, Qt::Key_Down); }
+                QTest::keyClick(m_win, Qt::Key_Right);
+                QTest::keyClick(m_win, k);
+                QTRY_VERIFY2(types->property("opened").toBool(), station);
+                afterEcho();
+                QVERIFY2(types->property("opened").toBool() && m_sessions->count() == sessions, station);
+                QTest::keyClick(m_win, Qt::Key_Escape);
+                QTRY_VERIFY(!types->property("visible").toBool());
+            }
+        call("focusActivePane");
+        QTRY_VERIFY(terminalHasFocus());
+
+        // Ein eigenes Kürzel; ab Werk gibt es keins.
+        auto *keys = qtmux::HotkeyRegistry::instance();
+        for (const auto &[action, name] : std::initializer_list<std::pair<const char *, const char *>>{{"actHeaderBarKeys", "tbNew"}, {"actStatusBarKeys", "sfSession"}}) {
+            const QString id = QString::fromLatin1(action);
+            QCOMPARE(keys->sequence(id), QString());
+            keys->setBinding(id, QStringLiteral("Ctrl+Alt+Shift+K"));
+            const auto off = qScopeGuard([&] { keys->setBinding(id, QString()); });
+            QTest::keySequence(m_win, binding(id));
+            QTRY_COMPARE(at(), QString::fromLatin1(name));
+            QTest::keyClick(m_win, Qt::Key_Escape);
+            QTRY_VERIFY(terminalHasFocus());
+        }
+
+        // Bei offener Übersicht: dieselben Wege ohne die Seitenleiste, und nichts kommt im verdeckten Terminal an.
+        openOverview();
+        const QString before = snapshot();
+        command(QStringLiteral("Kopfleiste mit"));
+        QTRY_COMPARE(at(), QStringLiteral("tbNew"));
+        typeText(m_win, QStringLiteral("xyz"));
+        QTest::keyClick(m_win, Qt::Key_Right);
+        QCOMPARE(at(), QStringLiteral("tbType"));
+        QTest::keyClick(m_win, Qt::Key_Tab);
+        QTRY_COMPARE(at(), QStringLiteral("sfSession"));
+        typeText(m_win, QStringLiteral("xyz"));
+        QTest::keyClick(m_win, Qt::Key_End);
+        QTest::keyClick(m_win, Qt::Key_Return);                          // das Mehr-Menü, und zurück auf seinen Knopf
+        QObject *menu = foot->property("menu").value<QObject *>();
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::keyClick(m_win, Qt::Key_Escape);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QTRY_COMPARE(at(), QStringLiteral("sfMore"));
+        QTest::keyClick(m_win, Qt::Key_Tab);
+        QTRY_VERIFY(overviewHasFocus());
+        afterEcho();
+        QCOMPARE(snapshot(), before);
+        call("toggleOverview");
+        QTRY_VERIFY(!overviewOpen());
+        QTRY_VERIFY(terminalHasFocus());
+
+        // Ausgeblendet ist die Statusleiste keine Station; der Befehl in der Suche blendet sie ein.
+        m_win->setProperty("statusBarVisible", false);
+        QVERIFY(QMetaObject::invokeMethod(m_win, "enterStation", Q_ARG(QVariant, QStringLiteral("sidebar"))));
+        round.clear();
+        step(Qt::Key_Tab, {});
+        QCOMPARE(round, QStringList{"Terminal"});
+        command(QStringLiteral("Statusleiste mit"));
+        QTRY_COMPARE(at(), QStringLiteral("sfSession"));
+        QVERIFY(prop("statusBarVisible").toBool());
+        QTest::keyClick(m_win, Qt::Key_Escape);
+        QTRY_VERIFY(terminalHasFocus());
+    }
+
     // Der Durchgang von breit nach schmal und zurück: Beide Leisten weichen und kommen wieder (QTMUX-204).
     void bothBarsGiveWayAndComeBack()
     {

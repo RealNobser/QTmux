@@ -391,6 +391,8 @@ set(QT_QML_GENERATE_QMLLS_INI_NO_CMAKE_CALLS ON)
 # Status- und Kopfleiste (QTMUX-204), je Leiste eine eigene Liste: Neue Teile (Mehr-Menüs usw.) kommen
 # in die Liste ihrer Leiste, so treffen sich zwei Zweige hier nicht.
 set(QTMUX_STATUSBAR_QML
+    qml/bars/BarStation.qml
+    qml/bars/BarMenu.qml
     qml/bars/StatusBar.qml
     qml/bars/StatusField.qml
     qml/bars/StatusMenu.qml

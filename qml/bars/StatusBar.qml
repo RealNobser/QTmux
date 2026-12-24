@@ -53,6 +53,37 @@ Rectangle {
     signal broadcastToggleRequested()
     signal themeToggleRequested()
     signal appearanceRequested()
+    signal stationRequested(bool forward)   // Tab: weiter zur Nachbarleiste
+
+    // --- Tastatur und Vorleseprogramm ------------------------------------------------------
+    // Beginnt auf der ersten Meldung, ohne Meldung auf der aktiven Sitzung. Wahr = betreten.
+    function enterStation() {
+        return bar.visible && barStation.enter(barStation.stops().find(i => i.visible
+            && ["ownerWaits", "waiting", "errors", "stalled", "inexact", "summary"].indexOf(i.key) >= 0) || sessionField)
+    }
+    BarStation {
+        id: barStation
+        host: bar
+        more: moreField
+        stops: function() {
+            const out = [sessionField]
+            for (let i = 0; i < fields.count; ++i) out.push(fields.itemAt(i))
+            return out.concat([moreField])
+        }
+        onQuit: bar.sessionRequested()
+        onTabbed: (forward) => bar.stationRequested(forward)
+    }
+    // Steigt eine Meldung, sagt es das Vorleseprogramm, höflich und höchstens alle fünf Sekunden. Nicht beim Start (erst
+    // wenn Main.qml es freigibt; bis dahin gibt es keine Zahlen, also keinen Bezug) und nicht bei verborgener Leiste.
+    property bool announces: false
+    signal announced(string text)
+    onAnnounced: (text) => bar.Accessible.announce(text, Accessible.Polite)
+    RiseAnnouncer {
+        readonly property var order: ["ownerWaits", "errors", "waiting", "stalled", "inexact"]
+        values: bar.announces && bar.visible
+                ? [bar.decisionCount, bar.errorCount, bar.waitingCount, bar.stalledCount, bar.notExactCount] : []
+        onAnnounce: (index) => bar.announced(bar.fieldName(order[index]))
+    }
 
     // Reihenfolge von links nach rechts, wie `barplan::Field`.
     readonly property var keys: ["sessions", "ownerWaits", "waiting", "errors", "stalled", "inexact", "summary",
@@ -166,8 +197,9 @@ Rectangle {
         case "errors":     bar.nextErrorRequested(); break
         case "stalled":    bar.nextStalledRequested(); break
         case "inexact":    bar.restoreReportRequested(); break
-        case "summary":    moreMenu.toggle(false); break
+        case "summary":    moreMenu.toggle(barStation.acting); break
         case "mcp":        bar.mcpToggleRequested(); break
+        case "mcpSettings": bar.mcpSettingsRequested(); break
         case "vault":      bar.vaultRequested(); break
         case "broadcast":  if (!bar.locked) bar.broadcastToggleRequested(); break
         case "design":     bar.themeToggleRequested(); break
@@ -256,6 +288,7 @@ Rectangle {
         id: sessionField
         objectName: "sfSession"
         key: "session"
+        station: barStation
         x: 6
         // Punkt, Abstand und Rand kosten 26; vor dem Verzeichnis stehen noch einmal 12.
         readonly property real room: Math.max(0, (bar.plan.sessionWidth || 0) - 26)
@@ -284,11 +317,13 @@ Rectangle {
         anchors.rightMargin: 6
         spacing: 2
         Repeater {
+            id: fields
             model: bar.keys
             delegate: StatusField {
                 required property string modelData
                 readonly property var planned: bar.plan.fields ? bar.plan.fields[modelData] : null
                 key: modelData
+                station: barStation
                 objectName: "sf" + modelData.charAt(0).toUpperCase() + modelData.substring(1)
                 visible: planned ? planned.inBar : false
                 width: planned ? planned.width : 0
@@ -311,6 +346,7 @@ Rectangle {
             id: moreField
             objectName: "sfMore"
             key: "more"
+            station: barStation
             width: 28
             iconName: "dots-three-bold"
             iconSize: 14
@@ -318,7 +354,8 @@ Rectangle {
             name: qsTr("Alle Anzeigen")
             tip: moreMenu.visible ? "" : name
             Accessible.role: Accessible.ButtonMenu
-            onClicked: moreMenu.toggle(false)
+            Accessible.name: moreMenu.visible ? qsTr("%1, offen").arg(name) : qsTr("%1, zu").arg(name)
+            onClicked: moreMenu.toggle(barStation.acting)
 
             StatusMenu {
                 id: moreMenu

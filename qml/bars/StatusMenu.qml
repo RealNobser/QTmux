@@ -6,41 +6,15 @@ import QTmux
 // Mehr-Menü der Statusleiste (QTMUX-204): ALLE Anzeigen, auch die gerade sichtbaren, dazu der ganze Pfad und die
 // Kodierung. Eine Zeile tut dasselbe wie der Klick auf die Anzeige; Zeilen ohne Klick sind Auskunft. Zähler
 // mit 0 entfallen.
-ThemedMenu {
-    id: root            // nicht „menu“: So heißt schon eine Eigenschaft jedes MenuItem, sie verdeckte die id
-    required property var host          // die StatusBar; `var`, sonst wäre es ein Zyklus der beiden Typen
-    required property Item more         // der Mehr-Knopf
-    property bool byKeyboard: false     // so geöffnet: dann geht der Fokus auf den Knopf zurück
-    property string _chosen             // gewählte Zeile, ausgeführt erst nach dem Schließen
-
+BarMenu {
+    id: root
     title: qsTr("Alle Anzeigen")
-    parent: root.more
-    x: root.more.width - width
     y: -height
     // Höchstens bis zum oberen Fensterrand, sonst schöbe Qt das Menü über die Leiste; darüber hinaus rollt es.
     height: Math.min(implicitHeight, Math.max(60, root.more.Window.height - root.host.height))
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+    onLeaving: root.host.sessionRequested()
 
-    function toggle(keyboard) {
-        if (root.visible) { root.close(); return }
-        root.byKeyboard = keyboard
-        root._chosen = ""
-        root.open()
-        if (keyboard) root.currentIndex = 0
-    }
-    // 🔑 Erst schließen, dann handeln: Solange das Menü offen ist, holt der Wächter in ThemedMenu den Fokus
-    // zurück, und was die Zeile öffnet (Liste, Übersicht), bekäme die Tastatur nicht.
-    onClosed: {
-        const key = root._chosen
-        root._chosen = ""
-        // Was woanders hinführt, nimmt den Fokus selbst mit.
-        const stays = ["", "mcp", "broadcast", "design"].indexOf(key) >= 0
-        if (root.byKeyboard) root.more.forceActiveFocus(Qt.TabFocusReason)
-        else if (stays) root.host.sessionRequested()
-        if (key.length > 0) root.host.act(key)
-    }
-
-    // Zeile mit Klick. Rechts vom Wert ist Platz für einen weiteren Knopf: `rightPadding` größer setzen.
+    // Zeile mit Klick. Rechts vom Wert ist Platz für einen weiteren Knopf: `rightPadding` größer setzen (MCP-Server).
     component ActRow: MenuItem {
         id: row
         property string key
@@ -95,15 +69,12 @@ ThemedMenu {
     component CountRow: ActRow {
         property int count: 0
         visible: count > 0
-        // 🔑 Qt überspringt mit den Pfeiltasten nur, was keinen Tab-Fokus nimmt, nicht was unsichtbar ist.
-        // An `count`, nicht an `visible`: Das ist bei geschlossenem Menü für jede Zeile falsch.
-        activeFocusOnTab: count > 0
         value: String(count)
         strong: true
         iconName: root.host.fieldIcon(key)
         iconColor: root.host.fieldTone(key)
     }
-    // Auskunft: kein Knopf, wird nicht hervorgehoben.
+    // Auskunft: kein Knopf, wird nicht hervorgehoben. Die Pfeiltasten halten trotzdem darauf, damit sie vorgelesen wird.
     component InfoRow: Item {
         id: info
         property string key
@@ -115,6 +86,19 @@ ThemedMenu {
         implicitHeight: 30
         Accessible.role: Accessible.StaticText
         Accessible.name: info.label + ", " + info.value
+        Accessible.focusable: true
+        Keys.onReturnPressed: {}
+        Keys.onEnterPressed: {}
+        Keys.onSpacePressed: {}
+        Rectangle {
+            objectName: "focusRing"
+            visible: info.activeFocus
+            anchors.fill: parent
+            radius: 6
+            color: "transparent"
+            border.width: 2
+            border.color: Theme.accent
+        }
         Text {
             id: infoLabel
             textFormat: Text.PlainText
@@ -192,7 +176,28 @@ ThemedMenu {
     InfoRow { key: "encoding"; label: qsTr("Kodierung"); value: "UTF-8" }
     MenuSeparator {}
     ActRow {
+        id: mcpRow
         key: "mcp"
+        rightPadding: 38
+        Keys.onRightPressed: gear.forceActiveFocus(Qt.TabFocusReason)
+        IconToolButton {
+            id: gear
+            objectName: "mcpGear"
+            keepsFocus: true
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+            anchors.verticalCenter: parent.verticalCenter
+            implicitWidth: 28
+            implicitHeight: 24
+            icon.source: "qrc:/icons/gear.svg"
+            icon.width: 16; icon.height: 16
+            tip: qsTr("Einstellungen zum MCP-Server …")
+            onClicked: root.choose("mcpSettings")
+            Keys.onLeftPressed: mcpRow.forceActiveFocus(Qt.TabFocusReason)
+            Keys.onRightPressed: {}
+            Keys.onReturnPressed: root.choose("mcpSettings")
+            Keys.onEnterPressed: root.choose("mcpSettings")
+        }
         label: qsTr("MCP-Server")
         value: root.host.mcpState === "off" ? qsTr("aus")
              : root.host.mcpState === "lan" ? qsTr("im Netz, :%1").arg(root.host.mcpPort) : qsTr("an, :%1").arg(root.host.mcpPort)

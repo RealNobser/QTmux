@@ -29,8 +29,13 @@ Item {
     property real maxDetailWidth: 0
     readonly property real labelWidth: sfLabel.implicitWidth
     readonly property alias hovered: sfHover.hovered
+    property BarStation station: null   // Tasten der Leiste
     signal clicked()
     signal rightClicked()
+    function trigger() { if (sf.clickable) sf.clicked() }
+    Keys.onPressed: (e) => { e.accepted = sf.station !== null && sf.station.press(sf, e) }
+    Keys.onReleased: (e) => { e.accepted = sf.station !== null && sf.station.released(sf, e) }
+    onVisibleChanged: if (!visible && activeFocus && station) station.lost()
 
     implicitWidth: sfRow.implicitWidth + 14
     implicitHeight: 26
@@ -39,7 +44,8 @@ Item {
     Accessible.name: sf.name
     Accessible.checkable: sf.toggles
     Accessible.checked: sf.on
-    Accessible.onPressAction: if (sf.clickable) sf.clicked()
+    Accessible.focusable: true
+    Accessible.onPressAction: sf.trigger()
     Accessible.onToggleAction: if (sf.clickable) sf.clicked()
 
     Rectangle {
@@ -48,6 +54,17 @@ Item {
         anchors.bottomMargin: 3
         radius: 4
         color: (sfHover.hovered && sf.clickable) ? Theme.sidebarHover : "transparent"
+    }
+    Rectangle {                             // nur mit der Tastatur: Ein Klick gibt nie Fokus
+        objectName: "focusRing"
+        visible: sf.activeFocus
+        anchors.fill: parent
+        anchors.topMargin: 3
+        anchors.bottomMargin: 3
+        radius: 4
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.accent
     }
     Row {
         id: sfRow

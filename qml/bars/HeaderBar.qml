@@ -51,6 +51,29 @@ ToolBar {
     signal settingsRequested()
     signal aboutRequested()
     signal leaveRequested()             // die Tastatur gehört wieder dem Terminal
+    signal stationRequested(bool forward)   // Tab: weiter zur Nachbarleiste
+
+    // --- Tastatur --------------------------------------------------------------------------
+    // Beginnt bei „Neue Session“. Das offene Suchfeld ist kein Halt: Dort gehören die Pfeile dem Text, und es hat
+    // sein eigenes Kürzel; als Knopf ist es einer.
+    function enterStation() { return bar.visible && barStation.enter(null) }
+    BarStation {
+        id: barStation
+        host: bar
+        more: moreBtn
+        end: updateHint
+        stops: function() {
+            const out = []
+            for (let i = 0; i < buttons.children.length; ++i) {
+                const c = buttons.children[i]
+                if (c === searchSlot) out.push(searchKnob)
+                else if (c.trigger) out.push(c)
+            }
+            return out.concat([updateHint, updateHint.dismissButton])
+        }
+        onQuit: bar.leaveRequested()
+        onTabbed: (forward) => bar.stationRequested(forward)
+    }
 
     // --- Befehlssuche ----------------------------------------------------------------------
     readonly property bool paletteOpen: cmdPopup.visible
@@ -168,7 +191,13 @@ ToolBar {
         visible: btn.key.length === 0 || bar.shows(btn.key)
         enabled: bar.buttonEnabled(btn.key)
         tip: bar.buttonName(btn.key)
+        // Ein Schalter sagt auch, dass er aus ist; das Aussehen sagt es einem Vorleseprogramm nicht.
+        Accessible.name: ["vault", "broadcast", "mcp"].indexOf(btn.key) >= 0 ? bar.buttonSpoken(btn.key) : btn.tip
         onClicked: if (btn.key.length > 0) bar.act(btn.key)
+        function trigger() { btn.clicked() }
+        Keys.onPressed: (e) => { e.accepted = barStation.press(btn, e) }
+        Keys.onReleased: (e) => { e.accepted = barStation.released(btn, e) }
+        onVisibleChanged: if (!visible && activeFocus) barStation.lost()
         Rectangle {                         // eingeschaltet: nicht nur an der Farbe zu sehen
             objectName: "activeStroke"
             visible: btn.active
@@ -260,6 +289,7 @@ ToolBar {
             Layout.fillWidth: true
             Layout.fillHeight: true
             BarButton {
+                id: searchKnob
                 objectName: "tbSearch"
                 visible: bar.searchAsButton
                 anchors.centerIn: parent
@@ -316,14 +346,7 @@ ToolBar {
                 : qsTr("Weitere Knöpfe, darin aktiv: %1").arg(inside.map(k => bar.buttonName(k).replace(/ …$/, "")).join(", "))
             Accessible.role: Accessible.ButtonMenu
             Accessible.name: moreMenu.visible ? qsTr("%1, offen").arg(fullName) : qsTr("%1, zu").arg(fullName)
-            onClicked: moreMenu.toggle(false)
-            Keys.onReturnPressed: moreMenu.toggle(true)
-            Keys.onEnterPressed: moreMenu.toggle(true)
-            Keys.onSpacePressed: moreMenu.toggle(true)
-            Keys.onEscapePressed: bar.leaveRequested()
-            // Verschwindet er mit dem Fokus, weil das Fenster breit wird, gehört die Tastatur dem Terminal.
-            // (Qt lässt den Fokus sonst auf dem unsichtbaren Knopf liegen.)
-            onVisibleChanged: if (!visible && activeFocus) bar.leaveRequested()
+            onClicked: moreMenu.toggle(barStation.acting)
             Rectangle {
                 objectName: "moreDot"
                 visible: moreBtn.dot !== "none"
@@ -608,6 +631,8 @@ ToolBar {
     // abschaltbare Statusleiste), nie über dem Terminal, schiebt nichts weg.
     UpdateHint {
         id: updateHint
+        objectName: "updateHint"
+        station: barStation
         form: bar.plan.hint === "short" || bar.plan.hint === "icon" ? bar.plan.hint : "full"
         anchors.right: parent.right
         anchors.rightMargin: 8

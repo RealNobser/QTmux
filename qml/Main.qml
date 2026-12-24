@@ -872,6 +872,8 @@ ApplicationWindow {
         case "actResetInput":     return qsTr("Terminal-Eingabe zurücksetzen")
         case "actToggleTheme":    return qsTr("Design umschalten")
         case "actOverview":       return qsTr("Übersicht")
+        case "actHeaderBarKeys":  return qsTr("Kopfleiste mit der Tastatur bedienen")
+        case "actStatusBarKeys":  return qsTr("Statusleiste mit der Tastatur bedienen")
         case "actSettings":       return qsTr("Einstellungen")
         case "actAbout":          return qsTr("Über QTmux")
         case "actQuit":           return qsTr("Beenden")
@@ -1807,7 +1809,11 @@ ApplicationWindow {
     Connections { target: windows; function onCountChanged() { autosaveSoon.restart() } }
     Connections { target: sessions; function onCountChanged() { autosaveSoon.restart() } }
     onWindowsRevisionChanged: autosaveSoon.restart()
-    on_StartingChanged: if (!window._starting) { autosaveSoon.restart(); window.refreshRestoreReport() }
+    on_StartingChanged: if (!window._starting) {
+        autosaveSoon.restart()
+        window.refreshRestoreReport()
+        Qt.callLater(() => { window.announcesRises = true })
+    }
 
     // Persistierbaren Baum bauen: Blatt {paneId, cfg}; Scrollback je Pane sichern
     // (`withHistory` false = nur die Struktur, für das laufende Speichern).
@@ -2743,6 +2749,8 @@ ApplicationWindow {
         onBroadcastToggleRequested: window.broadcastInput = !window.broadcastInput
         onThemeToggleRequested: Theme.toggle()
         onAppearanceRequested: prefs.open("erscheinungsbild")
+        announces: window.announcesRises
+        onStationRequested: (forward) => window.nextStation("status", forward)
     }
 
     header: HeaderBar {
@@ -2774,7 +2782,39 @@ ApplicationWindow {
         onSettingsRequested: prefs.open()
         onAboutRequested: aboutDialog.open()
         onLeaveRequested: window.focusActivePane()
+        onStationRequested: (forward) => window.nextStation("header", forward)
     }
+    // --- Leisten mit der Tastatur (QTMUX-204) ---
+    // Tab geht Kopfleiste, Seitenleiste, Statusleiste, dann ins Terminal; was fehlt, wird übersprungen. Bei offener
+    // Übersicht steht sie an der Stelle des Terminals, und die Seitenleiste ist keine Station.
+    readonly property var stations: ["header", "sidebar", "status"]
+    function enterStation(name) {
+        return name === "header" ? headerBar.enterStation()
+             : name === "status" ? statusBar.enterStation() : !window.overviewVisible && sidebar.enterNavigation()
+    }
+    function nextStation(from, forward) {
+        const step = forward ? 1 : -1
+        for (let i = window.stations.indexOf(from) + step; i >= 0 && i < window.stations.length; i += step)
+            if (window.enterStation(window.stations[i])) return
+        window.focusActivePane()
+    }
+    // Ab Werk ohne Kürzel: Die F-Tasten gehören dem Terminal.
+    Action {
+        id: actHeaderBarKeys
+        text: qsTr("Kopfleiste mit der Tastatur bedienen")
+        shortcut: Hotkeys.bindings["actHeaderBarKeys"]
+        enabled: !prefs.capturing
+        onTriggered: window.enterStation("header")
+    }
+    Action {
+        id: actStatusBarKeys
+        text: qsTr("Statusleiste mit der Tastatur bedienen")
+        shortcut: Hotkeys.bindings["actStatusBarKeys"]
+        enabled: !prefs.capturing && window.statusBarVisible
+        onTriggered: window.enterStation("status")
+    }
+    // Erst nach dem Wiederherstellen, einen Durchlauf später: Was dann schon dasteht, ist nicht gestiegen.
+    property bool announcesRises: false
 
     // Befehlspalette: feste Aktionen + je offener Session ein „Wechseln zu: …".
     // Kürzel-Anzeige der Palette: an die LIVE-Belegung (Hotkeys.bindings)
@@ -2852,7 +2892,11 @@ ApplicationWindow {
                   if (d.length === 0) { window.notifyToast(qsTr("Diese Session hat kein Arbeitsverzeichnis.")); return }
                   App.copyToClipboard(d); window.notifyToast(qsTr("Pfad kopiert: %1").arg(d)) } },
             // QTMUX-168: Köpfe und Kacheln ohne Maus.
+            { safe: true, title: qsTr("Kopfleiste mit der Tastatur bedienen"), sub: window.paletteKeys("actHeaderBarKeys"), icon: "terminal-window",
+              run: function(){ window.enterStation("header") } },
             { title: qsTr("Seitenleiste mit der Tastatur bedienen"), sub: "", icon: "terminal-window", run: function(){ sidebar.enterNavigation() } },
+            { safe: true, title: qsTr("Statusleiste mit der Tastatur bedienen"), sub: window.paletteKeys("actStatusBarKeys"), icon: "terminal-window",
+              run: function(){ if (!window.statusBarVisible) window.statusBarVisible = true; window.enterStation("status") } },
             // QTMUX-166: Tastaturweg zum Wiederherstellungsbericht.
             { title: qsTr("Wiederherstellungsbericht zeigen"), sub: "", icon: "info", run: function(){ window.showRestoreReport() } },
             // QTMUX-167/172: dieselben Wege wie im Menü.
@@ -3240,6 +3284,7 @@ ApplicationWindow {
             onGroupToggleRequested: (name) => window.toggleGroupCollapsed(name)
             onGroupMenuRequested: (name) => { groupMenu.groupName = name; window.popupSidebarMenu(groupMenu) }
             onNavigationLeft: window.focusActivePane()
+            onStationRequested: (forward) => window.nextStation("sidebar", forward)
             onGroupMoveRequested: (name, row) => window.moveGroupToRow(name, row)
             // P1: Ein Klick zeigt gezielt dieses Fenster; die Übersicht geht vorher zu.
             onWindowActivated: (row) => { window.leaveOverview(); window.loadWindowRow(row); window.focusActivePane() }
@@ -4161,7 +4206,7 @@ ApplicationWindow {
         active: window.overviewVisible
         stillOpen: function() { return window.overviewVisible }
         overlay: window.Overlay.overlay
-        allowed: [headerBar.searchField, headerBar.moreButton, appMenuBar]
+        allowed: [headerBar, statusBar, appMenuBar]     // Knöpfe und Anzeigen nehmen den Fokus nur mit der Tastatur
         target: overviewLoader.item
     }
     Action {

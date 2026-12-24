@@ -138,10 +138,12 @@ public:
             const QMetaMethod &m = m_signals.at(id);
             QString t = QString::fromLatin1(m.name().chopped(9));   // ohne „Requested“
             if (m.parameterCount() > 0 && m.parameterMetaType(0).id() == QMetaType::Int) t += u' ' + QString::number(*static_cast<int *>(args[1]));
+            if (m.parameterCount() > 0 && m.parameterMetaType(0).id() == QMetaType::Bool) t += *static_cast<bool *>(args[1]) ? u" vor" : u" zurück";
             m_log << t;
             return -1;
         }
         QStringList take() { return std::exchange(m_log, {}); }
+        QStringList log() const { return m_log; }          // für QTRY_COMPARE, das zweimal fragt
         int count() const { return int(m_signals.size()); }
     };
 

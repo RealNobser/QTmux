@@ -29,6 +29,16 @@ ToolButton {
         color: tb.down ? Theme.sidebarSelected
              : tb.hovered ? Theme.sidebarHover : "transparent"
     }
+    // Nur mit der Tastatur zu erreichen, also zeigt der Ring immer Tastaturfokus.
+    Rectangle {
+        objectName: "focusRing"
+        visible: tb.keepsFocus && tb.activeFocus
+        anchors.fill: parent
+        radius: 6
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.accent
+    }
     ToolTip.visible: hovered && tip.length > 0
     ToolTip.delay: 600
     ToolTip.text: tip
