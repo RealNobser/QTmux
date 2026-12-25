@@ -10682,6 +10682,144 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
     </message>
 </context>
 <context>
+    <name>qtmux::savedview</name>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="73"/>
+        <location filename="../src/core/SavedView.cpp" line="158"/>
+        <source>Das Feld „%1“ hat einen unzulässigen Wert.</source>
+        <translation>Das Feld „%1“ hat einen unzulässigen Wert.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="78"/>
+        <source>Zu viele Einträge in „%1“ (%2, erlaubt sind %3).</source>
+        <translation>Zu viele Einträge in „%1“ (%2, erlaubt sind %3).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="83"/>
+        <source>Die Sicht ist zu tief verschachtelt.</source>
+        <translation>Die Sicht ist zu tief verschachtelt.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="147"/>
+        <source>Das Feld „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).</source>
+        <translation>Das Feld „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="150"/>
+        <source>Das Feld „%1“ enthält einen Zeilenumbruch oder ein anderes Steuer-, Format- oder Richtungszeichen.</source>
+        <translation>Das Feld „%1“ enthält einen Zeilenumbruch oder ein anderes Steuer-, Format- oder Richtungszeichen.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="177"/>
+        <source>Der Verlauf dieses Bereichs ist zu groß (erlaubt sind %1 MB).</source>
+        <translation>Der Verlauf dieses Bereichs ist zu groß (erlaubt sind %1 MB).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="222"/>
+        <source>Diese Einstellung gehört nicht zu einer Sicht.</source>
+        <translation>Diese Einstellung gehört nicht zu einer Sicht.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="280"/>
+        <source>Die Sitzung „%1“ steht doppelt in der Sicht.</source>
+        <translation>Die Sitzung „%1“ steht doppelt in der Sicht.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="601"/>
+        <source>Die Sicht braucht einen Namen.</source>
+        <translation>Die Sicht braucht einen Namen.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="603"/>
+        <source>Der Name ist zu lang (%1 Zeichen, erlaubt sind %2).</source>
+        <translation>Der Name ist zu lang (%1 Zeichen, erlaubt sind %2).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="606"/>
+        <source>Der Name enthält Steuer-, Format- oder Richtungszeichen.</source>
+        <translation>Der Name enthält Steuer-, Format- oder Richtungszeichen.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="678"/>
+        <location filename="../src/core/SavedView.cpp" line="691"/>
+        <source>Die Sicht ist zu groß (%1 MB, erlaubt sind %2 MB).</source>
+        <translation>Die Sicht ist zu groß (%1 MB, erlaubt sind %2 MB).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="696"/>
+        <source>Die Datei ist leer.</source>
+        <translation>Die Datei ist leer.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="706"/>
+        <source>Die Datei ist kein lesbares JSON-Objekt.</source>
+        <translation>Die Datei ist kein lesbares JSON-Objekt.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="711"/>
+        <source>Die Datei ist keine gespeicherte Sicht von QTmux.</source>
+        <translation>Die Datei ist keine gespeicherte Sicht von QTmux.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="716"/>
+        <source>Die Fassung der Sicht ist ungültig.</source>
+        <translation>Die Fassung der Sicht ist ungültig.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="721"/>
+        <source>Die Sicht stammt aus einer neueren QTmux-Fassung (Format %1, bekannt ist %2).</source>
+        <translation>Die Sicht stammt aus einer neueren QTmux-Fassung (Format %1, bekannt ist %2).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="42"/>
+        <source>Der Dateiname ist nicht der einer gespeicherten Sicht.</source>
+        <translation>Der Dateiname ist nicht der einer gespeicherten Sicht.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="45"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="148"/>
+        <source>Diese Sicht gibt es nicht mehr.</source>
+        <translation>Diese Sicht gibt es nicht mehr.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="48"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="151"/>
+        <source>An der Stelle der Sicht liegt keine gewöhnliche Datei.</source>
+        <translation>An der Stelle der Sicht liegt keine gewöhnliche Datei.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="55"/>
+        <source>In der Datei steht eine andere Kennung als in ihrem Namen.</source>
+        <translation>In der Datei steht eine andere Kennung als in ihrem Namen.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="92"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="98"/>
+        <source>Die Kennung der Sicht ist ungültig.</source>
+        <translation>Die Kennung der Sicht ist ungültig.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="109"/>
+        <source>Es sind schon %1 Sichten gespeichert. Löschen Sie zuerst eine.</source>
+        <translation>Es sind schon %1 Sichten gespeichert. Löschen Sie zuerst eine.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="116"/>
+        <source>Die Sicht ließ sich nicht speichern: %1</source>
+        <translation>Die Sicht ließ sich nicht speichern: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="138"/>
+        <source>Ein Teil dieser Sicht lässt sich nicht lesen und ginge beim Umbenennen verloren. Die Datei bleibt, wie sie ist.</source>
+        <translation>Ein Teil dieser Sicht lässt sich nicht lesen und ginge beim Umbenennen verloren. Die Datei bleibt, wie sie ist.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="154"/>
+        <source>Die Sicht ließ sich nicht löschen: %1</source>
+        <translation>Die Sicht ließ sich nicht löschen: %1</translation>
+    </message>
+</context>
+<context>
     <name>qtmux::taskbook</name>
     <message>
         <location filename="../src/core/TaskBook.cpp" line="54"/>

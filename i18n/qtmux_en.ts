@@ -10657,6 +10657,144 @@ Click: stop MCP server · Right-click: settings</translation>
     </message>
 </context>
 <context>
+    <name>qtmux::savedview</name>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="73"/>
+        <location filename="../src/core/SavedView.cpp" line="158"/>
+        <source>Das Feld „%1“ hat einen unzulässigen Wert.</source>
+        <translation>Field “%1” has a value that is not allowed.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="78"/>
+        <source>Zu viele Einträge in „%1“ (%2, erlaubt sind %3).</source>
+        <translation>Too many entries in “%1” (%2, the limit is %3).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="83"/>
+        <source>Die Sicht ist zu tief verschachtelt.</source>
+        <translation>The view is nested too deeply.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="147"/>
+        <source>Das Feld „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).</source>
+        <translation>Field “%1” is too long (%2 characters, the limit is %3).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="150"/>
+        <source>Das Feld „%1“ enthält einen Zeilenumbruch oder ein anderes Steuer-, Format- oder Richtungszeichen.</source>
+        <translation>Field “%1” contains a line break or another control, format or direction character.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="177"/>
+        <source>Der Verlauf dieses Bereichs ist zu groß (erlaubt sind %1 MB).</source>
+        <translation>The history of this pane is too large (the limit is %1 MB).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="222"/>
+        <source>Diese Einstellung gehört nicht zu einer Sicht.</source>
+        <translation>This setting is not part of a view.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="280"/>
+        <source>Die Sitzung „%1“ steht doppelt in der Sicht.</source>
+        <translation>Session “%1” appears twice in the view.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="601"/>
+        <source>Die Sicht braucht einen Namen.</source>
+        <translation>The view needs a name.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="603"/>
+        <source>Der Name ist zu lang (%1 Zeichen, erlaubt sind %2).</source>
+        <translation>The name is too long (%1 characters, the limit is %2).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="606"/>
+        <source>Der Name enthält Steuer-, Format- oder Richtungszeichen.</source>
+        <translation>The name contains control, format or direction characters.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="678"/>
+        <location filename="../src/core/SavedView.cpp" line="691"/>
+        <source>Die Sicht ist zu groß (%1 MB, erlaubt sind %2 MB).</source>
+        <translation>The view is too large (%1 MB, the limit is %2 MB).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="696"/>
+        <source>Die Datei ist leer.</source>
+        <translation>The file is empty.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="706"/>
+        <source>Die Datei ist kein lesbares JSON-Objekt.</source>
+        <translation>The file is not a readable JSON object.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="711"/>
+        <source>Die Datei ist keine gespeicherte Sicht von QTmux.</source>
+        <translation>The file is not a view saved by QTmux.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="716"/>
+        <source>Die Fassung der Sicht ist ungültig.</source>
+        <translation>The version of the view is not valid.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="721"/>
+        <source>Die Sicht stammt aus einer neueren QTmux-Fassung (Format %1, bekannt ist %2).</source>
+        <translation>The view comes from a newer version of QTmux (format %1, known is %2).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="42"/>
+        <source>Der Dateiname ist nicht der einer gespeicherten Sicht.</source>
+        <translation>The file name is not that of a saved view.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="45"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="148"/>
+        <source>Diese Sicht gibt es nicht mehr.</source>
+        <translation>This view no longer exists.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="48"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="151"/>
+        <source>An der Stelle der Sicht liegt keine gewöhnliche Datei.</source>
+        <translation>There is no regular file where the view should be.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="55"/>
+        <source>In der Datei steht eine andere Kennung als in ihrem Namen.</source>
+        <translation>The identifier inside the file differs from the one in its name.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="92"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="98"/>
+        <source>Die Kennung der Sicht ist ungültig.</source>
+        <translation>The identifier of the view is not valid.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="109"/>
+        <source>Es sind schon %1 Sichten gespeichert. Löschen Sie zuerst eine.</source>
+        <translation>%1 views are already saved. Delete one first.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="116"/>
+        <source>Die Sicht ließ sich nicht speichern: %1</source>
+        <translation>The view could not be saved: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="138"/>
+        <source>Ein Teil dieser Sicht lässt sich nicht lesen und ginge beim Umbenennen verloren. Die Datei bleibt, wie sie ist.</source>
+        <translation>Part of this view cannot be read and would be lost by renaming it. The file stays as it is.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="154"/>
+        <source>Die Sicht ließ sich nicht löschen: %1</source>
+        <translation>The view could not be deleted: %1</translation>
+    </message>
+</context>
+<context>
     <name>qtmux::taskbook</name>
     <message>
         <location filename="../src/core/TaskBook.cpp" line="54"/>
