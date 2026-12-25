@@ -17,7 +17,7 @@ struct StoreResult {
         Unreadable,      ///< zu groß oder nicht zu öffnen
         BadContent,      ///< `view` sagt, was daran nicht stimmt
         WrongId,         ///< in der Datei steht eine andere Kennung als im Namen
-        PartlyReadable,  ///< Umbenennen schriebe die Datei neu und verlöre, was `view.omitted` nennt
+        PartlyReadable,  ///< Umbenennen schriebe nicht alles zurück; `view.omitted` nennt, was verloren ginge
         TooManyViews,
         BadRequest,      ///< unzulässiger Name oder eine Sicht, die sich nicht schreiben lässt
         WriteFailed
@@ -65,7 +65,8 @@ public:
     /// Legt an oder ersetzt die lesbare Sicht mit derselben Kennung. Atomar, nur für den Benutzer lesbar. Was dabei
     /// wegfiel, steht auch bei Erfolg in `view.omitted`.
     StoreResult save(const SavedView &view) const;
-    /// Ändert nur den Namen. Eine Datei, aus der beim Lesen etwas wegfiel, bleibt, wie sie ist.
+    /// Ändert nur den Namen. Fiele beim Lesen oder beim Schreiben etwas weg, etwa ein Verlauf, weil die Datei mit dem
+    /// längeren Namen zu groß wird, bleibt sie, wie sie ist: `PartlyReadable`.
     StoreResult rename(const QString &id, const QString &name) const;
     /// Löscht genau diese Datei (`ViewInfo::fileName`), auch eine nicht lesbare; ein Verzeichnis nie.
     StoreResult remove(const QString &fileName) const;
@@ -73,6 +74,8 @@ public:
 private:
     QString pathOf(const QString &fileName) const;
     StoreResult read(const QString &fileName, SavedView *out) const;
+    /// `json` und `written` stammen aus `toJson` der Sicht `id`.
+    StoreResult write(const QString &id, const QByteArray &json, const Result &written) const;
 
     QString m_folder;
 };

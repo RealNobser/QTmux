@@ -99,9 +99,13 @@ StoreResult SavedViewStore::save(const SavedView &view) const
     QByteArray json;
     const Result written = toJson(view, &json);
     if (!written.ok()) return failure(E::BadRequest, written.message, written);
+    return write(view.id, json, written);
+}
 
+StoreResult SavedViewStore::write(const QString &id, const QByteArray &json, const Result &written) const
+{
     // Ersetzt wird nur, was sich als genau diese Sicht lesen lässt.
-    const QString fileName = fileNameFor(view.id);
+    const QString fileName = fileNameFor(id);
     SavedView old;
     const StoreResult before = read(fileName, &old);
     if (before.error == E::NotFound) {
@@ -138,7 +142,13 @@ StoreResult SavedViewStore::rename(const QString &id, const QString &name) const
         return failure(E::PartlyReadable, QCoreApplication::translate("qtmux::savedview", "Ein Teil dieser Sicht lässt sich nicht lesen und ginge beim "
                                                                                         "Umbenennen verloren. Die Datei bleibt, wie sie ist."), r.view);
     v.name = name.trimmed();
-    return save(v);
+    QByteArray json;
+    const Result written = toJson(v, &json);
+    if (!written.ok()) return failure(E::BadRequest, written.message, written);
+    if (!written.omitted.isEmpty())
+        return failure(E::PartlyReadable, QCoreApplication::translate("qtmux::savedview", "Mit diesem Namen wird die Sicht zu groß, und ein Verlauf ginge "
+                                                                                        "verloren. Wählen Sie einen kürzeren Namen."), written);
+    return write(id, json, written);
 }
 
 StoreResult SavedViewStore::remove(const QString &fileName) const

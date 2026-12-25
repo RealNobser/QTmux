@@ -194,6 +194,48 @@ private slots:
         QCOMPARE(readAll(file(1)), content);
     }
 
+    void renameDoesNotDropAHistory()
+    {
+        // Eine Datei genau an der Grenze: Ein Zeichen mehr im Namen passt nicht mehr hinein.
+        SavedView v = sample(1);
+        SavedWindow &w = v.windows[0];
+        const SessionEntry first = w.sessions[0];
+        w.sessions.clear();
+        QList<Layout> panes;
+        for (int i = 0; i < 6; ++i) {
+            w.sessions << first;
+            w.sessions.last().uid = uid(500 + i);
+            w.sessions.last().history = QByteArray(limits::kMaxHistoryBytes - 3000, 'x');
+            panes << Layout::pane(i);
+        }
+        w.name = QStringLiteral("n");
+        w.layout.leaf = -1;
+        w.layout.children = panes;
+        const qsizetype gap = limits::kMaxFileBytes - json(v).size();
+        QVERIFY(gap > 0 && gap / 4 * 3 / 6 < 3000);
+        for (int i = 0; i < 6; ++i) w.sessions[i].history.append(QByteArray(gap / 24 * 3, 'x'));
+        w.name.append(QString(gap % 24, QLatin1Char('n')));
+        const SavedViewStore store(folder());
+        const StoreResult saved = store.save(v);
+        QVERIFY2(saved.ok(), qPrintable(saved.message));
+        QVERIFY(saved.view.omitted.isEmpty());
+        const QByteArray content = readAll(file(1));
+        QCOMPARE(content.size(), limits::kMaxFileBytes);
+
+        const StoreResult longer = store.rename(uid(1), QStringLiteral("Sicht2"));
+        QCOMPARE(longer.error, SE::PartlyReadable);
+        QVERIFY(!longer.message.isEmpty());
+        QCOMPARE(longer.view.omitted.size(), 1);
+        QCOMPARE(longer.view.omitted[0].what, Omission::What::History);
+        QVERIFY(readAll(file(1)) == content);
+
+        QVERIFY(store.rename(uid(1), QStringLiteral("Titel")).ok());   // gleich lang
+        SavedView back;
+        QVERIFY(store.load(uid(1), &back).ok());
+        v.name = QStringLiteral("Titel");
+        QVERIFY(back == v);
+    }
+
     void noNameLeavesTheFolder()
     {
         const SavedViewStore store(folder());

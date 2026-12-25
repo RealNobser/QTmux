@@ -10782,13 +10782,13 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
     </message>
     <message>
         <location filename="../src/core/SavedViewStore.cpp" line="45"/>
-        <location filename="../src/core/SavedViewStore.cpp" line="148"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="158"/>
         <source>Diese Sicht gibt es nicht mehr.</source>
         <translation>Diese Sicht gibt es nicht mehr.</translation>
     </message>
     <message>
         <location filename="../src/core/SavedViewStore.cpp" line="48"/>
-        <location filename="../src/core/SavedViewStore.cpp" line="151"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="161"/>
         <source>An der Stelle der Sicht liegt keine gewöhnliche Datei.</source>
         <translation>An der Stelle der Sicht liegt keine gewöhnliche Datei.</translation>
     </message>
@@ -10804,22 +10804,27 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation>Die Kennung der Sicht ist ungültig.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewStore.cpp" line="109"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="113"/>
         <source>Es sind schon %1 Sichten gespeichert. Löschen Sie zuerst eine.</source>
         <translation>Es sind schon %1 Sichten gespeichert. Löschen Sie zuerst eine.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewStore.cpp" line="116"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="120"/>
         <source>Die Sicht ließ sich nicht speichern: %1</source>
         <translation>Die Sicht ließ sich nicht speichern: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewStore.cpp" line="138"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="142"/>
         <source>Ein Teil dieser Sicht lässt sich nicht lesen und ginge beim Umbenennen verloren. Die Datei bleibt, wie sie ist.</source>
         <translation>Ein Teil dieser Sicht lässt sich nicht lesen und ginge beim Umbenennen verloren. Die Datei bleibt, wie sie ist.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewStore.cpp" line="154"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="149"/>
+        <source>Mit diesem Namen wird die Sicht zu groß, und ein Verlauf ginge verloren. Wählen Sie einen kürzeren Namen.</source>
+        <translation>Mit diesem Namen wird die Sicht zu groß, und ein Verlauf ginge verloren. Wählen Sie einen kürzeren Namen.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="164"/>
         <source>Die Sicht ließ sich nicht löschen: %1</source>
         <translation>Die Sicht ließ sich nicht löschen: %1</translation>
     </message>

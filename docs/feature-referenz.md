@@ -2343,7 +2343,8 @@ ruft ihn auf, und das Speichern und Wiederherstellen beim Neustart ist unveränd
 - **Ablage** (`core/SavedViewStore`): Ordner `views` neben `hierarchy.json`, je Profil. Der Dateiname kommt nur aus der
   Kennung, Verweise werden nicht verfolgt, geschrieben wird atomar und nur für den Benutzer lesbar. Eine unlesbare
   Datei steht mit Grund in der Liste und wird weder überschrieben noch umbenannt; gelöscht nur, wenn genau sie gemeint
-  ist. Auflisten liest jede Datei ganz.
+  ist. Umbenennen schreibt nur, wenn dabei nichts wegfällt: Würde die Datei mit dem neuen Namen zu groß, bleibt sie
+  unverändert, und der Grund wird genannt. Auflisten liest jede Datei ganz.
 
 ### Online-Update (gemeinsamer Ablauf seit 1.10.0; QTMUX-125, Vertrag V2)
 
