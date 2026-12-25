@@ -194,6 +194,39 @@ private slots:
         QCOMPARE(readAll(file(1)), content);
     }
 
+    void saveNamesTheHistoryItDropped()
+    {
+        // Sieben große Verläufe sind einer zu viel; der dritte ist der größte.
+        SavedView v = sample(1);
+        SavedWindow &w = v.windows[0];
+        w.name = QStringLiteral("Fenster");
+        const SessionEntry first = w.sessions[0];
+        w.sessions.clear();
+        QList<Layout> panes;
+        for (int i = 0; i < 7; ++i) {
+            w.sessions << first;
+            w.sessions.last().uid = uid(500 + i);
+            w.sessions.last().history = QByteArray(limits::kMaxHistoryBytes - (i == 2 ? 0 : 3000), 'x');
+            panes << Layout::pane(i);
+        }
+        w.layout.leaf = -1;
+        w.layout.children = panes;
+        const SavedViewStore store(folder());
+        const StoreResult saved = store.save(v);
+        QVERIFY2(saved.ok(), qPrintable(saved.message));
+        QCOMPARE(saved.view.omitted.size(), 1);
+        QCOMPARE(saved.view.omitted[0].what, Omission::What::History);
+        QCOMPARE(saved.view.omitted[0].key, uid(502));
+        QCOMPARE(saved.view.omitted[0].window, QStringLiteral("Fenster"));
+        QVERIFY(!saved.view.omitted[0].message.isEmpty());
+
+        // Auf der Platte fehlt genau dieser Verlauf.
+        SavedView back;
+        QVERIFY(store.load(uid(1), &back).ok());
+        w.sessions[2].history.clear();
+        QVERIFY(back == v);
+    }
+
     void renameDoesNotDropAHistory()
     {
         // Eine Datei genau an der Grenze: Ein Zeichen mehr im Namen passt nicht mehr hinein.

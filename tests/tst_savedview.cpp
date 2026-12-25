@@ -237,7 +237,8 @@ private slots:
         QVERIFY(s);
         QCOMPARE(sessionToConfig(*s), config);
 #endif
-        for (const SessionEntry &e : full().windows.first().sessions) {
+        const SavedView v = full();   // benannt: Die Schleife hielte nur eine Referenz in den Rückgabewert
+        for (const SessionEntry &e : v.windows.first().sessions) {
             SessionEntry plain = e;   // Zugehörigkeit und Verlauf stehen nicht in sessionConfig
             plain.node.reset();
             plain.role = hierarchy::Role::None;
