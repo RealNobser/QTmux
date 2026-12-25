@@ -3,6 +3,7 @@
 
 #include "FamilySetup.h"
 #include "HierarchyStore.h"
+#include "OwnSettings.h"
 #include "TaskBookStore.h"
 
 /// Handgriffe an der Familien-Ebene (QTMUX-170, G3): anlegen, umbenennen, Projekt zuordnen mit
@@ -50,6 +51,9 @@ class TestFamilySetup : public QObject {
     };
 
 private slots:
+    void initTestCase() { QVERIFY(qtmux_test::useOwnSettings(QStringLiteral("familysetup"))); }
+    void init() { QSettings().clear(); }
+
     void createAndRename()
     {
         Rig rig;
@@ -78,19 +82,24 @@ private slots:
     void theFirstFamilyEnforces()
     {
         const auto level = [] { return QSettings().value(QLatin1String(roleaudit::kSettingKey)).toString(); };
-        const auto clear = [] { QSettings().remove(QLatin1String(roleaudit::kSettingKey)); };
-        const auto cleanup = qScopeGuard(clear);
         for (const bool whole : {false, true}) {
-            clear();
+            QSettings().clear();
             Rig rig;
             rig.store.setSwitchableForTest(true);
             QVERIFY(rig.setup.createFamily("Dritte").value("ok").toBool());   // Aufbau vorhanden
+            QVERIFY(rig.setup.renameFamily("F2", "Umbenannt").value("ok").toBool());
             QCOMPARE(level(), QString());
             QVERIFY(rig.store.commit({}));
             const QVariantMap r = whole ? rig.setup.applyFamily({}, "Neu", {}, rig.setup.planFamily({}, {}).value("confirm").toString()) : rig.setup.createFamily("Neu");
             QVERIFY2(r.value("ok").toBool(), qPrintable(r.value("error").toString()));
             QCOMPARE(level(), QStringLiteral("enforce"));
             QCOMPARE(rig.store.checkMode(), roleaudit::Mode::Enforce);
+            // Umbenennen ist auch bei der einzigen Familie kein neuer Aufbau.
+            QSettings().clear();
+            rig.store.reloadSettings();
+            QVERIFY(rig.setup.renameFamily(r.value("familyId").toString(), "Anders").value("ok").toBool());
+            QCOMPARE(level(), QString());
+            QCOMPARE(rig.store.checkMode(), roleaudit::Mode::Log);
         }
     }
 

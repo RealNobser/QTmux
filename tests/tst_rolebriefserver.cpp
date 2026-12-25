@@ -13,6 +13,7 @@
 #include "ITerminalBackend.h"
 #include "McpHttp.h"
 #include "McpServer.h"
+#include "OwnSettings.h"
 #include "RoleBrief.h"
 #include "Session.h"
 #include "SessionModel.h"
@@ -188,6 +189,8 @@ class TestRoleBriefServer : public QObject {
     };
 
 private slots:
+    void initTestCase() { QVERIFY(qtmux_test::useOwnSettings(QStringLiteral("rolebriefserver"))); }
+
     void emptyBestandChangesNothing()
     {
         Rig rig(false);

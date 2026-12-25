@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "OwnSettings.h"
 #include "TestSpeaks.h"
 
 #include <QDir>
@@ -69,8 +70,7 @@ private slots:
     void initTestCase()
     {
         QStandardPaths::setTestModeEnabled(true);
-        QCoreApplication::setOrganizationName(QStringLiteral("QTmux"));
-        QCoreApplication::setApplicationName(QStringLiteral("QTmuxHierarchyStoreTest"));
+        QVERIFY(qtmux_test::useOwnSettings(QStringLiteral("QTmuxHierarchyStoreTest")));
         QSettings().clear();
     }
 

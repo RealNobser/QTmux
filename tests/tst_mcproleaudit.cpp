@@ -23,6 +23,7 @@
 #include "ITerminalBackend.h"
 #include "McpHttp.h"
 #include "McpServer.h"
+#include "OwnSettings.h"
 #include "Session.h"
 #include "SessionModel.h"
 #include "Window.h"
@@ -649,8 +650,7 @@ private slots:
     void initTestCase()
     {
         QStandardPaths::setTestModeEnabled(true);
-        QCoreApplication::setOrganizationName(QStringLiteral("QTmux"));
-        QCoreApplication::setApplicationName(QStringLiteral("QTmuxMcpRoleAuditTest"));
+        QVERIFY(qtmux_test::useOwnSettings(QStringLiteral("QTmuxMcpRoleAuditTest")));
         qunsetenv("QTMUX_MCP_BIND");
         qunsetenv("QTMUX_MCP_TOKEN");
         QSettings().clear();
@@ -1151,8 +1151,7 @@ int main(int argc, char **argv)
 #endif
             QCoreApplication app(argc, argv);
             QStandardPaths::setTestModeEnabled(true);
-            QCoreApplication::setOrganizationName(QStringLiteral("QTmux"));
-            QCoreApplication::setApplicationName(QStringLiteral("QTmuxMcpRoleAuditSeq"));
+            if (!qtmux_test::useOwnSettings(QStringLiteral("QTmuxMcpRoleAuditSeq"))) return 1;
             QSettings().clear();
             const int rc = qtmux::TestMcpRoleAudit::runSequence(QByteArray(argv[i + 1]));
             qtmux::flushAll();
