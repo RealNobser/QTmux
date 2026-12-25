@@ -12,6 +12,7 @@
 #include "HierarchyStore.h"
 #include "RoleBrief.h"
 #include "RoleSet.h"
+#include "SavedViewStore.h"
 #include "TaskBook.h"
 
 // QTMUX-167, Nachbesserung N1: Die Texte der Kern-Einheiten Hierarchie, Ablage und Git-Suche
@@ -110,6 +111,17 @@ class TestCoreTranslations : public QObject {
         return b.apply(h, Caller::session("w"), ref, Op::Start, {}, 2).notices.value(0).text;
     }
 
+    // Gespeicherte Sicht: der Leser und die Ablage.
+    static QString viewMessage()
+    {
+        savedview::SavedView v;
+        return savedview::fromJson("{}", &v).message;
+    }
+    static QString viewStoreMessage(const QString &dir)
+    {
+        return savedview::SavedViewStore(dir).remove(QStringLiteral("fehlt.json")).message;
+    }
+
 private slots:
     void builtCatalogIsThere()
     {
@@ -128,6 +140,8 @@ private slots:
         QVERIFY(briefMessage().startsWith(QStringLiteral("QTmux-Rollenbrief: Sie sind Worker")));
         QCOMPARE(roleSetMessage(), QStringLiteral("Die Vorlage ist kein gültiges JSON."));
         QCOMPARE(bookMessage(), QStringLiteral("Auftrag A-1 „T“: in Arbeit."));
+        QCOMPARE(viewMessage(), QStringLiteral("Die Datei ist keine gespeicherte Sicht von QTmux."));
+        QCOMPARE(viewStoreMessage(d1.path()), QStringLiteral("Diese Sicht gibt es nicht mehr."));
     }
 
     void withTheBuiltEnglishCatalogTheTextsAreEnglish()
@@ -147,6 +161,8 @@ private slots:
         QVERIFY2(brief.startsWith(QStringLiteral("QTmux role brief: You are Worker in the project “Pe”.")), qPrintable(brief));
         QVERIFY2(brief.contains(QStringLiteral("The position above you is vacant")), qPrintable(brief));
         QCOMPARE(roleSetMessage(), QStringLiteral("The template is not valid JSON."));
+        QCOMPARE(viewMessage(), QStringLiteral("The file is not a view saved by QTmux."));
+        QCOMPARE(viewStoreMessage(d1.path()), QStringLiteral("This view no longer exists."));
         const QString task = bookMessage();
         QVERIFY2(task.startsWith(QStringLiteral("Task A-1 “T”: ")) && !task.contains(QStringLiteral("Arbeit")), qPrintable(task));
         QVERIFY(QCoreApplication::removeTranslator(&m_en));

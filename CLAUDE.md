@@ -85,7 +85,8 @@ identisch, weil alles über `ITerminalBackend` läuft.
 | `qml/{bars,sidebar,overview}/` | Oberfläche von kleinem Fenster und Rollen: Kopf- und Statusleiste · Seitenleiste mit Kacheln, Köpfen und Flyout · Übersicht mit Projektkarten und Auftragsliste |
 | `src/core/{GitInfo,ProjectCommands,PromptQueue}.{h,cpp}` | Gui-freie Kerne (QTMUX-58/96/90): Branch aus `.git/HEAD` ohne git-Prozess · Scanner für `.claude/commands`, `.claude/skills`, `.gemini/commands`, `.junie/commands`, `.agents/skills` (+ `filterForAgent`) · FIFO-Warteschlange + `mayDispatchNext`. Alle drei sind angebunden (Kachel, Palette, Session/MCP) |
 | `src/core/{GitWorktrees,Hierarchy,ProjectProposal,HierarchyStore,RoleAccess,McpToolRoles,RoleAudit,RoleEnforce,RoleBrief,RoleSet,TaskBook,TaskBookStore,FamilyRules}.{h,cpp}` | Gui-frei, Rollen und Hierarchie (QTMUX-167…170): Familie/Projekt/Rolle, Projektvorschlag, Ablage je Profil, Rechte-Regel samt Protokollieren und Durchsetzen, Rollenbrief, Rollensatz, Auftragsbuch |
-| `tests/` | **148** ctest-Tests auf macOS (1.13.0, 2026-12-24). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
+| `src/core/{SavedView,SavedViewPlan,SavedViewStore}.{h,cpp}` | Gui-frei, gespeicherte Sicht (QTMUX-210): Format mit Grenzen, Rechnung beim Wiederherstellen, Ablage je Profil; noch ohne Oberfläche, Mechanik in der Feature-Referenz |
+| `tests/` | **151** ctest-Tests auf macOS (1.13.0: 148, dazu drei zu QTMUX-210, 2026-12-25). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
 
 ## Build & Test (macOS)
 

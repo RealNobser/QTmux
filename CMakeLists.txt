@@ -188,6 +188,15 @@ target_sources(qtmux_core PRIVATE
     src/core/RoleEnforce.h
     src/core/RoleEnforce.cpp
 )
+# QTMUX-210: gespeicherte Sicht (Format, Rechnung beim Wiederherstellen, Ablage). Eigener Block wie oben.
+target_sources(qtmux_core PRIVATE
+    src/core/SavedView.h
+    src/core/SavedView.cpp
+    src/core/SavedViewPlan.h
+    src/core/SavedViewPlan.cpp
+    src/core/SavedViewStore.h
+    src/core/SavedViewStore.cpp
+)
 
 # Shell-Helfer als Ressource (QTMUX-38) -------------------------------------
 # Die Skripte lagen bisher NUR im Repo — wer QTmux aus DMG/MSI/ZIP/AppImage bezieht,

@@ -1422,6 +1422,26 @@ foreach(t test_barplan test_sidebarauto test_shorttexts test_sessionalert test_s
     endif()
 endforeach()
 
+# QTMUX-210: gespeicherte Sicht. Format (mit dem echten `sessionConfig`, darum SessionModel.cpp direkt), Rechnung
+# beim Wiederherstellen, Ablage in einem eigenen Ordner.
+qt_add_executable(test_savedview tst_savedview.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp)
+target_include_directories(test_savedview PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/plugins)
+target_link_libraries(test_savedview PRIVATE qtmux_core Qt6::Test Qt6::Qml)
+qt_add_executable(test_savedviewplan tst_savedviewplan.cpp)
+qt_add_executable(test_savedviewstore tst_savedviewstore.cpp)
+foreach(t test_savedview test_savedviewplan test_savedviewstore)
+    if(NOT t STREQUAL "test_savedview")
+        target_link_libraries(${t} PRIVATE qtmux_core Qt6::Test)
+    endif()
+    if(WIN32)
+        set_target_properties(${t} PROPERTIES WIN32_EXECUTABLE FALSE)
+    endif()
+    add_test(NAME ${t} COMMAND ${t})
+endforeach()
+
 # --- Windows: Kein Kindprozess überlebt seinen Test (QTMUX-171) --------------
 # Für JEDES Testprogramm, auch künftige; darum als Letztes in dieser Datei.
 if(WIN32)

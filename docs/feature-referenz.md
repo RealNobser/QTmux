@@ -2307,6 +2307,45 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Ziehen ab** (auch das einer Gruppe); das Kürzel gilt nur, solange gezogen wird, sonst gehört Esc
   dem Terminal. Rückt das aktive Fenster an einen eingeklappten Knoten, klappt dessen Weg auf.
 
+### Gespeicherte Sicht, Kern (QTMUX-210, Teil 1, ohne Oberfläche)
+
+Eine Sicht hält Fenster, Bereiche und Rollen unter einem Namen fest. Bisher gibt es nur den Kern: Nichts in der App
+ruft ihn auf, und das Speichern und Wiederherstellen beim Neustart ist unverändert.
+
+- **Format** (`core/SavedView`, eine JSON-Datei je Sicht): Kennung, Name, Zeitpunkt, zufällige Kennung der
+  Installation (nie der Rechnername), Fenster mit Teilungsbaum, je Bereich die Angaben aus
+  `SessionModel::sessionConfig` als getypte Felder, Knoten und Rolle, dazu Ansicht, Einstellungen, Aufbau, Stufe der
+  Rechte und Verlauf. Die letzten vier werden gelesen und geschrieben, aber noch nicht angewandt. ⚠️ Ein neues Feld in
+  `sessionConfig` braucht einen Eintrag in `kTextFields`, sonst fehlt es in jeder Sicht;
+  `test_savedview::sessionConfigTranslatesWithoutLoss` wird dann rot.
+- **Eine Datei von außen ist eine Eingabe.** Größe und Klammertiefe werden geprüft, bevor `QJsonDocument` zerlegt.
+  Falscher Typ, zu tief, zu viele, doppelte Kennung oder neuere Fassung lehnen die ganze Datei ab, das Ziel bleibt
+  unverändert. Trägt dagegen ein Text, der wirkt (Pfad, Programm, Startzeile, Rechner), ein Steuer-, Format- oder
+  Richtungszeichen, fällt nur diese Sitzung weg, beim Schreiben wie beim Lesen, und `Result::omitted` nennt sie: Ein
+  Zeilenumbruch im Ordnernamen ist unter Unix erlaubt. Passen die Verläufe zusammen nicht in die Datei, fallen die größten
+  weg und werden genannt. Namen und Gruppen werden bereinigt.
+- **Nie in der Datei:** Vault, Passwörter, MCP-Token, Proxy. Es gibt keine Felder dafür, unbekannte Felder werden nicht
+  zurückgeschrieben, und Einstellungen gehen nur nach der Erlaubnisliste `isSettingKey` hinein und heraus. Verlauf und
+  Startzeile können trotzdem Vertrauliches enthalten.
+- **Rechnung** (`core/SavedViewPlan`, rein): was bleibt, welche Fenster mit neuen Nummern entstehen, was nicht geht und
+  warum. Geschlossen wird nie etwas, der Ausgang hat dafür kein Feld. Dasselbe Gespräch startet nie zweimal: Läuft es
+  schon oder steht es doppelt in der Sicht, kommt die Shell ohne Agent, auch nicht vorgemerkt, weil ihn sonst der
+  nächste Neustart startete. Die Startzeile trägt danach keine Auswahl mehr; das Gespräch steht nur in
+  `agentSessionRef`. Nur eine Auswahl in Anführungszeichen lässt `cleanStartLine` stehen, die Rechnung berücksichtigt
+  sie. Agent ist wie beim Neustart nur, was Startzeile oder Programm ausweisen. Eine gemeldete Kennung ohne Startzeile
+  (Agent über einen Alias oder ein Skript) startet nichts, belegt kein Gespräch und wird genannt (`StartLineUnknown`);
+  das Programm der Sitzung bleibt.
+- **Rollen:** nur, wenn der Knoten besteht und die Rolle frei ist. „Frei“ gilt nur für Rollen, die es je Knoten einmal
+  gibt (`RoleTraits::uniquePerNode`: Coordinator, Meta-Coordinator); Reviewer, Tester und Worker kommen alle zurück.
+  Besetzt ist eine Rolle auch durch eine Sitzung, die gerade nicht läuft. Gehört dieselbe Sitzung hier schon irgendwohin, gilt das und nicht die Sicht.
+- **Netzpfade** (`LinkDetector::isNetworkPath`) prüft die Rechnung nicht, schon die Frage spräche den Server an. Die Sitzung
+  wird geplant und genannt (`NetworkPath`), auch wenn Programm, SSH-Schlüssel oder serieller Port dort liegen; wer den Plan ausführt, entscheidet, ob er sie wirklich anlegt.
+- **Ablage** (`core/SavedViewStore`): Ordner `views` neben `hierarchy.json`, je Profil. Der Dateiname kommt nur aus der
+  Kennung, Verweise werden nicht verfolgt, geschrieben wird atomar und nur für den Benutzer lesbar. Eine unlesbare
+  Datei steht mit Grund in der Liste und wird weder überschrieben noch umbenannt; gelöscht nur, wenn genau sie gemeint
+  ist. Umbenennen schreibt nur, wenn dabei nichts wegfällt: Würde die Datei mit dem neuen Namen zu groß, bleibt sie
+  unverändert, und der Grund wird genannt. Auflisten liest jede Datei ganz.
+
 ### Online-Update (gemeinsamer Ablauf seit 1.10.0; QTMUX-125, Vertrag V2)
 
 Seit 1.10.0 entscheidet QTmux im Update-Weg nichts mehr selbst. Der Ablauf
