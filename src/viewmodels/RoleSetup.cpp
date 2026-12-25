@@ -757,7 +757,7 @@ QVariantMap RoleSetup::runPlan(const roleset::Plan &p, hierarchy::Hierarchy h, c
         }
         if (!s || s->uid() != uid) return rollback(tr("Eine Sitzung ließ sich nicht anlegen."));
         if (!ps.ref.isEmpty()) m_sessions->setAgentSessionRef(m_sessions->rowForId(s->id()), ps.ref);
-        if (!ps.model.isEmpty()) m_sessions->setAgentModel(m_sessions->rowForId(s->id()), ps.model);
+        if (!ps.model.isEmpty()) m_sessions->setAgentModel(m_sessions->rowForId(s->id()), ps.model, AgentModelSource::Chosen);
         out << QVariantMap{{"id", s->id()}, {"uid", uid}, {"title", ps.title}, {"role", hierarchy::roleKey(ps.role)}};
         if (failAt == ps.slot + 1)
             return rollback(tr("Testhilfe: Der Rollensatz scheitert absichtlich an Zeile %1.").arg(failAt));

@@ -301,7 +301,7 @@ private slots:
                 b.remove("description");
             }
             if (b.value("name").toString() == QLatin1String("list_sessions")) {
-                QVERIFY(a.value("description").toString().contains(QLatin1String("agentSessionRef, agentModel")));
+                QVERIFY(a.value("description").toString().contains(QLatin1String("agentSessionRef, agentModel, agentModelSource")));
                 QVERIFY(a.value("description").toString().contains(QLatin1String("role und node")));
                 a.remove("description");
                 b.remove("description");
@@ -311,7 +311,9 @@ private slots:
                 QJsonObject ap = as.value("properties").toObject(), bp = bs.value("properties").toObject();
                 QVERIFY(ap.contains("model"));
                 QVERIFY(ap.value("ref").toObject() != bp.value("ref").toObject());
+                QVERIFY(ap.contains("modelSwitched"));   // QTMUX-214
                 ap.remove("model");
+                ap.remove("modelSwitched");
                 ap.remove("ref");
                 bp.remove("ref");
                 as.insert("properties", ap);
@@ -1203,6 +1205,47 @@ private slots:
         QCOMPARE(s->agentSessionRef(), QString());
     }
 
+    // QTMUX-214: Ein Wert, der einen Modellwechsel verpasst haben kann, sieht nicht wie der aktuelle aus.
+    void agentModelSaysWhereItComesFrom() {
+        const int a = addSession();
+        m_caller = a;
+        const int row = m_sessions->rowForId(a);
+        auto listed = [&] {
+            const QJsonObject o = QJsonDocument::fromJson(toolText(legacy(QStringLiteral("tools/call"),
+                QJsonObject{{"name", "list_sessions"}})).toUtf8()).array().first().toObject();
+            return o.value("agentModel").toString() + QLatin1Char('|') + o.value("agentModelSource").toString();
+        };
+        QCOMPARE(listed(), QStringLiteral("|none"));
+        reportSession({{"ref", "u1"}});
+        QCOMPARE(listed(), QStringLiteral("|none"));
+        reportSession({{"ref", "u1"}, {"model", "A"}});
+        QCOMPARE(listed(), QStringLiteral("A|start"));
+        reportSession({{"ref", "u1"}, {"model", "B"}, {"modelSwitched", true}});
+        QCOMPARE(listed(), QStringLiteral("B|switched"));
+        // Ohne Modell: B bleibt stehen, gilt aber nicht mehr als aktuell.
+        reportSession({{"ref", "u2"}});
+        QCOMPARE(listed(), QStringLiteral("B|earlier"));
+        reportSession({{"ref", "u2"}, {"model", "C"}, {"modelSwitched", true}});
+        QCOMPARE(listed(), QStringLiteral("C|switched"));
+        // Eine abgelehnte Meldung ändert nichts.
+        QVERIFY(isToolError(reportSession({{"ref", "u2"}, {"model", "x; y"}, {"modelSwitched", true}})));
+        QCOMPARE(listed(), QStringLiteral("C|switched"));
+        // Eine Meldung ohne Modell macht aus Vorwissen keine Meldung.
+        m_sessions->setRestoredAgentModel(row, QStringLiteral("D"));
+        QCOMPARE(listed(), QStringLiteral("D|restored"));
+        reportSession({{"ref", "u3"}});
+        QCOMPARE(listed(), QStringLiteral("D|restored"));
+        m_sessions->setAgentModel(row, QStringLiteral("E"), AgentModelSource::Chosen);
+        QCOMPARE(listed(), QStringLiteral("E|chosen"));
+        // Der gespeicherte Stand kennt nur das Modell, wie bisher.
+        const QVariantMap cfg = m_sessions->sessionConfig(row);
+        QCOMPARE(cfg.value(QStringLiteral("agentModel")).toString(), QStringLiteral("E"));
+        QVERIFY(!cfg.contains(QStringLiteral("agentModelSource")));
+        // Ohne Modell gibt es keine Herkunft.
+        m_sessions->setAgentModel(row, QString(), AgentModelSource::Switched);
+        QCOMPARE(listed(), QStringLiteral("|none"));
+    }
+
     // Das Hook-Skript gegen den echten Server: Eingabe so, wie Claude Code sie dem
     // SessionStart-Hook gibt (gemessen an 2.1.353), Umgebung so, wie QTmux sie setzt.
     void agentSessionHookReportsOverHttp() {
@@ -1247,6 +1290,15 @@ private slots:
                      "  \"source\": \"clear\"\n}\n", true, &out), 0);
         QCOMPARE(s->agentSessionRef(), QStringLiteral("aaaaaaaa-2222-4333-8444-555555555555"));
         QCOMPARE(s->agentModel(), QStringLiteral("claude-opus-5-5"));
+
+        // Modellwechsel (QTMUX-214): Eingabe mit den Feldern, die Claude Code 2.1.358 dem
+        // PostModelSwitch-Hook gab. Keine Ausgabe, sie ginge an den Agenten.
+        QCOMPARE(s->agentModelSource(), AgentModelSource::Earlier);
+        QCOMPARE(run(R"({"session_id":"aaaaaaaa-2222-4333-8444-555555555555","transcript_path":"/x/p/a.jsonl","cwd":"/x/p","prompt_id":"p","hook_event_name":"PostModelSwitch","from_model":"claude-haiku-5-5","to_model":"claude-sonnet-5-6","requested_model":"sonnet","source":"command","context_tokens":10,"prompt_cache_warm":true,"cache_ttl":"5m","estimated_cache_write_usd":0.1,"pricing":"catalog"})",
+                     true, &out), 0);
+        QCOMPARE(out, QByteArray());
+        QCOMPARE(s->agentModel(), QStringLiteral("claude-sonnet-5-6"));
+        QCOMPARE(s->agentModelSource(), AgentModelSource::Switched);
 
         // Was keine Kennung ist, wird nicht gemeldet — das Skript endet trotzdem mit 0.
         QCOMPARE(run(R"({"session_id":"x; touch y","source":"startup"})", true, &out), 0);
@@ -1553,6 +1605,24 @@ private slots:
         QCOMPARE(bodies.size(), 2);
         args = QJsonDocument::fromJson(bodies.at(1)).object().value("params").toObject().value("arguments").toObject();
         QCOMPARE(args, (QJsonObject{{"ref", "dddd"}, {"model", ""}, {"sessionId", 7}}));
+
+        // Modellwechsel (QTMUX-214): gemeldet mit `modelSwitched`; ein Modell, das fehlt, leer, zu lang
+        // oder unzulässig ist, geht leer hinaus und ohne diese Angabe.
+        auto sent = [&](const QByteArray &toModel) {
+            const int before = int(bodies.size());
+            const QByteArray input = "{\"session_id\":\"dddd\",\"hook_event_name\":\"PostModelSwitch\",\"from_model\":\"m-0\"" + toModel + "}";
+            const int rc = run(input, QStringLiteral("7"));
+            if (rc != 0 || bodies.size() != before + 1) return QJsonObject{{"rc", rc}};
+            return QJsonDocument::fromJson(bodies.last()).object().value("params").toObject().value("arguments").toObject();
+        };
+        const int briefs = int(gets.size());
+        QCOMPARE(sent(",\"to_model\":\"m-2[1m]\""),
+                 (QJsonObject{{"ref", "dddd"}, {"model", "m-2[1m]"}, {"modelSwitched", true}, {"sessionId", 7}}));
+        const QJsonObject unreadable{{"ref", "dddd"}, {"model", ""}, {"sessionId", 7}};
+        const QList<QByteArray> bad{"", ",\"to_model\":\"\"", ",\"to_model\":null", ",\"to_model\":\"$(id) x\"", ",\"to_model\":\"a\\\"b\"",
+                                    ",\"to_model\":\"" + QByteArray(129, 'm') + "\""};
+        for (const QByteArray &b : bad) QCOMPARE(sent(b), unreadable);
+        QCOMPARE(gets.size(), briefs);   // den Rollenbrief gibt es nur zum Beginn des Gesprächs
 
         // Rollenbrief (Tranche 5): Der Hook fragt nach der Meldung GET /role-brief/claude.
         // Ein älteres QTmux antwortet mit seinem Status als JSON: keine Ausgabe (sonst läse

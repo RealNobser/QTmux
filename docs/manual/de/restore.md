@@ -86,6 +86,9 @@ Unter macOS und Linux meldet ein mitgeliefertes Skript die Kennung bei jedem Beg
    Die zweite Zeile ist freiwillig. Sie sorgt dafür, dass
    [Nachrichten](agents.md#ihre-eingabe-hat-vorrang) Ihre Eingabezeile nicht berühren.
 
+   Lesen andere Agenten über MCP, mit welchem Modell dieser arbeitet, tragen Sie dasselbe Skript auch unter
+   `PostModelSwitch` ein. Sonst kennt QTmux nur das Modell vom Beginn des Gesprächs.
+
 3. Starten Sie den Agenten neu. Auf der Karte steht nun „Exakt wiederherstellbar“.
 
 Der Hook braucht den laufenden [MCP-Server](mcp.md) von QTmux; der ist in der Vorgabe an.

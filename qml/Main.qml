@@ -1651,7 +1651,7 @@ ApplicationWindow {
         }
         // Das gemeldete Modell bleibt als Auskunft am Pane, bis der Agent es neu meldet.
         if (row >= 0 && cfg.agentModel && (wantsAgent || progAgent || cfg.agentCommand))
-            sessions.setAgentModel(row, cfg.agentModel)
+            sessions.setRestoredAgentModel(row, cfg.agentModel)
         if (row >= 0 && cfg.agentCommand) {
             if (wantsAgent) {
                 sessions.markRestoredAgent(row, cfg.agentId || "", cfg.agentCommand, ref, resuming)

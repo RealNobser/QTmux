@@ -1771,7 +1771,9 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "letzten Start von QTmux wurde: none, exact, unknown-id, resume-failed, … —, "
                       "uid — die Kennung, die einen "
                       "Neustart von QTmux übersteht; id wird dabei neu vergeben —, title, type, activity, "
-                      "agentId, agentSessionRef, agentModel, needsAttention, lastNotification, "
+                      "agentId, agentSessionRef, agentModel, agentModelSource — nur bei switched hat der Agent den "
+                      "letzten Modellwechsel selbst gemeldet; bei chosen, restored, start und earlier kann "
+                      "agentModel überholt sein —, needsAttention, lastNotification, "
                       "mcpController, workingDir, group, "
                       "progress, stalled — bei stalled=true zusätzlich stalledForMs und stallNote: "
                       "Agent zeigt „arbeitet“, Bildschirm steht seit der Schwelle still). Dazu "
@@ -2111,6 +2113,7 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "sie darum beim Start und nach jedem Wechsel erneut. Leerer Wert loescht sie.",
                       QJsonObject{{"ref", strProp("Kennung der Unterhaltung (Buchstaben, Ziffern und . _ : -, hoechstens 128 Zeichen)")},
                                   {"model", strProp("optional: das Modell der Unterhaltung, als Auskunft am Pane")},
+                                  {"modelSwitched", boolProp("optional, nur mit model: true, wenn Sie gerade auf dieses Modell gewechselt haben und jeden Wechsel so melden")},
                                   {"sessionId", intProp("eigene Session-ID (nur nötig, wenn QTmux den aufrufenden Prozess keiner Session zuordnen kann; eine andere als die erkannte wird abgelehnt)")}},
                       QJsonArray{"ref"}));
     tools.append(tool("subscribe_events",
@@ -2443,6 +2446,7 @@ QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args
             {"agentId", s->agentId()},
             {"agentSessionRef", s->agentSessionRef()},
             {"agentModel", s->agentModel()},
+            {"agentModelSource", agentModelSourceName(s->agentModelSource())},
             {"uid", s->uid()},
             {"restoreOutcome", restoreOutcomeName(restoreOutcomeFromInt(s->restoreOutcome()))},
             {"needsAttention", s->needsAttention()},
@@ -2559,7 +2563,11 @@ QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args
             return {};
         }
         m_sessions->setAgentSessionRef(row, ref);
-        if (!model.isEmpty()) m_sessions->setAgentModel(row, model);
+        if (!model.isEmpty())
+            m_sessions->setAgentModel(row, model, args.value("modelSwitched").toBool() ? AgentModelSource::Switched
+                                                                                       : AgentModelSource::Start);
+        else if (Session *s = m_sessions->sessionById(srcId))
+            s->noteReportWithoutModel();   // etwa nach /clear: Der letzte Wert bleibt, gilt aber nicht als aktuell
         text = QStringLiteral("ok");
         return {};
     }

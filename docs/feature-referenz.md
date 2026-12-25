@@ -1009,6 +1009,13 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     nach `/clear` (neue Kennung, gemessen) und schon vor dem ersten Neustart; die Vorgabe durch
     QTmux oben ist der Weg ohne Hook. `set_agent_session` nimmt dazu `model` an (nur Auskunft,
     `Session::agentModel`, im Pane-Eintrag als `agentModel`); `list_sessions` nennt beides.
+    🔑 **Das Modell kann alt sein, und die Auskunft sagt es** (QTMUX-214): `agentModelSource`
+    (`core/AgentModelSource.h`) nennt die Herkunft, nur `switched` ist ein gemeldeter Wechsel. Eine
+    Meldung ohne Modell lässt den Wert stehen und stuft ihn auf `earlier` herab. Gespeichert wird die
+    Herkunft nicht: Nach einem Neustart gilt `restored`. Für Claude Code folgt dasselbe Skript als
+    PostModelSwitch-Hook dem Wechsel (`to_model`); der SessionStart-Hook allein sieht ihn nicht, und
+    seine Eingabe trägt nicht immer ein Modell (an 2.1.358 mit `-p` fehlte es). Der Stop-Hook nennt es
+    auch, je Zug und zusammen mit dem Antworttext; darum nicht er.
     🔑 **Eine Kennung ist eine Eingabe von außen, die in einer Startzeile landet.**
     `AgentRegistry::isSafeSessionRef` lässt nur Buchstaben, Ziffern und `. _ : -` zu (128
     Zeichen); geprüft wird an vier Stellen: im Skript, in `set_agent_session`, beim Lesen aus

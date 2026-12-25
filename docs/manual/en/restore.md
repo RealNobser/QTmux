@@ -82,6 +82,9 @@ On macOS and Linux, an included script reports the ID whenever a conversation be
    The second line is optional. It makes sure that [messages](agents.md#your-input-comes-first) don't touch
    your input line.
 
+   If other agents read over MCP which model this one uses, add the same script under `PostModelSwitch` too.
+   Otherwise QTmux only knows the model from the start of the conversation.
+
 3. Restart the agent. The card now says “Can be restored exactly”.
 
 The hook needs the [MCP server](mcp.md) of QTmux to be running; it is on by default.

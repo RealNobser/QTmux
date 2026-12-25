@@ -5,6 +5,7 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 
+#include "AgentModelSource.h"
 #include "TypedLine.h"
 #include "OwnerDraft.h"
 #include "PromptQueue.h"
@@ -256,7 +257,13 @@ public:
     /// Vom Agenten gemeldetes Modell (QTMUX-166). Nur eine Auskunft: Beim Fortsetzen
     /// bringt der Agent sein Modell selbst zurück.
     QString agentModel() const { return m_agentModel; }
-    void setAgentModel(const QString &model);
+    /// Woher es stammt; ohne Modell immer `None` (QTMUX-214).
+    AgentModelSource agentModelSource() const {
+        return m_agentModel.isEmpty() ? AgentModelSource::None : m_agentModelSource;
+    }
+    void setAgentModel(const QString &model, AgentModelSource source);
+    /// Der Agent hat sich gemeldet, ohne ein Modell zu nennen.
+    void noteReportWithoutModel() { m_agentModelSource = afterReportWithoutModel(m_agentModelSource); }
 
     // --- Agent läuft / läuft nicht mehr (QTMUX-166, Regeln in AgentPresence.h) ---
     /// Der Prozess dieser Sitzung IST ein Agent (als `program` gestartet, keine Shell
@@ -609,6 +616,7 @@ private:
     QElapsedTimer m_backendStart;           // Start des Programms der Sitzung
     QString m_agentSessionRef; // vom Agenten gemeldete Unterhaltungs-ID (QTMUX-98)
     QString m_agentModel;      // vom Agenten gemeldetes Modell (QTMUX-166)
+    AgentModelSource m_agentModelSource = AgentModelSource::None;   // gilt nur, solange m_agentModel nicht leer ist
     QString m_group;           // Sidebar-Gruppe (QTMUX-42), leer = ohne Gruppe
     int m_windowId = -1;       // Window-Zugehörigkeit (QTMUX-83, B1), -1 = keins
     TypedLine m_inputLine;     // aktuell getippte Zeile, nur für die Erkennung eines Agentenstarts

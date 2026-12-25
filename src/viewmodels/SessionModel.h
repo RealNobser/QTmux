@@ -9,6 +9,7 @@
 
 #include <functional>
 
+#include "AgentModelSource.h"
 #include "SessionAlert.h"
 #include "SleepInhibitor.h"   // Mitglied, daher vollständige Definition nötig
 
@@ -249,8 +250,10 @@ public:
     /// Frischer Start mit vorgegebener Kennung (sonst die bereinigte Zeile).
     Q_INVOKABLE QString agentStartCommandWithId(const QString &commandLine,
                                                 const QString &sessionRef) const;
-    /// Das vom Agenten gemeldete Modell an `row` festhalten (Session und SessionConfig).
-    Q_INVOKABLE void setAgentModel(int row, const QString &model);
+    /// Das Modell des Agenten an `row` festhalten (Session und SessionConfig), mit seiner Herkunft.
+    void setAgentModel(int row, const QString &model, AgentModelSource source);
+    /// Dasselbe beim Wiederherstellen: Das Modell ist der Stand vor dem Neustart.
+    Q_INVOKABLE void setRestoredAgentModel(int row, const QString &model);
     /// Die Programmzeile, die für `row` AUFBEWAHRT wird — ohne die Argumente der
     /// Fortsetzung, mit denen die Sitzung dieses Mal gestartet wurde. Nötig für Agenten,
     /// aus deren Zeile sich diese Argumente nicht wieder herauslösen lassen.

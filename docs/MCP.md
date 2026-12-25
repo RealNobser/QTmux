@@ -99,7 +99,7 @@ QTMUX_PROFILE=test QTMUX_MCP_PORT=7346 ./qtmux.app/Contents/MacOS/qtmux
 
 | Tool | Argumente | Zweck |
 |---|---|---|
-| `list_sessions` | – | Alle Sessions (id, uid — übersteht den Neustart, id nicht —, restoreOutcome — was aus dem Agenten beim letzten Start von QTmux wurde: `none`, `exact`, `unknown-id`, `unknown-id-several`, `latest-in-dir`, `latest-in-dir-once`, `picked`, `fresh-by-setting`, `cannot-resume`, `resume-failed` —, title, type, activity, agentId, needsAttention, lastNotification, workingDir, progress*, stalled — s. „Stillstand"; `ownerTyping`, `queued`, `queuedFrom`, `agentInbox` — s. „Vorrang der Eingabe des Menschen", `role`, `node` — s. „Rollen und Hierarchie") |
+| `list_sessions` | – | Alle Sessions (id, uid — übersteht den Neustart, id nicht —, restoreOutcome — was aus dem Agenten beim letzten Start von QTmux wurde: `none`, `exact`, `unknown-id`, `unknown-id-several`, `latest-in-dir`, `latest-in-dir-once`, `picked`, `fresh-by-setting`, `cannot-resume`, `resume-failed` —, title, type, activity, agentId, `agentSessionRef`, `agentModel`, `agentModelSource` — s. `set_agent_session` —, needsAttention, lastNotification, workingDir, progress*, stalled — s. „Stillstand"; `ownerTyping`, `queued`, `queuedFrom`, `agentInbox` — s. „Vorrang der Eingabe des Menschen", `role`, `node` — s. „Rollen und Hierarchie") |
 | `create_session` | `type` ("shell"/"serial"/"ssh"/"plugin"), `program?`, `cwd?`, `port?`, `baud?`, `host?`, `user?`, `identity?`, `pluginId?`, `typeId?`, `loginScript?`, `focus?` (Standard false) | Session in einem **neuen Window** (Tab) anlegen — **im Hintergrund**, der Fokus bleibt, wo er ist (s. „Kein Fokuswechsel") → gibt neue **id** zurück (Pane *im* aktiven Window: `split_pane`) |
 | `close_session` | `id` | Session schließen |
 | `set_session_group` | `id`, `group?` | Das **Window** dieser Session einer Sidebar-Gruppe zuordnen; leerer/fehlender `group` nimmt es heraus (Window-Modell). Gehört das Window zu einem Projekt oder einer Familie, ist das Hineinlegen ein Fehler mit dem Grund |
@@ -205,7 +205,19 @@ Seit QTMUX-166 gilt dazu:
   nichts.
 - Optional `model`: das Modell der Unterhaltung, als Auskunft am Pane (Zeichen wie bei `ref`,
   zusätzlich `/ @ [ ]`). Fehlt es in einer späteren Meldung, bleibt der letzte Wert.
-- `list_sessions` nennt je Sitzung `agentSessionRef` und `agentModel`.
+- Optional `modelSwitched: true`, nur zusammen mit `model`: Sie haben gerade auf dieses Modell
+  gewechselt und melden jeden Wechsel so (QTMUX-214).
+- `list_sessions` nennt je Sitzung `agentSessionRef`, `agentModel` und `agentModelSource`. QTmux
+  sieht einen Modellwechsel im Agenten nicht selbst; die Herkunft sagt, wie weit der Wert trägt:
+
+  | `agentModelSource` | Woher `agentModel` stammt | Wie alt es sein kann |
+  |---|---|---|
+  | `switched` | Der Agent hat den Wechsel gemeldet. | aktuell, solange er jeden Wechsel meldet |
+  | `start` | gemeldet ohne Angabe eines Wechsels, meist beim Beginn des Gesprächs | Ein Wechsel danach fehlt. |
+  | `earlier` | früher gemeldet; die letzte Meldung nannte kein Modell (etwa nach `/clear`) | kann überholt sein |
+  | `restored` | Stand vor dem letzten Neustart von QTmux | kann überholt sein |
+  | `chosen` | beim Anlegen durch einen Rollensatz gewählt, vom Agenten nicht bestätigt | kann überholt sein |
+  | `none` | kein Modell bekannt | – |
 - **Umstieg von einer älteren Fassung mit laufenden Agenten:** einmalig vor dem Update
   nachmelden, siehe [umstieg-exakte-wiederherstellung.md](umstieg-exakte-wiederherstellung.md).
 - **Für Claude Code meldet das ein Hook von selbst.** Das Skript `qtmux-agent-session.sh` liegt
@@ -220,6 +232,17 @@ Seit QTMUX-166 gilt dazu:
   Der Hook läuft bei Start, Fortsetzen, `/clear` und Verdichten. Nach `/clear` trägt die
   Unterhaltung eine neue Kennung; ohne neue Meldung käme nach dem Neustart die alte zurück.
   Gemessen an Claude Code 2.1.353 (macOS). Nur macOS und Linux.
+
+  Soll `agentModel` einem Wechsel folgen, etwa mit `/model`, tragen Sie dasselbe Skript zusätzlich
+  als PostModelSwitch-Hook ein (Claude Code ab 2.1.251, gemessen an 2.1.358):
+
+  ```json
+  { "hooks": { "PostModelSwitch": [ { "hooks": [
+      { "type": "command", "command": "/pfad/zu/qtmux-agent-session.sh" } ] } ] } }
+  ```
+
+  Ohne diesen Eintrag bleibt das Modell vom Beginn stehen, mit `agentModelSource` `start`. Springt
+  Claude Code nur für einen einzelnen Zug auf ein Ersatzmodell, meldet es das nicht.
 - Kennt QTmux für einen Agenten noch keine Kennung und kann der Agent mit einer vorgegebenen
   starten (Claude Code: `--session-id`), vergibt QTmux sie beim Wiederherstellen selbst. Ohne
   Hook gilt sie, bis Sie die Unterhaltung wechseln.

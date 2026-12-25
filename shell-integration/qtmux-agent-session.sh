@@ -12,9 +12,15 @@
 # (gemessen an Claude Code 2.1.353), und ohne neue Meldung käme nach dem Neustart die alte
 # zurück.
 #
+# Dasselbe Skript folgt als PostModelSwitch-Hook dem MODELL (freiwillig, Claude Code ab 2.1.251):
+#     "PostModelSwitch": [{"hooks": [{"type": "command", "command": "/pfad/zu/qtmux-agent-session.sh"}]}]
+# Ohne diesen Eintrag kennt QTmux nur das Modell vom Beginn des Gesprächs und sagt das auch
+# (list_sessions, agentModelSource).
+#
 # Woher die Angaben kommen:
 #   Standardeingabe      ein JSON-Objekt von Claude Code; gelesen werden "session_id" und,
-#                        wenn vorhanden, "model" (steht nur beim Start darin)
+#                        wenn vorhanden, "model" (steht höchstens beim Start darin); nach einem
+#                        Modellwechsel statt dessen "to_model"
 #   $QTMUX_SESSION_ID    eigene Session-ID — QTmux gibt sie jeder seiner Shells mit
 #   $QTMUX_MCP_PORT      Port des MCP-Servers (Vorgabe 7345), wie bei qtmux-emit.sh
 #
@@ -45,7 +51,8 @@ field() {
 }
 
 REF=$(field session_id)
-MODEL=$(field model)
+EVENT=$(field hook_event_name)
+if [ "$EVENT" = PostModelSwitch ]; then MODEL=$(field to_model); else MODEL=$(field model); fi
 
 # Nur Zeichen, die in einer Kennung vorkommen. Alles andere wird nicht gemeldet — die
 # Kennung steht später in einer Startzeile.
@@ -54,13 +61,20 @@ case "$REF" in ""|*[!A-Za-z0-9._:-]*) exit 0 ;; esac
 case "$MODEL" in *[!A-Za-z0-9._:/@\[\]-]*) MODEL="" ;; esac
 [ "${#MODEL}" -le 128 ] || MODEL=""
 
-ARGS="{\"ref\":\"$REF\",\"model\":\"$MODEL\",\"sessionId\":$QTMUX_SESSION_ID}"
+# Ein Wechsel, dessen Modell sich nicht lesen ließ, geht ohne Modell hinaus: QTmux behält dann
+# den alten Wert, führt ihn aber nicht mehr als aktuell.
+SWITCHED=""
+[ "$EVENT" = PostModelSwitch ] && [ -n "$MODEL" ] && SWITCHED=',"modelSwitched":true'
+ARGS="{\"ref\":\"$REF\",\"model\":\"$MODEL\"$SWITCHED,\"sessionId\":$QTMUX_SESSION_ID}"
 
 curl -s --noproxy '*' --max-time 5 \
      -X POST "http://127.0.0.1:$PORT/mcp" \
      -H 'Content-Type: application/json' \
      -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"set_agent_session\",\"arguments\":$ARGS}}" \
      >/dev/null 2>&1
+
+# Den Rollenbrief gibt es zum Beginn des Gesprächs, nicht bei jedem Modellwechsel noch einmal.
+[ "$EVENT" = PostModelSwitch ] && exit 0
 
 # Rollenbrief (QTMUX-167): kurze Frist, Fehler still, höchstens 8 KiB. QTmux erkennt die
 # Sitzung am Prozessbaum; behauptet wird hier nichts. Dieses Skript ist ein Hook von Claude
