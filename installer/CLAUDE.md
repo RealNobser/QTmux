@@ -3,8 +3,8 @@
 > Schicht-Datei: Claude Code lädt sie, wenn in `installer/` gearbeitet wird. Wer ein Release
 > baut oder publiziert, liest sie vorher auch von anderswo. Die Absätze stammen wörtlich aus der
 > Wurzel-`CLAUDE.md` (ausgelagert 2026-11-19). Dort bleiben die Bau-Kommandos je Plattform, die
-> Liste der Versions-Bump-Stellen, die Publish-Mechanik fürs nächste Release und die
-> Release-Lehren, die Maschinennamen tragen.
+> Liste der Versions-Bump-Stellen und die Maschinennamen. Seit 2026-12-25 stehen Publish-Mechanik
+> und alle Release-Lehren hier.
 
 ## DMG (macOS)
 
@@ -110,7 +110,66 @@ Ergänzung zur Liste der Versions-Bump-Stellen in der Wurzel-`CLAUDE.md` (Abschn
   `UpdateViewModel::currentVersion` darf nur `1.8.0` ankommen, sonst bricht der
   Manifest-Vergleich.
 
+## Publish-Mechanik (aus der Wurzel-`CLAUDE.md`, 2026-12-25)
+
+🚢 **Publish-Mechanik fürs nächste Release:** DMG **immer** mit
+`FAMILY_CODESIGN=require installer/build-dmg.sh <v>` bauen (fester Schritt — ohne `require`
+fällt das Skript bei fehlendem Schlüsselbund nur LAUT auf ad-hoc zurück, und ein ad-hoc-Release
+würfe beim Owner alle TCC-Ordnererlaubnisse wieder weg) und am gemounteten DMG
+`codesign -d -r- QTmux.app` → `certificate root = H"015c9a18…"` (kein `cdhash`) belegen,
+dazu die Zählung aller Mach-O-Objekte (`Authority=` + DR je Objekt; 1.9.7: 168/168). Der
+Einmal-Dialog-Wechsel ist mit 1.9.7 verbraucht; ab 1.9.8 dürfen die TCC-Dialoge **nicht**
+mehr kommen — kommen sie doch, ist die DR gewandert (Befund) · MSI und ZIP seit 1.10.0 aus einem
+**frischen Klon** mit Wrapper-Kopie (der alte Klon lief zuletzt für 1.9.10; Weg in
+`CLAUDE.local.md`); `build_msi.cmd` **verlangt die Version** (sonst `VERSION_ARG_FEHLT`) · das **AppImage**
+kommt seit QTMUX-136 aus dem **Draft-Release** des Tags, nicht mehr aus einem
+Actions-Artefakt: nach grünem Tag-Lauf (Job `linux-release`)
+`gh release download v<v> -R RealNobser/QTmux -p 'QTmux-*-x86_64.AppImage' -D dist/`
+— `gh release download` sieht Drafts; sha256 gegen die `sha256sum`-Zeile im Log des
+Jobs und gegen GitHubs `digest` halten, Build-ID am extrahierten Image messen; dieser
+**absolute** Pfad geht an `--artifact linux-x86_64=` · den **Upload**
+fährt diese Session **selbst** mit dem Hub-Werkzeug `tools/updates/publish.py`, und zwar **exakt
+in der Befehlsform aus `CLAUDE.local.md`**, sonst greift die Owner-Permission-Regel nicht
+(Orchestrator-Vorgabe 2026-09-28) — **kein** `cd … &&` und **keine** Env-Zuweisung davor; blockt
+der Harness doch, nicht umgehen, sondern dem Orchestrator den fertigen Befehl melden · Slot
+strikt seriell, **`index.json` per Cache-Bust VOR dem Upload sichern** und
+danach hart diffen · eigene Abnahme nie der `verify OK`-Zeile glauben (Rezept im
+„Ausgeliefert"-Absatz) · **GitHub-Release fertigstellen:** das Draft des Tags existiert
+schon (vom Tag-Job, trägt das AppImage) — **NICHT** `gh release create` (legte ein
+zweites Release an), sondern `gh release upload v<v> <dmg> <msi> <zip>`, Titel/Text per
+`gh release edit`, Assets je Rückladung + `cmp`, und erst **nach** Update-Server-Upload
+und eigener Abnahme `gh release edit v<v> --draft=false` · Confluence-Benutzerdoku dual (Stand-Absatz; Cloud nur
+per `curl`, urllib scheitert am Zertifikat).
+
 ## Release-Lehren
+
+🔑 **AppImage lokal messbar** ohne Linux-Rechner: `unsquashfs -o <ELF-Ende>` (Offset =
+`e_shoff + e_shentsize·e_shnum`, hier 944 632) — die ERSTE `hsqs`-Fundstelle liegt in der
+Runtime und ist falsch („Can't find a valid SQUASHFS superblock").
+
+Davor: **v1.9.7** — Stillstand erkennen + feste macOS-Signatur QTMUX-139/140 (2026-10-07,
+`961d262`, Build-ID `1.9.7+961d262`; Artefakttabelle und Belege in der Git-Historie dieser
+Datei). Dauerhaft daraus: 🔑 **Agentenerkennung hängt an der Eingabezeile**
+(`Session::observeInput`, erstes Wort) — `cd …; ./claude` erkennt sie nicht, ebenso wenig
+einen Start über `program` oder `loginScript`. ⚠️ Hier stand, `send_text` werde nicht erkannt;
+gemessen am 2026-12-19 an 1.11.1 wird es erkannt, und zwar auch im laufenden Agenten (eine
+Promptzeile, die mit einem Agentennamen beginnt, überschreibt die gespeicherte Startzeile;
+Messbericht unten, M3, M5, M6). Mit QTMUX-166 geändert (erst ab dem Release danach in der
+App): erkannt wird nur am Prompt der Shell, dazu Starts über `program` und `loginScript`;
+`cd …; ./claude` weiterhin nicht. ⚠️ Die DMG-Größe verschiebt sich auch **zwischen Releases ohne Inhaltsänderung**
+(Werkzeug/OS, ~1,5 MB) — nur der Inhaltsvergleich trägt. ⚠️ **Windows-Bau-Rechner nur per
+`ssh -4`** (Einzelheiten in `CLAUDE.local.md`); `build_msi.cmd` ruft `-File` auf, für
+`$ProgressPreference` die Wrapper-Schritte in einer gehaltenen `-EncodedCommand`-Session
+fahren (1.9.8: Bau inkl. Riegel ~3 min, Vorlage `git pull --ff-only` + HEAD-Prüfung +
+`& .\installer\build-msi.ps1` im selben Lauf).
+
+Davor: **v1.9.3** — Wartungsrelease der Familien-Runde nach MacPCAN 0.5.0 (2026-09-04,
+`d875816`, Build-ID `1.9.3+d875816`; CAN-Vendor auf Hub-Stand MAC-44, Plugin-Target im
+lupdate-Scan, AppImage-Upload nur auf Tag-Läufen). ⚠️ Beim 1.9.3-Fernbau brach der erste
+`build-msi.ps1`-Lauf mit „Build fehlgeschlagen" **ohne Compiler-Ausgabe** ab (Configure-
+Ausgabe per `>nul 2>&1` verschluckt), ein identischer zweiter lief sauber — bei
+Wiederholung Configure separat sichtbar fahren (`diag_configure.cmd` beim Wrapper, Ort in
+`CLAUDE.local.md`); bei 1.9.4 trat es nicht auf.
 
 Wörtlich aus den Release-Absätzen der Wurzel-`CLAUDE.md`; die Erzählung der Releases steht in
 [docs/HISTORY.md](../docs/HISTORY.md), weitere Lehren in der Wurzel-`CLAUDE.md`, Abschnitt

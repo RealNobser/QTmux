@@ -355,6 +355,46 @@ rm -rf "$HOME/Library/Application Support/QTmux/QTmux-owner-int" "$T"
 - **Export/Import durch die echten Dateidialoge** ist auf keiner Maschine automatisierbar
   (Logik im Unit-Test bewiesen, Dialog-Öffnen per Screenshot) → gehört zwingend hierher.
 
+## Offen je Ticket (aus der `CLAUDE.md`, 2026-12-25)
+
+**Offen je Ticket.** Alle sind umgesetzt und selbst verifiziert; die Mechanik steht in der
+Feature-Referenz, die Rezepte in den Tabellen dieser Datei.
+- **QTMUX-160** (Vertrag V2, 1.10.0): Selbst-Ersetzen wirkt erst ab dem Update danach, am echten
+  Rechner nicht gesehen. **QTMUX-161**: Szene-15-Skips mit Hub 0.8.1 zurückgenommen.
+- **QTMUX-40, 154, 155** (OSC 8, umbrochene Links, Kopieren unter ConPTY; 1.9.12): Owner-Abnahme.
+  Weiter offen: Die Kopier-Regel ist einzeln nicht entschieden (ausgeliefert ist „so lassen“);
+  ein neueres ConPTY mitliefern, das die Ausgabe durchreicht (nicht gemessen). Am echten Fenster
+  ist nichts davon gesehen.
+- **QTMUX-157** (Vorrang der Eingabe, `send_message`; 1.9.14): Owner-Abnahme am echten Fenster
+  (QTmux kann keine Tasten des Menschen nachstellen). Der SessionStart-Hook
+  `qtmux-inbox.sh` ist beim Owner eingetragen (nachgesehen 2026-12-25). Das Rahmenformat des
+  Sitzungs-Sockets ist undokumentiert und an Claude Code 2.1.323 belegt; an 2.1.358 kam eine
+  Nachricht an (am Bildschirm gelesen, 2026-12-25). Nach einem
+  Claude-Code-Update die Probe (c) aus der Abnahme fahren. Folgeticket **QTMUX-158** (Windows über
+  Named Pipe, Zustellbeleg, Empfänger mit freien Rechten).
+- **QTMUX-151 §8.4** (Rückfrage vor ausführbaren Dateien; 1.9.13): Der Dialog ist am echten
+  Fenster nie gesehen. Die Umkehrung (Erlaubnisliste) ist **QTMUX-156**, nicht umgesetzt.
+- **QTMUX-150…152** (Auswahl, Links, Netzpfade; 1.9.11): Das zeitweise Versagen von Strg-Klick
+  ist unter Windows nicht am echten Desktop reproduziert. Nebenbefund: Die Scrollback-Suche
+  (`absLineText`) setzt Treffer hinter Emoji daneben, `m_matches` rutschen an der
+  Scrollback-Grenze.
+- **QTMUX-153** (Artefakte bei Windows + Clink + Resize): Ursache ist Claude Codes klassischer
+  Renderer. Empfehlung: `/tui fullscreen` beim Owner messen, mit neuem Verlauf.
+- **QTMUX-149** (ConPTY-Reflow; 1.9.10): Owner-Test unter Windows. Symptom „Auto-Copy“: Einzeltest
+  beim Owner mit `set CLAUDE_CODE_NO_FLICKER=1`, dann `claude`.
+- **QTMUX-147**: Ob Windows eine offen gehaltene Datei ersetzt oder ablehnt, steht nicht im
+  CI-Log; gemessen ist nur „keine Hänger, kein Rest“.
+- **Kandidaten, nicht beauftragt:** `AppComboBox` ohne eigenen Disabled-Zustand (QTMUX-145) ·
+  harter CRT-Riegel in `installer/build-msi.ps1` nach RAFTNG-Vorlage RAF-181.
+
+Offen aus 1.9.7: ob die TCC-Ordnerdialoge nach dem Owner-Update wirklich nur noch EINMAL
+kamen, ist erst am Owner-Update 1.9.7 → 1.9.8 am lebenden Objekt belegbar (die DR ist in
+beiden Releases identisch gemessen; kommen die Dialoge doch, ist das ein Befund).
+Offen aus 1.9.6: QTMUX-138 unter Windows/Linux — der echte Explorer-/D-Bus-Aufruf ist nur per
+Befehlstest + CI belegt, nicht am lebenden Objekt (Rezept `docs/owner-abnahmen.md`); das
+Windows-Icon im Startmenü/Explorer nach echter MSI-Installation ist nur am Paketinhalt
+gemessen, nicht angesehen.
+
 ## Zwei Punkte, die keine Ticket-Zeile sind
 
 - **QTMUX-127, Restarbeit:** die Sichtprüfung der Einstellungsseite in beiden Designs (das

@@ -66,3 +66,12 @@ gemessen; beides nicht wieder einbauen.
 Dialoge sperren ihre Knöpfe nach dem Öffnen und nach jeder Änderung eine halbe Sekunde. Tests warten das nicht ab:
 [DialogSettled.h](DialogSettled.h) stellt die Zeit kurz und lässt sie auslaufen (gemessen mit Qt 6.10.3: `test_roleui`
 48,8 s statt 112 s). Wer die Sperre selbst prüft, setzt `settleLock.interval` auf 60000, sonst entscheidet das Tempo des Rechners.
+
+## Windows-Ausreißer von `test_session` (aus der Wurzel-`CLAUDE.md`, 2026-12-25)
+
+Ein Befund aus dem Lauf zu 1.9.7:
+⚠️ im main-Lauf `37685160935` desselben Commits fiel Windows-`test_session` einmal (19,68 s
+statt ~8–13 s, Rerun grün, Bau-Rechner 5/5 grün) — Warteschleifen-Klasse unter Runner-Last,
+bei Wiederkehr die Wartestelle in `tst_session` suchen; davor main-Lauf `37670220323`
+(QTMUX-139) und Tag-Lauf `36775188600` (1.9.6, 33/32/33); lokal
+nach QTMUX-139 34/34 in `build/macos-test` (Debug) **und** `build/macos-release` (2026-10-07).

@@ -243,9 +243,10 @@ Windows-Maschine existiert die Datei nicht → dort sind Doku-/Jira-Pflege nicht
 
 - **On-prem** Confluence Server, `Credential-Confluence.txt` (**Bearer**, `verify_ssl=false`
   → `curl -k`); **Cloud** Atlassian, `Credential-Atlassian.txt` (**Basic** `email:api_token`),
-  Pfade `/wiki/rest/api/content/<id>`. Seitenbaum beidseitig: Home → Benutzerdoku ·
+  Pfade `/wiki/api/v2/pages/<id>` (der alte `/wiki/rest/api/content/<id>` antwortet seit
+  2026-12-24 mit 410; Aufrufform in `CLAUDE.local.md`). Seitenbaum beidseitig: Home → Benutzerdoku ·
   Entwicklerdoku → Unterseiten.
-- **Update:** `GET …?expand=version` → `PUT` mit `version.number+1`, `body.storage` = XHTML.
+- **Update (on-prem):** `GET …?expand=version` → `PUT` mit `version.number+1`, `body.storage` = XHTML.
   **Neu:** `POST` mit `space.key` + `ancestors:[{id:<parent>}]`. Mermaid-Makro heißt on-prem
   `mermaid-macro`, in der Cloud `mermaid-cloud`.
 - **⚠️ Entity-Falle:** Cloud-Storage kodiert Umlaute als HTML-Entities (`n&ouml;tig`), on-prem
@@ -386,7 +387,7 @@ Standardweg für visuelle Abnahmen. ⚠️ Er setzt `QTMUX_NO_GPU=1` und fotogra
 **QPainter-Fallback**: Fehler im Glyph-Atlas (QTMUX-97) sind darauf **prinzipiell unsichtbar**.
 Plattform-Eigenheiten und die teuer erkauften Fallen dazu stehen in den E2E-Fallen, nicht hier.
 
-## Arbeitsstand & Wiedereinstieg (2026-12-24)
+## Arbeitsstand & Wiedereinstieg (2026-12-25)
 
 > Die EINE Stelle für den aktuellen Stand (Pflegeregeln 2–4 oben). Verlauf steht in
 > Git/Jira/Confluence; Feature-Mechanik in der Feature-Referenz; Abnahme-Rezepte in
@@ -417,60 +418,40 @@ Fallzahlen einzelner Programme ebenso. Je Plattform: macOS
 lässt `test_pty` mitlaufen; Linux (Container des Bau-Servers) und Windows nehmen ihn per `-E` aus
 (umgebungsbedingt: nicht-interaktive Shell/ConPTY; unter Windows braucht `ctest` zusätzlich
 Qt-`bin` im PATH, sonst `0xc0000135`) — dort eine um 1 kleinere Zahl erwarten. Aktuellste
-Messungen: docs/HISTORY.md. Ein Befund aus dem Lauf zu 1.9.7:
-⚠️ im main-Lauf `37685160935` desselben Commits fiel Windows-`test_session` einmal (19,68 s
-statt ~8–13 s, Rerun grün, Bau-Rechner 5/5 grün) — Warteschleifen-Klasse unter Runner-Last,
-bei Wiederkehr die Wartestelle in `tst_session` suchen; davor main-Lauf `37670220323`
-(QTMUX-139) und Tag-Lauf `36775188600` (1.9.6, 33/32/33); lokal
-nach QTMUX-139 34/34 in `build/macos-test` (Debug) **und** `build/macos-release` (2026-10-07).
+Messungen: docs/HISTORY.md; der Windows-Ausreißer von `test_session`: [tests/CLAUDE.md](tests/CLAUDE.md).
 🔑 Der **CI**-Linux-Job ist nicht der Container des Bau-Servers: dort läuft `test_pty` mit und
 besteht. Eine kleinere Zahl aus dem Container ist kein Widerspruch, sondern die
 Ausnahme per `-E`. **Zahl immer per `ctest -N` gegenprüfen, nie schätzen.**
 Warum „CI grün auf allen drei Plattformen“ kein Vollständigkeitsbeleg ist (Release-Bau sieht
 keine Debug-only-Asserts): [tests/CLAUDE.md](tests/CLAUDE.md).
 
-### Release-Lehren (wörtlich aus den Release-Absätzen)
+### Release-Lehren und Publish-Mechanik
 
-Weitere Release-Lehren stehen in [installer/CLAUDE.md](installer/CLAUDE.md), Abschnitt
-„Release-Lehren“; die Erzählung der Releases (Artefakte, Läufe, Abnahmen) in
-[docs/HISTORY.md](docs/HISTORY.md).
-
-🔑 **AppImage lokal messbar** ohne Linux-Rechner: `unsquashfs -o <ELF-Ende>` (Offset =
-`e_shoff + e_shentsize·e_shnum`, hier 944 632) — die ERSTE `hsqs`-Fundstelle liegt in der
-Runtime und ist falsch („Can't find a valid SQUASHFS superblock").
-
-Davor: **v1.9.7** — Stillstand erkennen + feste macOS-Signatur QTMUX-139/140 (2026-10-07,
-`961d262`, Build-ID `1.9.7+961d262`; Artefakttabelle und Belege in der Git-Historie dieser
-Datei). Dauerhaft daraus: 🔑 **Agentenerkennung hängt an der Eingabezeile**
-(`Session::observeInput`, erstes Wort) — `cd …; ./claude` erkennt sie nicht, ebenso wenig
-einen Start über `program` oder `loginScript`. ⚠️ Hier stand, `send_text` werde nicht erkannt;
-gemessen am 2026-12-19 an 1.11.1 wird es erkannt, und zwar auch im laufenden Agenten (eine
-Promptzeile, die mit einem Agentennamen beginnt, überschreibt die gespeicherte Startzeile;
-Messbericht unten, M3, M5, M6). Mit QTMUX-166 geändert (erst ab dem Release danach in der
-App): erkannt wird nur am Prompt der Shell, dazu Starts über `program` und `loginScript`;
-`cd …; ./claude` weiterhin nicht. ⚠️ Die DMG-Größe verschiebt sich auch **zwischen Releases ohne Inhaltsänderung**
-(Werkzeug/OS, ~1,5 MB) — nur der Inhaltsvergleich trägt. ⚠️ **Windows-Bau-Rechner nur per
-`ssh -4`** (Einzelheiten in `CLAUDE.local.md`); `build_msi.cmd` ruft `-File` auf, für
-`$ProgressPreference` die Wrapper-Schritte in einer gehaltenen `-EncodedCommand`-Session
-fahren (1.9.8: Bau inkl. Riegel ~3 min, Vorlage `git pull --ff-only` + HEAD-Prüfung +
-`& .\installer\build-msi.ps1` im selben Lauf).
-
-Davor: **v1.9.3** — Wartungsrelease der Familien-Runde nach MacPCAN 0.5.0 (2026-09-04,
-`d875816`, Build-ID `1.9.3+d875816`; CAN-Vendor auf Hub-Stand MAC-44, Plugin-Target im
-lupdate-Scan, AppImage-Upload nur auf Tag-Läufen). ⚠️ Beim 1.9.3-Fernbau brach der erste
-`build-msi.ps1`-Lauf mit „Build fehlgeschlagen" **ohne Compiler-Ausgabe** ab (Configure-
-Ausgabe per `>nul 2>&1` verschluckt), ein identischer zweiter lief sauber — bei
-Wiederholung Configure separat sichtbar fahren (`diag_configure.cmd` beim Wrapper, Ort in
-`CLAUDE.local.md`); bei 1.9.4 trat es nicht auf.
+🚢 **Vor jedem Release [installer/CLAUDE.md](installer/CLAUDE.md) lesen**, Abschnitte
+„Publish-Mechanik“ (Reihenfolge, Pflichtschalter `FAMILY_CODESIGN=require`, Draft-Release statt
+`gh release create`, eigene Abnahme) und „Release-Lehren“. Der Upload-Befehl steht nur in
+`CLAUDE.local.md`. Erzählung der Releases: [docs/HISTORY.md](docs/HISTORY.md).
 
 ### Nächster Schritt (Wiedereinstieg nach /compact)
 
 Zustand statt Kette. Die Absätze, aus denen diese Liste entstand, stehen wörtlich in
 [docs/HISTORY.md](docs/HISTORY.md), Abschnitt „Wiedereinstieg vor der Diät“.
 
-**Rolle:** Standby-Worker des Orchestrators. Rückmeldungen als
-`MELDUNG QTMUX [FERTIG|FRAGE|ABBRUCH]: …` auf dem Weg, den der Auftrag nennt. Arbeit kommt per
-Owner-Zuruf (Individual-Entwicklung).
+**Rolle:** Die Sitzung in diesem Ordner ist Coordinator des Projekts und meldet an den
+Meta-Coordinator der Familie (`send_message`, `MELDUNG QTMUX [FERTIG|FRAGE|ABBRUCH]: …`).
+Umsetzung machen Worker über das Auftragsbuch; danach prüfen Tester und Reviewer. Sitzungsnummern
+nie notieren, sondern mit `list_team` lesen.
+
+**Nächster Punkt: 1.14.0 „Aktuelle Sicht speichern und wiederherstellen“ (QTMUX-210).** Vom Owner
+beauftragt; Entscheide, Teile, Reihenfolge und Beobachtungen stehen im Plan (Ort in
+`CLAUDE.local.md`). Ein Worker zur Zeit: Kern der Sicht → QTMUX-214 (Modellanzeige) → QTMUX-213
+(Worker gleich mit Rolle, „durchsetzen“ als Vorgabe für neue Aufbauten) → Kern „Aufbau und anderer
+Rechner“ → Oberfläche → Mitnehmen → Handbuch und Release. Zweig `sicht-kern`, eigener Worktree.
+- Einstieg: `list_tasks` (Stand des Auftrags), dann der Plan. Vorhanden im Code: Projekt- und
+  Rollenaufbau `hierarchy::Hierarchy::toJson`/`fromJson`, Sitzungen `SessionModel::sessionConfig`,
+  Erlaubnisliste der Einstellungen in `SettingsIo.cpp`.
+- 🔑 Kennungen im Auftragsbuch zählen je Knoten: Familien- und Projektauftrag heißen beide „A-1“;
+  darum `node` mitgeben.
 
 **Vorhaben „Rollen und Hierarchie“ (Owner 2026-12-19): Stufen 1 bis 5 sind ausgeliefert.** Stufe 1 (exakte
 Wiederherstellung, QTMUX-166) mit 1.12.0; die Stufen 2 bis 5 (QTMUX-167…170, Rollensatz QTMUX-172), die
@@ -487,77 +468,16 @@ Umstieg: [docs/umstieg-exakte-wiederherstellung.md](docs/umstieg-exakte-wiederhe
 in einer isolierten Instanz; echtes Claude Code dort mit `--strict-mcp-config` starten, sonst
 verbindet es sich mit dem MCP-Server der Produktivinstanz.
 
-**Offen je Ticket.** Alle sind umgesetzt und selbst verifiziert; die Mechanik steht in der
-Feature-Referenz, die Rezepte in [docs/owner-abnahmen.md](docs/owner-abnahmen.md).
-- **QTMUX-160** (Vertrag V2, 1.10.0): Selbst-Ersetzen wirkt erst ab dem Update danach, am echten
-  Rechner nicht gesehen. **QTMUX-161**: Szene-15-Skips mit Hub 0.8.1 zurückgenommen.
-- **QTMUX-40, 154, 155** (OSC 8, umbrochene Links, Kopieren unter ConPTY; 1.9.12): Owner-Abnahme.
-  Weiter offen: Die Kopier-Regel ist einzeln nicht entschieden (ausgeliefert ist „so lassen“);
-  ein neueres ConPTY mitliefern, das die Ausgabe durchreicht (nicht gemessen). Am echten Fenster
-  ist nichts davon gesehen.
-- **QTMUX-157** (Vorrang der Eingabe, `send_message`; 1.9.14): Owner-Abnahme am echten Fenster
-  (QTmux kann keine Tasten des Menschen nachstellen); laut Repo offen ist auch der
-  SessionStart-Hook `qtmux-inbox.sh` in den Einstellungen des Owners. Das Rahmenformat des
-  Sitzungs-Sockets ist undokumentiert und an Claude Code 2.1.323 belegt: nach einem
-  Claude-Code-Update die Probe (c) aus der Abnahme fahren. Folgeticket **QTMUX-158** (Windows über
-  Named Pipe, Zustellbeleg, Empfänger mit freien Rechten).
-- **QTMUX-151 §8.4** (Rückfrage vor ausführbaren Dateien; 1.9.13): Der Dialog ist am echten
-  Fenster nie gesehen. Die Umkehrung (Erlaubnisliste) ist **QTMUX-156**, nicht umgesetzt.
-- **QTMUX-150…152** (Auswahl, Links, Netzpfade; 1.9.11): Das zeitweise Versagen von Strg-Klick
-  ist unter Windows nicht am echten Desktop reproduziert. Nebenbefund: Die Scrollback-Suche
-  (`absLineText`) setzt Treffer hinter Emoji daneben, `m_matches` rutschen an der
-  Scrollback-Grenze.
-- **QTMUX-153** (Artefakte bei Windows + Clink + Resize): Ursache ist Claude Codes klassischer
-  Renderer. Empfehlung: `/tui fullscreen` beim Owner messen, mit neuem Verlauf.
-- **QTMUX-149** (ConPTY-Reflow; 1.9.10): Owner-Test unter Windows. Symptom „Auto-Copy“: Einzeltest
-  beim Owner mit `set CLAUDE_CODE_NO_FLICKER=1`, dann `claude`.
-- **QTMUX-147**: Ob Windows eine offen gehaltene Datei ersetzt oder ablehnt, steht nicht im
-  CI-Log; gemessen ist nur „keine Hänger, kein Rest“.
-- **Kandidaten, nicht beauftragt:** `AppComboBox` ohne eigenen Disabled-Zustand (QTMUX-145) ·
-  harter CRT-Riegel in `installer/build-msi.ps1` nach RAFTNG-Vorlage RAF-181.
-
-Offen aus 1.9.7: ob die TCC-Ordnerdialoge nach dem Owner-Update wirklich nur noch EINMAL
-kamen, ist erst am Owner-Update 1.9.7 → 1.9.8 am lebenden Objekt belegbar (die DR ist in
-beiden Releases identisch gemessen; kommen die Dialoge doch, ist das ein Befund).
-Offen aus 1.9.6: QTMUX-138 unter Windows/Linux — der echte Explorer-/D-Bus-Aufruf ist nur per
-Befehlstest + CI belegt, nicht am lebenden Objekt (Rezept `docs/owner-abnahmen.md`); das
-Windows-Icon im Startmenü/Explorer nach echter MSI-Installation ist nur am Paketinhalt
-gemessen, nicht angesehen.
+**Offen je Ticket:** umgesetzt und selbst verifiziert, Rest beim Owner. Liste und Rezepte in
+[docs/owner-abnahmen.md](docs/owner-abnahmen.md). Kandidaten ohne Auftrag: `AppComboBox` ohne
+eigenen Disabled-Zustand (QTMUX-145) · harter CRT-Riegel in `installer/build-msi.ps1` nach
+RAFTNG-Vorlage RAF-181.
 
 🔑 **Der eigene Commit-Hash steht hier bewusst NICHT** — ein `--amend` ändert ihn, und der
 Anker wäre im selben Moment falsch (2026-08-07 genau so passiert). Beim Wiedereinstieg
 zusätzlich `git log --oneline -3` gegenlesen — die Windows-Session pusht ebenfalls.
 
-🚢 **Publish-Mechanik fürs nächste Release:** DMG **immer** mit
-`FAMILY_CODESIGN=require installer/build-dmg.sh <v>` bauen (fester Schritt — ohne `require`
-fällt das Skript bei fehlendem Schlüsselbund nur LAUT auf ad-hoc zurück, und ein ad-hoc-Release
-würfe beim Owner alle TCC-Ordnererlaubnisse wieder weg) und am gemounteten DMG
-`codesign -d -r- QTmux.app` → `certificate root = H"015c9a18…"` (kein `cdhash`) belegen,
-dazu die Zählung aller Mach-O-Objekte (`Authority=` + DR je Objekt; 1.9.7: 168/168). Der
-Einmal-Dialog-Wechsel ist mit 1.9.7 verbraucht; ab 1.9.8 dürfen die TCC-Dialoge **nicht**
-mehr kommen — kommen sie doch, ist die DR gewandert (Befund) · MSI und ZIP seit 1.10.0 aus einem
-**frischen Klon** mit Wrapper-Kopie (der alte Klon lief zuletzt für 1.9.10; Weg in
-`CLAUDE.local.md`); `build_msi.cmd` **verlangt die Version** (sonst `VERSION_ARG_FEHLT`) · das **AppImage**
-kommt seit QTMUX-136 aus dem **Draft-Release** des Tags, nicht mehr aus einem
-Actions-Artefakt: nach grünem Tag-Lauf (Job `linux-release`)
-`gh release download v<v> -R RealNobser/QTmux -p 'QTmux-*-x86_64.AppImage' -D dist/`
-— `gh release download` sieht Drafts; sha256 gegen die `sha256sum`-Zeile im Log des
-Jobs und gegen GitHubs `digest` halten, Build-ID am extrahierten Image messen; dieser
-**absolute** Pfad geht an `--artifact linux-x86_64=` · den **Upload**
-fährt diese Session **selbst** mit dem Hub-Werkzeug `tools/updates/publish.py`, und zwar **exakt
-in der Befehlsform aus `CLAUDE.local.md`**, sonst greift die Owner-Permission-Regel nicht
-(Orchestrator-Vorgabe 2026-09-28) — **kein** `cd … &&` und **keine** Env-Zuweisung davor; blockt
-der Harness doch, nicht umgehen, sondern dem Orchestrator den fertigen Befehl melden · Slot
-strikt seriell, **`index.json` per Cache-Bust VOR dem Upload sichern** und
-danach hart diffen · eigene Abnahme nie der `verify OK`-Zeile glauben (Rezept im
-„Ausgeliefert"-Absatz) · **GitHub-Release fertigstellen:** das Draft des Tags existiert
-schon (vom Tag-Job, trägt das AppImage) — **NICHT** `gh release create` (legte ein
-zweites Release an), sondern `gh release upload v<v> <dmg> <msi> <zip>`, Titel/Text per
-`gh release edit`, Assets je Rückladung + `cmp`, und erst **nach** Update-Server-Upload
-und eigener Abnahme `gh release edit v<v> --draft=false` · Confluence-Benutzerdoku dual (Stand-Absatz; Cloud nur
-per `curl`, urllib scheitert am Zertifikat).
-
-**Nächster eigener Punkt (sobald kein Orchestrator-Auftrag anliegt): QTMUX-94** —
+**Danach, sobald kein Auftrag anliegt: QTMUX-94** —
 Terminal-Ausgabe als Agenten-Kontext.
 - Einstieg: `VtScreen::screenText()`/Scrollback liegen fertig vor; es fehlt allein der Weg
   für den Menschen — Auswahl bzw. Bildschirm einer Session an eine **andere** Session geben.
@@ -570,7 +490,7 @@ Terminal-Ausgabe als Agenten-Kontext.
 - Beachten: `qtmux_core` bleibt Gui-frei; jede neue Zeichenkette in `qsTr` + **beide** `.ts`;
   neue QML-Datei ohne `QML_FILES`-Eintrag existiert zur Laufzeit nicht.
 
-**Danach:** Owner-Durchklick der fertigen Tickets
+**Außerdem:** Owner-Durchklick der fertigen Tickets
 ([docs/owner-abnahmen.md](docs/owner-abnahmen.md)) · Windows-/Linux-Zweig des
 Update-Wegs am lebenden Objekt belegen · QTMUX-127-Rest (Prefs-Sichtprüfung, pf-Installation).
 **Wartet auf Zulieferung:** nichts Externes.
@@ -585,8 +505,8 @@ Update-Wegs am lebenden Objekt belegen · QTMUX-127-Rest (Prefs-Sichtprüfung, p
 #### Zustand, der nicht aus Code/Git hervorgeht
 
 - ⚠️ **Die Produktivinstanz läuft aus `/Applications/QTmux.app`** (Port 7345,
-  **`1.12.0+453b820`** seit 2026-12-20: Umstieg von 1.11.0 mit dem Umstiegs-Skript, elf von
-  elf Agenten kamen mit ihrem Gespräch zurück; die Zahl veraltet, darum messen). Sie trägt
+  gemessen 2026-12-25 `1.13.0+4d5fdf3`; die Zahl veraltet, darum `get_server_info` fragen).
+  „Rechte durchsetzen“ ist dort seit 2026-12-25 eingeschaltet. Sie trägt
   die laufende Orchestrierung — nie hineinbauen/updaten, ohne dass der Owner die
   Terminal-Sessions opfern will.
   🔑 Vor jeder Diagnose an ihr die Build-ID gegen `git log` halten; PID über
