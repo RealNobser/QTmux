@@ -193,9 +193,12 @@ namespace {
 Facts factsImpl(const Hierarchy &h, const QString &sessionUid, const SessionNumber &number, bool cap);
 }
 
-Facts factsFor(const Hierarchy &h, const QString &sessionUid, const SessionNumber &number)
+Facts factsFor(const Hierarchy &h, const QString &sessionUid, const SessionNumber &number,
+               std::optional<roleaudit::Mode> mode)
 {
-    return factsImpl(h, sessionUid, number, true);
+    Facts f = factsImpl(h, sessionUid, number, true);
+    if (f.present) f.mode = mode;
+    return f;
 }
 
 namespace {
@@ -352,6 +355,19 @@ QString renderUncapped(const Facts &f)
                 "über die Eingabezeile einer anderen Sitzung. Den aktuellen Stand nennen whoami "
                 "und list_team.");
     lines << tr("Dieser Brief ist Kontext; was erlaubt ist, entscheidet QTmux an seiner Schnittstelle.");
+    if (f.mode) {
+        switch (*f.mode) {
+        case roleaudit::Mode::Enforce:
+            lines << tr("Rechte werden durchgesetzt: QTmux lehnt ab, was Ihre Rolle nicht erlaubt.");
+            break;
+        case roleaudit::Mode::Log:
+            lines << tr("Rechte werden nur mitgeschrieben: QTmux vermerkt, was Ihre Rolle nicht erlaubt, und lässt es zu.");
+            break;
+        case roleaudit::Mode::Off:
+            lines << tr("Rechte werden derzeit nicht geprüft.");
+            break;
+        }
+    }
     return lines.join(QLatin1Char('\n'));
 }
 }  // namespace
@@ -389,9 +405,10 @@ QString render(const Facts &fIn)
     return text + profileBlock(f);
 }
 
-QString briefFor(const Hierarchy &h, const QString &sessionUid, const SessionNumber &number)
+QString briefFor(const Hierarchy &h, const QString &sessionUid, const SessionNumber &number,
+                 std::optional<roleaudit::Mode> mode)
 {
-    return render(factsFor(h, sessionUid, number));
+    return render(factsFor(h, sessionUid, number, mode));
 }
 
 QString basisFor(const Hierarchy &h, const QString &sessionUid)

@@ -305,6 +305,21 @@ private slots:
         QVERIFY2(m.contains(QStringLiteral("und 3 weitere")), qPrintable(m));
     }
 
+    /// QTMUX-213: Der Brief nennt die geltende Stufe, wenn sie bekannt ist. Der Zustellstand hängt nicht
+    /// daran: Umstellen schickt niemandem einen neuen Brief.
+    void namesTheLevelOfTheRights() {
+        const Hierarchy h = fixture();
+        const QString none = briefFor(h, "w1", numbers());
+        const auto with = [&](qtmux::roleaudit::Mode m) { return briefFor(h, "w1", numbers(), m); };
+        QVERIFY(!none.contains(QStringLiteral("Rechte werden")));
+        QVERIFY(with(qtmux::roleaudit::Mode::Enforce).startsWith(none));
+        QVERIFY(with(qtmux::roleaudit::Mode::Enforce).endsWith(QStringLiteral("Rechte werden durchgesetzt: QTmux lehnt ab, was Ihre Rolle nicht erlaubt.")));
+        QVERIFY(with(qtmux::roleaudit::Mode::Log).contains(QStringLiteral("nur mitgeschrieben")));
+        QVERIFY(with(qtmux::roleaudit::Mode::Off).contains(QStringLiteral("nicht geprüft")));
+        QVERIFY(!basisFor(h, "w1").contains(QStringLiteral("Rechte werden")));
+        QVERIFY(briefFor(h, "n1", numbers(), qtmux::roleaudit::Mode::Enforce).isEmpty());
+    }
+
     /// N9: Die Grundlage des Zustellstands hängt nicht an Laufzeit und nicht am Team.
     void basisIgnoresRuntimeAndTeam() {
         const Hierarchy h = fixture();

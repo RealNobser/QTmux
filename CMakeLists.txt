@@ -441,6 +441,7 @@ qt_add_qml_module(qtmux_app
         qml/Ui/DialogTextArea.qml
         qml/Ui/KindSwitch.qml
         qml/Ui/NoticeBox.qml
+        qml/Ui/FirstSetupNote.qml
         qml/Ui/WarnSign.qml
         qml/Ui/OptionList.qml
         qml/Ui/DialogCheck.qml

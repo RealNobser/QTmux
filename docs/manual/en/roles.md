@@ -95,10 +95,11 @@ When a session works in a Git directory, QTmux suggests a project. The hint appe
 <img src="../images/roles/project-hint-en.png" width="331" alt="The hint “Project detected: Weather” above the list of sessions">
 
 1. Click **“View …”**.
-2. Check the name, short name, directories and sessions. Untick whatever doesn't belong.
+2. Check the name, short name, directories and sessions. Untick whatever doesn't belong. With the first project, a note above
+   them says that [permissions are then enforced](#recording-or-enforcing).
 3. Click **“Create project”**.
 
-<img src="../images/roles/project-create-en.png" width="468" alt="The “Create project” dialog with name, short name, directory and four ticked sessions">
+<img src="../images/roles/project-create-en.png" width="468" alt="The “Create project” dialog with the note “Permissions are enforced”, name, short name, directory and four ticked sessions">
 
 The sessions now appear under the project's header. They don't have a role yet; you assign those in the next section.
 
@@ -296,8 +297,8 @@ user interface.
 | **no role** | as before | as before | as before |
 
 “Controls” means things like entering text, sending keys or closing. Every role controls itself. Only you change projects,
-families and roles; there is no MCP tool for it. QTmux assigns one role by itself: while you enforce permissions, a session
-created by a coordinator becomes a worker in its project.
+families and roles; there is no MCP tool for it. QTmux assigns one role by itself: a session created by the coordinator of a
+project immediately becomes a worker in that project.
 
 ### The chain of command
 
@@ -322,10 +323,15 @@ a meta coordinator.
 
 ### Recording or enforcing
 
-**By default QTmux doesn't stop anyone.** It only records which calls would have been refused. That lets you see whether
-your setup fits the way your agents work before it has consequences.
+**Enforcing** means QTmux refuses what a session's role doesn't permit. **Recording** means it doesn't stop anyone and only
+notes what would have been refused. That lets you see whether your setup fits the way your agents work before it has
+consequences.
 
-<img src="../images/roles/rights-en.png" width="822" alt="The settings page “Role permissions” with “Enforce permissions” switched off">
+**With your first setup, QTmux turns enforcing on.** The dialog in which you create the first project, the first family or
+the first role set tells you beforehand. This doesn't happen if you have ever changed the switch yourself, nor on
+Windows. QTmux never switches over a setup that already existed; there it keeps recording until you turn the switch on.
+
+<img src="../images/roles/rights-en.png" width="822" alt="The settings page “Role permissions” with “Enforce permissions” switched on">
 
 Under **Settings › “Role permissions”** you choose:
 
@@ -336,8 +342,11 @@ Under **Settings › “Role permissions”** you choose:
   permissions are enforced.
 - **“Refused calls”:** the list of those calls. It never contains text or screen contents.
 
-With permissions enforced, a session created by a coordinator automatically becomes a worker in its project. While QTmux is
-only recording, it gets no role.
+In both cases, a session created by the coordinator of a project automatically becomes a worker in that project. While QTmux
+is only recording, the coordinator can do without that, for example for a plain shell that runs a build; while permissions
+are enforced, it can't.
+
+The role brief of each session also says which of the two applies. If you change it, the next answer gives the new state.
 
 **What permissions don't do.** They only take effect at QTmux's MCP interface. They don't check what an agent does in its own
 terminal: QTmux won't prevent a `git push`, for example. Nor does QTmux protect the files where it stores the structure and
@@ -641,7 +650,7 @@ Because it belongs to a project or a family. The reason is in the menu below “
 [Groups and projects](#groups-and-projects-with-the-same-name)
 
 **Why can an agent do everything despite its role?**
-By default QTmux only records. Turn on “Enforce permissions”. [Section 8](#recording-or-enforcing)
+Then QTmux is only recording, for example because the setup has existed for a while. Turn on “Enforce permissions”. [Section 8](#recording-or-enforcing)
 
 **My task was approved immediately, without any check. Why?**
 The project's check chain is empty. Define it in the project settings.

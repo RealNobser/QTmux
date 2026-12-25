@@ -16,9 +16,10 @@
 /// beurteilt; eine Ablehnung wird nur festgehalten („wäre abgelehnt worden“). Gui-frei: Was
 /// QTmux zur Laufzeit an Sitzungen, Windows und Panes hat, liefert die Anbindung über `World`.
 ///
-/// 🔑 Der Protokollmodus ändert KEIN Ergebnis. `evaluate` liest nur; die Anbindung ruft es
-/// in einem eigenen Schritt vor dem Werkzeug und schaut das Urteil nie an, um zu entscheiden,
-/// ob das Werkzeug läuft. Wächter: `tests/tst_mcproleaudit.cpp` (`sameAnswersWithAndWithoutDenials`).
+/// 🔑 Der Protokollmodus lehnt nichts ab und kürzt nichts. Eine Wirkung hat er seit QTMUX-213: Was
+/// ein Coordinator anlegt, wird auch hier Worker in seinem Projekt (`McpServer::adoptCreatedSession`).
+/// `evaluate` liest nur; die Anbindung ruft es in einem eigenen Schritt vor dem Werkzeug und schaut
+/// das Urteil nie an, um zu entscheiden, ob das Werkzeug läuft. Wächter: `tests/tst_mcproleaudit.cpp` (`sameAnswersWithAndWithoutDenials`).
 ///
 /// 🔑 Nie Inhalte: Ein Eintrag nennt Werkzeug, Prüfung, Handlungsart, Zielart, Kennungen
 /// (Sitzung als dauerhafte Kennung, Window und Pane als Nummer) und das Urteil. Kein
@@ -37,7 +38,8 @@ enum class Mode { Off, Log, Enforce };
 inline constexpr const char *kSettingKey = "roles/checkMode";
 
 QString modeKey(Mode m);
-/// Unbekannt oder leer → `Log` (Vorgabe).
+/// Unbekannt oder leer → `Log`. Leer heißt „nie gewählt“; der erste Aufbau speichert dann `Enforce`
+/// (`HierarchyStore::commitSetup`).
 Mode modeFromKey(const QString &key);
 
 // --- Laufzeitzustand, den die Anbindung liefert ------------------------------

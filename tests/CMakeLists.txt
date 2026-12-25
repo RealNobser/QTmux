@@ -1131,6 +1131,7 @@ endif()
 
 # QTMUX-167/172, Tranche 6 (Nachbesserung): die Dialoge am echten RoleSetup, über QML verbunden.
 qt_add_executable(test_rolesetupqml tst_rolesetupqml.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/RoleRights.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/RoleSetup.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SessionModel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Window.cpp
@@ -1214,6 +1215,7 @@ endif()
 # QTMUX-168, Stufe 3: QML der Rollen (Rollenzeichen, Dialog, Übersicht) in einem
 # Attrappen-Modul mit dem ECHTEN Theme. QTMUX_ROLEUI_SHOT_DIR=<ordner> legt Bilder ab.
 qt_add_executable(test_roleui tst_roleui.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/RoleRights.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/ProjectSettingsSetup.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Theme.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/RoleOverview.cpp

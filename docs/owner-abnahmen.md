@@ -74,8 +74,9 @@ betroffene Sessions neu starten.
    bleiben, wie sie sind.
 2. **Rollen:** je Sitzung Rechtsklick auf die Kachel › „Rolle und Zugehörigkeit …“. Oder Agent › „Rollensatz anlegen …“, das
    startet neue Sitzungen für Coordinator, Reviewer und Tester.
-3. **Mitschreiben:** nichts einstellen. Sobald ein Projekt besteht, vermerkt QTmux Aufrufe, die gegen die Rollen verstoßen, und
-   lässt sie durch. „Rechte durchsetzen“ bleibt aus.
+3. **Mitschreiben:** Beim ersten Aufbau schaltet QTmux „Rechte durchsetzen“ ein (der Dialog sagt es; nicht unter Windows).
+   Für diesen Probelauf unter Einstellungen › „Rechte der Rollen“ ausschalten: Dann vermerkt QTmux Aufrufe, die gegen die
+   Rollen verstoßen, und lässt sie durch.
 4. **Nach einem Arbeitstag lesen:** Einstellungen › „Rechte der Rollen“ › „Abgelehnte Aufrufe“, oder `role-audit.jsonl` im
    Profilordner (unter macOS `~/Library/Application Support/QTmux/QTmux/`). Ein Eintrag steht spätestens nach zehn Sekunden dort.
 5. **Durchsetzen** erst, wenn in der Liste nichts mehr steht, was gewollt war.

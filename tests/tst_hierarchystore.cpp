@@ -421,6 +421,146 @@ private slots:
         QCOMPARE(st.checkMode(), roleaudit::Mode::Log);
         QSettings().remove(QLatin1String(roleaudit::kSettingKey));
     }
+
+    // --- QTMUX-213: „durchsetzen“ für den ersten Aufbau
+
+    static QString storedLevel() { return QSettings().value(QLatin1String(roleaudit::kSettingKey)).toString(); }
+    static hierarchy::Hierarchy oneProject()
+    {
+        hierarchy::Hierarchy h;
+        hierarchy::Project p;
+        p.id = p.name = p.shortName = QStringLiteral("P1");
+        h.upsertProject(p);
+        return h;
+    }
+
+    /// Ausgangslage × was danach gilt. „Datei“ ist, was beim Start dalag.
+    void firstSetupSwitchesOnEnforcing_data()
+    {
+        QTest::addColumn<QString>("file");      // „-“ = keine Datei
+        QTest::addColumn<QString>("chosen");    // gespeicherte Stufe vorher, leer = nie gewählt
+        QTest::addColumn<bool>("switchable");
+        QTest::addColumn<QString>("after");
+        QTemporaryDir d;
+        HierarchyStore w(d.filePath(QStringLiteral("h.json")));
+        w.load();
+        QVERIFY(w.commit(oneProject()));
+        const auto textOf = [&w] { QFile f(w.filePath()); return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString(); };
+        const QString full = textOf();
+        QVERIFY(w.commit({}));
+        const QString empty = textOf();
+        QVERIFY(!full.isEmpty() && !empty.isEmpty() && full != empty);
+        QTest::newRow("neuer Aufbau") << "-" << "" << true << "enforce";
+        QTest::newRow("gelesen und leer") << empty << "" << true << "enforce";
+        QTest::newRow("Aufbau vorhanden, nie gewählt") << full << "" << true << "";
+        QTest::newRow("Mitschreiben gewählt") << "-" << "log" << true << "log";
+        QTest::newRow("Prüfung abgeschaltet") << "-" << "off" << true << "off";
+        QTest::newRow("Durchsetzen gewählt") << "-" << "enforce" << true << "enforce";
+        QTest::newRow("unlesbar") << "{kaputt" << "" << true << "";
+        QTest::newRow("Datei ohne Inhalt") << "" << "" << true << "";
+        QTest::newRow("Windows") << "-" << "" << false << "";
+    }
+    void firstSetupSwitchesOnEnforcing()
+    {
+        QFETCH(QString, file);
+        QFETCH(QString, chosen);
+        QFETCH(bool, switchable);
+        QFETCH(QString, after);
+        const auto cleanup = qScopeGuard([] { QSettings().remove(QLatin1String(roleaudit::kSettingKey)); });
+        QSettings().remove(QLatin1String(roleaudit::kSettingKey));
+        if (!chosen.isEmpty()) QSettings().setValue(QLatin1String(roleaudit::kSettingKey), chosen);
+        QTemporaryDir d;
+        const QString path = d.filePath(QStringLiteral("h.json"));
+        if (file != QLatin1String("-")) writeAll(path, file.toUtf8());
+        HierarchyStore st(path);
+        st.setSwitchableForTest(switchable);
+        st.load();
+        const roleaudit::Mode before = st.checkMode();
+        const bool promised = st.enforcesFirstSetup();
+        QCOMPARE(promised, chosen.isEmpty() && after == QLatin1String("enforce"));
+        QCOMPARE(storedLevel(), chosen);   // Laden und Fragen stellen nichts um
+        QSignalSpy rights(&st, &HierarchyStore::rightsChanged);
+        // Wer am Aufbau hängt, liest schon die neue Stufe.
+        roleaudit::Mode seen = before;
+        QObject::connect(&st, &HierarchyStore::changed, &st, [&] { seen = st.checkMode(); });
+        hierarchy::Hierarchy h = st.hierarchy();
+        h.upsertFamily({QStringLiteral("F1"), QStringLiteral("Familie")});
+        QVERIFY(st.commitSetup(h));
+        QCOMPARE(storedLevel(), after);
+        QCOMPARE(st.checkMode(), promised ? roleaudit::Mode::Enforce : before);
+        QCOMPARE(seen, st.checkMode());
+        QCOMPARE(rights.count(), promised ? 1 : 0);
+        QVERIFY(!st.enforcesFirstSetup());
+        // Neustart und ein weiterer Aufbau ändern daran nichts.
+        HierarchyStore again(path);
+        again.setSwitchableForTest(switchable);
+        again.load();
+        QVERIFY(!again.enforcesFirstSetup());
+        h.upsertFamily({QStringLiteral("F2"), QStringLiteral("Zweite")});
+        QVERIFY(again.commitSetup(h));
+        QCOMPARE(storedLevel(), after);
+    }
+
+    /// Scheitert das Anlegen, steht auch die Stufe wie vorher; ebenso nach dem Zurücknehmen.
+    void aFailedOrRevertedFirstSetupLeavesTheLevel()
+    {
+        const auto cleanup = qScopeGuard([] { QSettings().remove(QLatin1String(roleaudit::kSettingKey)); });
+        QSettings().remove(QLatin1String(roleaudit::kSettingKey));
+        const auto absent = [] { return !QSettings().contains(QLatin1String(roleaudit::kSettingKey)); };
+        QTemporaryDir d;
+        HierarchyStore st(d.filePath(QStringLiteral("h.json")));
+        st.setSwitchableForTest(true);
+        st.load();
+        QSignalSpy rights(&st, &HierarchyStore::rightsChanged);
+        st.setWriterForTest([](const QString &, const QByteArray &, QString *why) {
+            if (why) *why = QStringLiteral("Platte voll");
+            return false;
+        });
+        QString why;
+        QVERIFY(!st.commitSetup(oneProject(), &why));
+        QVERIFY(why.contains(QStringLiteral("Platte voll")));
+        QVERIFY(absent());
+        QCOMPARE(st.checkMode(), roleaudit::Mode::Log);
+        QCOMPARE(rights.count(), 0);
+        st.setWriterForTest(nullptr);
+
+        // Zurückgenommen: erst wenn wirklich nichts mehr da ist.
+        QVERIFY(st.commitSetup(oneProject()));
+        st.revertFirstSetup();
+        QCOMPARE(storedLevel(), QStringLiteral("enforce"));
+        QVERIFY(st.commit({}));
+        st.revertFirstSetup();
+        QVERIFY(absent());
+        QCOMPARE(st.checkMode(), roleaudit::Mode::Log);
+        QVERIFY(st.enforcesFirstSetup());
+
+        // Hat der Mensch seither gewählt, bleibt seine Wahl.
+        QVERIFY(st.commitSetup(oneProject()));
+        QVERIFY(st.saveRights(roleaudit::Mode::Log, st.unknownCaller()));
+        QVERIFY(st.commit({}));
+        st.revertFirstSetup();
+        QCOMPARE(storedLevel(), QStringLiteral("log"));
+        QVERIFY(!st.enforcesFirstSetup());
+
+        // Und eine Stufe, die nicht `commitSetup` gesetzt hat, nimmt niemand zurück.
+        QVERIFY(st.saveRights(roleaudit::Mode::Enforce, st.unknownCaller()));
+        st.revertFirstSetup();
+        QCOMPARE(storedLevel(), QStringLiteral("enforce"));
+    }
+
+    /// Wer nur die Stufe für nicht erkannte Aufrufer ändert, hat die andere nicht gewählt.
+    void theOtherSettingIsNoChoiceOfTheLevel()
+    {
+        const auto cleanup = qScopeGuard([] { QSettings().remove(QStringLiteral("roles")); });
+        QSettings().remove(QStringLiteral("roles"));
+        QTemporaryDir d;
+        HierarchyStore st(d.filePath(QStringLiteral("h.json")));
+        st.setSwitchableForTest(true);
+        st.load();
+        QVERIFY(st.saveRights(st.checkMode(), roleenforce::UnknownCaller::Deny));
+        QVERIFY(!QSettings().contains(QLatin1String(roleaudit::kSettingKey)));
+        QVERIFY(st.enforcesFirstSetup());
+    }
 };
 
 }  // namespace qtmux

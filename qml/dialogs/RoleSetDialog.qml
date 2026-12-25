@@ -23,6 +23,7 @@ AppDialog {
     property string dir: ""
     property var plan: null
     property bool busy: false
+    property bool starting: false       // während des Aufrufs; der Aufbau steht schon vor seiner Rückkehr
     property string errorText: ""
     // Familie eines neuen Projekts (Stufe 5, freiwillig). Leer = keine; gewählt wird nur unter den
     // vorhandenen. Ein vorhandenes Projekt behält seine; wechseln geht nicht über den Rollensatz.
@@ -126,17 +127,19 @@ AppDialog {
         if (replanTimer.running) { replanTimer.stop(); dlg.replan(); return }
         if (!dlg.canRun || dlg.settling) return
         const name = dlg.newProject ? nameField.text.trim() : dlg.forFamily ? dlg.plan.family : dlg.plan.name
+        dlg.starting = true
         const r = dlg.forFamily ? dlg.setup.executeFamilySet(dlg.familyId, dlg.plan.dir, dlg.plan.fingerprint)
                                 : dlg.setup.executeRoleSet(dlg.dir, dlg.plan.fingerprint,
                                            dlg.newProject ? name : "",
                                            dlg.newProject ? shortField.text.trim() : "",
                                            dlg.newProject ? dlg.family : "")
-        if (!r.ok) { dlg.showFailure(r); return }
+        if (!r.ok) { dlg.starting = false; dlg.showFailure(r); return }
         dlg.errorText = ""
         dlg.pendingNodeId = dlg.forFamily ? r.familyId : r.projectId
         dlg.pendingName = name
         dlg.pendingCount = r.sessions ? r.sessions.length : 0
         dlg.busy = true
+        dlg.starting = false
     }
 
     // Ein Weg für beide Fälle (S4): gescheitert mitten im Anlegen (gleich beim Ausführen) oder beim
@@ -224,6 +227,13 @@ AppDialog {
                 color: Theme.warn
                 font.pixelSize: 13
                 text: qsTr("Mindestens eine Sitzung startet mit zusätzlichen Optionen; sie stehen unten bei der Sitzung.")
+            }
+
+            FirstSetupNote {
+                objectName: "firstSetupNote"
+                // Der Aufbau entsteht vor den Fenstern: Beim Warten gibt es ihn schon.
+                hold: dlg.busy || dlg.starting
+                visible: enforces && dlg.newProject
             }
 
             ColumnLayout {

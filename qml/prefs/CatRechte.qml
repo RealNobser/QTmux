@@ -107,7 +107,9 @@ CatPage {
                     if (r.error.length > 0) return r.error
                     if (!r.hasSetup) return qsTr("Es gibt noch kein Projekt mit Rollen. Ohne sie wird nichts abgelehnt und nichts mitgeschrieben.")
                     // Leeres Protokoll: Es belegt nichts, auch nicht, dass nichts geschah.
-                    if (isNaN(r.since)) return qsTr("Das Protokoll ist noch leer. Mitgeschrieben wird ab jetzt, was abgelehnt worden wäre.")
+                    if (isNaN(r.since))
+                        return page.rights.enforcing ? qsTr("Das Protokoll ist noch leer. Mitgeschrieben wird ab jetzt, was abgelehnt wird.")
+                                                     : qsTr("Das Protokoll ist noch leer. Mitgeschrieben wird ab jetzt, was abgelehnt worden wäre.")
                     const from = page.dateText(r.since)
                     const out = [r.complete ? qsTr("Seit %1.").arg(from)
                                             : qsTr("Seit %1; weiter reicht das Protokoll nicht zurück.").arg(from)]

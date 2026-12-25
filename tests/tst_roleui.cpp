@@ -36,6 +36,7 @@
 #include "gate_helpers.h"
 #include "ColorScheme.h"
 #include "FamilySetup.h"
+#include "RoleRights.h"
 #include "HierarchyStore.h"
 #include "ITerminalBackend.h"
 #include "RoleOverview.h"
@@ -244,7 +245,7 @@ private slots:
         QVERIFY(copyReal(QStringLiteral("qml/Ui/RoleGlyph.qml"), QStringLiteral("QTmux/RoleGlyph.qml")));
         for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/AppComboBox.qml", "qml/Ui/AppPopupBg.qml",
                               "qml/Ui/UpdateButton.qml", "qml/Ui/DialogField.qml", "qml/Ui/DialogFocusGuard.qml", "qml/Ui/DialogBody.qml",
-                              "qml/dialogs/RoleMembershipDialog.qml", "qml/dialogs/FamilyDialog.qml",
+                              "qml/dialogs/RoleMembershipDialog.qml", "qml/dialogs/FamilyDialog.qml", "qml/Ui/NoticeBox.qml", "qml/Ui/FirstSetupNote.qml",
                               "qml/dialogs/TaskDecisionDialog.qml", "qml/dialogs/TaskCloseDialog.qml", "qml/dialogs/ProjectDeleteDialog.qml", "qml/Ui/DialogCheck.qml",
                               "qml/overview/OverviewView.qml", "qml/overview/OverviewCard.qml",
                               "qml/overview/ProjectCard.qml", "qml/overview/TaskList.qml", "qml/overview/TaskChecks.qml", "qml/overview/FamilyFrame.qml",
@@ -271,6 +272,8 @@ private slots:
                           "DialogFocusGuard 1.0 DialogFocusGuard.qml\n"
                           "DialogBody 1.0 DialogBody.qml\n"
                           "FamilyDialog 1.0 FamilyDialog.qml\n"
+                          "NoticeBox 1.0 NoticeBox.qml\n"
+                          "FirstSetupNote 1.0 FirstSetupNote.qml\n"
                           "TaskDecisionDialog 1.0 TaskDecisionDialog.qml\n"
                           "TaskCloseDialog 1.0 TaskCloseDialog.qml\n"
                           "ProjectDeleteDialog 1.0 ProjectDeleteDialog.qml\n"
@@ -286,6 +289,7 @@ private slots:
                           "Caret 1.0 Caret.qml\n"));
         qmlRegisterType<qtmux::RoleOverview>("QTmux", 1, 0, "RoleOverview");
         qmlRegisterType<qtmux::TaskBoard>("QTmux", 1, 0, "TaskBoard");
+        qmlRegisterType<qtmux::RoleRights>("QTmux", 1, 0, "RoleRights");
         qmlRegisterType<qtmux::FamilySetup>("QTmux", 1, 0, "FamilySetup");
         qmlRegisterType<qtmux::ProjectSettingsSetup>("QTmux", 1, 0, "ProjectSettingsSetup");
     }
@@ -1175,6 +1179,46 @@ private:
     }
 
 private slots:
+    // QTMUX-213: Die erste Familie sagt vorher, dass damit „durchsetzen“ gilt; nur beim Anlegen, nur ohne
+    // Aufbau und nur, wenn der Mensch die Stufe nie gewählt hat.
+    void firstFamilySaysThatRightsAreEnforced_data()
+    {
+        QTest::addColumn<bool>("setup");
+        QTest::addColumn<bool>("chosen");
+        QTest::addColumn<bool>("shown");
+        QTest::newRow("erster Aufbau") << false << false << true;
+        QTest::newRow("Stufe gewählt") << false << true << false;
+        QTest::newRow("Aufbau vorhanden") << true << false << false;
+    }
+    void firstFamilySaysThatRightsAreEnforced()
+    {
+        QFETCH(bool, setup);
+        QFETCH(bool, chosen);
+        QFETCH(bool, shown);
+        const auto key = QLatin1String(qtmux::roleaudit::kSettingKey);
+        const auto clean = qScopeGuard([key] { QSettings().remove(key); });
+        QSettings().remove(key);
+        if (chosen) QSettings().setValue(key, QStringLiteral("log"));
+        for (const bool dark : {false, true}) {
+            setDark(dark);
+            DialogRig rig(9, false);
+            if (setup) buildFull(rig);
+            rig.store.setSwitchableForTest(true);
+            qtmux::HierarchyStore::setInstance(&rig.store);
+            const auto reset = qScopeGuard([] { qtmux::HierarchyStore::setInstance(nullptr); });
+            QVERIFY2(openOverview(rig), qPrintable(m_why));
+            rig.dlg = rig.root->property("fam").value<QObject *>();
+            QVERIFY(QMetaObject::invokeMethod(rig.dlg, "openCreate"));
+            QTRY_VERIFY(rig.dlg->property("opened").toBool());
+            QCOMPARE(rig.item("firstSetupNote")->isVisible(), shown);
+            QTest::qWait(300);
+            if (shown) shoot(rig.win, QStringLiteral("erste-familie-%1").arg(dark ? "dunkel" : "hell"));
+            if (!setup) continue;
+            QVERIFY(QMetaObject::invokeMethod(rig.dlg, "openRename", Q_ARG(QVariant, QStringLiteral("fam"))));
+            QVERIFY(!rig.item("firstSetupNote")->isVisible());
+        }
+    }
+
     // Familien-Ebene bedienen: anlegen (Knopf, Name, Enter), umbenennen, Projekt zuordnen. Vor dem
     // Zuordnen steht da, was es heißt, und bis zur Bestätigung ändert sich nichts.
     void familyCreateRenameAndMove()

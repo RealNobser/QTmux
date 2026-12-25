@@ -434,7 +434,7 @@ QString RoleSetup::acceptProposal(const QString &key, const QString &nameIn, con
     }
     const auto problems = h.check();
     Q_UNUSED(problems);   // Befunde zeigt die Oberfläche über den Aufbau; sie verhindern nichts.
-    if (!st->commit(h, &why)) return why;
+    if (!st->commitSetup(h, &why)) return why;
     m_dirProposals.removeIf([&key](const proposal::Proposal &x) { return keyOf(x) == key; });
     m_shown.remove(key);
     refreshProposals();
@@ -763,7 +763,7 @@ QVariantMap RoleSetup::runPlan(const roleset::Plan &p, hierarchy::Hierarchy h, c
             return rollback(tr("Testhilfe: Der Rollensatz scheitert absichtlich an Zeile %1.").arg(failAt));
     }
     // J4: Erst gespeichert ist es gelungen; sonst nimmt sich der Lauf ganz zurück.
-    if (!st->commit(h, &why)) return rollback(why);
+    if (!st->commitSetup(h, &why)) return rollback(why);
     refreshProposals();
     // N1: Das Window entsteht erst nach der Rückkehr; die Platzierung meldet `roleSetPlaced`.
     watchPlacement(created, plannedUids, node, projectCreated, createdFamilyId, out);
@@ -902,6 +902,8 @@ QVariantMap RoleSetup::rollBackRoleSet(const QVariantList &sessions, const QStri
         // gescheitertes Schreiben brächte ihn beim nächsten Start zurück. Einen Bestand, den QTmux
         // gar nicht schreiben darf, hat auch das Anlegen nicht erreicht.
         saved = !st->writable() || st->saveNow();
+        // War es der erste Aufbau, steht auch die Stufe der Rechte wieder wie vorher.
+        if (wasSaved) st->revertFirstSetup();
         const hierarchy::Hierarchy &now = st->hierarchy();
         if (projectCreated)
             if (const hierarchy::Project *p = before.project(projectId)) {

@@ -98,10 +98,11 @@ Seitenleiste:
 <img src="../images/roles/project-hint-de.png" width="331" alt="Hinweis „Projekt erkannt: Wetterstation“ über der Liste der Sitzungen">
 
 1. Klicken Sie auf **„Ansehen …“**.
-2. Prüfen Sie Name, Kürzel, Verzeichnisse und Sitzungen. Was nicht dazugehört, haken Sie ab.
+2. Prüfen Sie Name, Kürzel, Verzeichnisse und Sitzungen. Was nicht dazugehört, haken Sie ab. Beim ersten Projekt steht
+   darüber, dass damit [Rechte durchgesetzt werden](#mitschreiben-oder-durchsetzen).
 3. Klicken Sie auf **„Projekt anlegen“**.
 
-<img src="../images/roles/project-create-de.png" width="468" alt="Dialog „Projekt anlegen“ mit Name, Kürzel, Verzeichnis und vier angekreuzten Sitzungen">
+<img src="../images/roles/project-create-de.png" width="468" alt="Dialog „Projekt anlegen“ mit dem Hinweis „Rechte werden durchgesetzt“, Name, Kürzel, Verzeichnis und vier angekreuzten Sitzungen">
 
 Die Sitzungen stehen danach unter dem Kopf des Projekts. Eine Rolle haben sie noch nicht; die vergeben Sie im
 nächsten Abschnitt.
@@ -307,8 +308,8 @@ Oberfläche ändert sich nichts.
 | **ohne Rolle** | wie bisher | wie bisher | wie bisher |
 
 „Steuern“ heißt etwa: Text eingeben, Tasten senden, schließen. Sich selbst steuert jede Rolle. Projekte, Familien und
-Rollen ändern nur Sie; ein MCP-Werkzeug dafür gibt es nicht. Eine Rolle vergibt QTmux von selbst: Setzen Sie Rechte
-durch, wird eine Sitzung, die ein Coordinator anlegt, Worker in seinem Projekt.
+Rollen ändern nur Sie; ein MCP-Werkzeug dafür gibt es nicht. Eine Rolle vergibt QTmux von selbst: Eine Sitzung, die
+der Coordinator eines Projekts anlegt, wird sofort Worker in seinem Projekt.
 
 ### Die Befehlskette
 
@@ -333,10 +334,16 @@ Familie ohne Meta-Coordinator.
 
 ### Mitschreiben oder durchsetzen
 
-**In der Vorgabe hält QTmux niemanden auf.** Es schreibt nur mit, welche Aufrufe abgelehnt worden wären. So
-können Sie prüfen, ob Ihr Aufbau zur Arbeitsweise Ihrer Agenten passt, bevor er Folgen hat.
+**Durchsetzen** heißt: QTmux lehnt ab, was die Rolle einer Sitzung nicht erlaubt. **Mitschreiben** heißt: Es hält
+niemanden auf und vermerkt nur, was abgelehnt worden wäre. So können Sie prüfen, ob Ihr Aufbau zur Arbeitsweise Ihrer
+Agenten passt, bevor er Folgen hat.
 
-<img src="../images/roles/rights-de.png" width="822" alt="Einstellungsseite „Rechte der Rollen“ mit dem ausgeschalteten Schalter „Rechte durchsetzen“">
+**Mit Ihrem ersten Aufbau schaltet QTmux das Durchsetzen ein.** Der Dialog, in dem Sie das erste Projekt, die erste
+Familie oder den ersten Rollensatz anlegen, sagt es Ihnen vorher. Das gilt nicht, wenn Sie den Schalter schon einmal selbst
+umgelegt haben, und nicht unter Windows. Einen Aufbau, den es schon gab, stellt QTmux nie um; dort bleibt es beim Mitschreiben,
+bis Sie den Schalter umlegen.
+
+<img src="../images/roles/rights-de.png" width="822" alt="Einstellungsseite „Rechte der Rollen“ mit dem eingeschalteten Schalter „Rechte durchsetzen“">
 
 Unter **Einstellungen › „Rechte der Rollen“** stellen Sie ein:
 
@@ -347,8 +354,11 @@ Unter **Einstellungen › „Rechte der Rollen“** stellen Sie ein:
   Rechte durchgesetzt werden.
 - **„Abgelehnte Aufrufe“:** die Liste dazu. Sie enthält nie Texte oder Bildschirminhalte.
 
-Setzen Sie Rechte durch, wird eine Sitzung, die ein Coordinator anlegt, von selbst Worker in seinem Projekt. Beim
-bloßen Mitschreiben bekommt sie keine Rolle.
+Eine Sitzung, die der Coordinator eines Projekts anlegt, wird in beiden Fällen von selbst Worker in seinem Projekt. Beim
+Mitschreiben kann er darauf verzichten, etwa für eine reine Shell, in der etwas gebaut wird; werden Rechte durchgesetzt,
+nicht.
+
+Welche Stufe gilt, steht auch im Rollenbrief jeder Sitzung. Ändern Sie sie, nennt die nächste Auskunft den neuen Stand.
 
 **Was die Rechte nicht leisten.** Sie wirken allein an der MCP-Schnittstelle von QTmux. Was ein Agent in seinem eigenen
 Terminal tut, prüfen sie nicht: QTmux verhindert zum Beispiel kein `git push`. Auch die Dateien, in denen QTmux
@@ -669,7 +679,7 @@ Weil es zu einem Projekt oder einer Familie gehört. Der Grund steht im Menü un
 [Gruppen und Projekte](#gruppen-und-projekte-mit-gleichem-namen)
 
 **Warum darf ein Agent trotz seiner Rolle alles?**
-In der Vorgabe schreibt QTmux nur mit. Schalten Sie „Rechte durchsetzen“ ein. [Abschnitt 8](#mitschreiben-oder-durchsetzen)
+Dann schreibt QTmux nur mit, etwa weil es den Aufbau schon länger gibt. Schalten Sie „Rechte durchsetzen“ ein. [Abschnitt 8](#mitschreiben-oder-durchsetzen)
 
 **Mein Auftrag war sofort freigegeben, ohne Prüfung. Warum?**
 Die Prüfkette des Projekts ist leer. Legen Sie sie in den Projekteinstellungen fest.

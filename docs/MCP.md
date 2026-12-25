@@ -100,7 +100,7 @@ QTMUX_PROFILE=test QTMUX_MCP_PORT=7346 ./qtmux.app/Contents/MacOS/qtmux
 | Tool | Argumente | Zweck |
 |---|---|---|
 | `list_sessions` | – | Alle Sessions (id, uid — übersteht den Neustart, id nicht —, restoreOutcome — was aus dem Agenten beim letzten Start von QTmux wurde: `none`, `exact`, `unknown-id`, `unknown-id-several`, `latest-in-dir`, `latest-in-dir-once`, `picked`, `fresh-by-setting`, `cannot-resume`, `resume-failed` —, title, type, activity, agentId, `agentSessionRef`, `agentModel`, `agentModelSource` — s. `set_agent_session` —, needsAttention, lastNotification, workingDir, progress*, stalled — s. „Stillstand"; `ownerTyping`, `queued`, `queuedFrom`, `agentInbox` — s. „Vorrang der Eingabe des Menschen", `role`, `node` — s. „Rollen und Hierarchie") |
-| `create_session` | `type` ("shell"/"serial"/"ssh"/"plugin"), `program?`, `cwd?`, `port?`, `baud?`, `host?`, `user?`, `identity?`, `pluginId?`, `typeId?`, `loginScript?`, `focus?` (Standard false) | Session in einem **neuen Window** (Tab) anlegen — **im Hintergrund**, der Fokus bleibt, wo er ist (s. „Kein Fokuswechsel") → gibt neue **id** zurück (Pane *im* aktiven Window: `split_pane`) |
+| `create_session` | `type` ("shell"/"serial"/"ssh"/"plugin"), `program?`, `cwd?`, `port?`, `baud?`, `host?`, `user?`, `identity?`, `pluginId?`, `typeId?`, `loginScript?`, `focus?` (Standard false), `withoutRole?` (s. „Neue Sitzungen“) | Session in einem **neuen Window** (Tab) anlegen — **im Hintergrund**, der Fokus bleibt, wo er ist (s. „Kein Fokuswechsel") → gibt neue **id** zurück (Pane *im* aktiven Window: `split_pane`) |
 | `close_session` | `id` | Session schließen |
 | `set_session_group` | `id`, `group?` | Das **Window** dieser Session einer Sidebar-Gruppe zuordnen; leerer/fehlender `group` nimmt es heraus (Window-Modell). Gehört das Window zu einem Projekt oder einer Familie, ist das Hineinlegen ein Fehler mit dem Grund |
 | `set_window_group` | `windowId`, `group?` | Ein **Window** (Tab) direkt einer Sidebar-Gruppe zuordnen (leer = ohne Gruppe); im Projekt oder an einer Familie ein Fehler wie bei `set_session_group` |
@@ -128,20 +128,20 @@ QTMUX_PROFILE=test QTMUX_MCP_PORT=7346 ./qtmux.app/Contents/MacOS/qtmux
 | `set_agent_session` | `ref`, `model?`, `modelSwitched?`, `sessionId?` | Eigene Unterhaltungs-Kennung melden, damit QTmux Sie beim nächsten Start damit fortsetzen kann (s. u.) |
 | `wait_for_events` | `sessionId?`, `afterSeq?`, `timeoutMs?` | **Long-Poll**: blockiert bis ein abonniertes Ereignis vorliegt/Timeout |
 | `get_layout` | `windowId?` | `{layout, windowId, activePaneId, sessions}` — Baum des **aktiven** (oder per `windowId` gewählten) Windows plus Pane-Zuordnung (s. u.) |
-| `split_pane` | `orientation` ("h"/"v"), `focus?` (Standard false) | Aktives Pane **im aktiven Window** teilen (neue Shell im neuen Pane; das **bisherige** Pane bleibt aktiv, mit `focus:true` das neue) → neue **Session-id** |
+| `split_pane` | `orientation` ("h"/"v"), `focus?` (Standard false), `withoutRole?` | Aktives Pane **im aktiven Window** teilen (neue Shell im neuen Pane; das **bisherige** Pane bleibt aktiv, mit `focus:true` das neue) → neue **Session-id** |
 | `close_pane` | `paneId?` | Pane **mitsamt Session** schließen (GUI-Semantik); ohne `paneId` das aktive Pane |
 | `focus_pane` | `paneId` | Bestehendes Pane **aktiv** setzen (reiner Fokuswechsel, ohne die Session zu ändern) |
 | `zoom_pane` | `paneId?` | Pane maximieren („zoomen"); ohne/`-1` = Zoom aufheben |
 | `list_windows` | – | Alle **Windows** (Tabs): `{windowId, title, group, paneCount, active, sessionIds}` |
 | `focus_window` | `windowId` | Window aktivieren (ganzes Layout umschalten) |
-| `new_window` | `focus?` (Standard false) | Neues Window (Tab) mit einer Shell, im Hintergrund → gibt neue **Session-id** zurück |
+| `new_window` | `focus?` (Standard false), `withoutRole?` | Neues Window (Tab) mit einer Shell, im Hintergrund → gibt neue **Session-id** zurück |
 | `rename_window` | `windowId`, `name?` | Window umbenennen (leerer `name` = automatischer Titel) |
 | `close_window` | `windowId` | Window **samt aller** seiner Sessions/Panes schließen |
 | `assign_session` | `id`, `paneId?` | **VERALTET** (Window-Modell): kein „Session in Pane laden" mehr → nutzen Sie `focus_session`/`focus_window` |
 | `get_server_info` | – | Wie ist dieser Server erreichbar: `version`, `bindAddress`, `port`, `listening`, `networkAccess`, `authRequired`, `tokenConfigured` — **ohne** das Token; **nur lesend** (s. Sicherheit) |
 | `list_profiles` | – | Gespeicherte Verbindungsprofile; **ohne Geheimniswerte** (nur `hasPasswordSecret`/`hasLoginScript`-Flags) |
-| `connect_profile` | `name`, `focus?` (Standard false) | Profil verbinden (eigenes Window, im Hintergrund) — ein Vault-Passwort wird **intern** aufgelöst (nie über MCP ausgegeben) → neue **Session-id** |
-| `whoami` | `sessionId?` | Eigene Rolle, Knoten, vorgesetzte Stelle und Rechte (s. „Rollen und Hierarchie“); nur lesend, nur über sich selbst |
+| `connect_profile` | `name`, `focus?` (Standard false), `withoutRole?` | Profil verbinden (eigenes Window, im Hintergrund) — ein Vault-Passwort wird **intern** aufgelöst (nie über MCP ausgegeben) → neue **Session-id** |
+| `whoami` | `sessionId?` | Eigene Rolle, Knoten, vorgesetzte Stelle, Rechte und deren geltende Stufe (s. „Rollen und Hierarchie“); nur lesend, nur über sich selbst |
 | `list_team` | `sessionId?` | Die Sitzungen, die die eigene kennt, mit Rolle und Sitzungsnummer (s. „Rollen und Hierarchie“); nur lesend |
 
 `activity` (Sidebar-Ring): 0=untätig (dim), 1=läuft/beschäftigt (grün), 2=wartet (amber),
@@ -921,9 +921,10 @@ Auskunft. Gelistet auf beiden Wegen.
 
 QTmux kann Sitzungen einem Projekt (und Projekte einer Familie) zuordnen, je mit einer Rolle:
 Meta-Coordinator, Coordinator, Worker, Reviewer, Tester. Den Aufbau ändert nur der Mensch;
-**kein MCP-Werkzeug** schreibt ihn. Bis zum Durchsetzen der Rechte (spätere Stufe) **ändert
-der Aufbau an keinem Werkzeug etwas**: Jeder Aufruf wird nur beurteilt und eine Ablehnung
-protokolliert.
+**kein MCP-Werkzeug** schreibt ihn. Einzige Ausnahme: Was ein Coordinator anlegt, wird Worker in
+seinem Projekt (Abschnitt „Neue Sitzungen“). Was der Aufbau sonst bewirkt, hängt an der Stufe
+`roles/checkMode`: Bei `log` wird jeder Aufruf nur beurteilt und eine Ablehnung protokolliert, bei
+`enforce` wird abgelehnt. `whoami` nennt die geltende Stufe.
 
 ### `whoami` und `list_team`
 
@@ -942,7 +943,9 @@ Antwort (gekürzt): `caller` (`session`, `unrecognized`), `sessionUid`, `callerS
 `role` (`none` ohne Zugehörigkeit), `node` {kind, id, exists, name}, `project`, `family`,
 `superior` {kind: `human` | `session` | `none`, sessionUid, irregularity, sessions:[{uid,
 role, sessionId, running}]}, `reviewProfile`, `rights` je Handlungsart mit den Bereichen `self`, `node`, `other`,
-`general` und den Werten `yes`, `some`, `no`, `undetermined`. `family` ist `{id, name}` oder
+`general` und den Werten `yes`, `some`, `no`, `undetermined`, `rightsMode` (`enforce` = durchgesetzt,
+`log` = nur mitgeschrieben, `off` = nicht geprüft; der Stand bei diesem Aufruf, auch ohne
+Zugehörigkeit). `family` ist `{id, name}` oder
 `null`; eine Sitzung mit Rolle **an** der Familie (Meta-Coordinator, Reviewer, Tester) bekommt dort
 zusätzlich `projects: [{id, name, shortName}]`, auch die Projekte, in denen keine Sitzung steht.
 
@@ -962,11 +965,14 @@ Sitzungen mit Zugehörigkeit.
 
 ### Protokollmodus
 
-Einstellung `roles/checkMode`: `off`, `log` (Vorgabe) oder `enforce` (Abschnitt
-„Durchsetzen“ unten). Bei `log` beurteilt QTmux jeden Aufruf vor der Ausführung, auch die
+Einstellung `roles/checkMode`: `off`, `log` (gilt, solange nichts gespeichert ist) oder `enforce`
+(Abschnitt „Durchsetzen“ unten). Legt der Mensch seinen **ersten** Aufbau an und hat er die Stufe nie
+gewählt, speichert QTmux dabei `enforce`; ein vorhandener Aufbau wird nie umgestellt, und unter
+Windows bleibt es bei `log`. Bei `log` beurteilt QTmux jeden Aufruf vor der Ausführung, auch die
 Warte-Werkzeuge, die im Server vor der Werkzeug-Verteilung abzweigen (`wait_for_events`,
 `await_events`, `await_message`). Das Ergebnis des Aufrufs ändert sich dadurch nicht: keine
-Ablehnung, kein Filter. Ohne Aufbau kostet das eine Abfrage. Ein Fehler in der Beurteilung
+Ablehnung, kein Filter. Eine Wirkung hat auch `log`: die Rolle neuer Sitzungen (Abschnitt „Neue
+Sitzungen“). Ohne Aufbau kostet das eine Abfrage. Ein Fehler in der Beurteilung
 lässt den Aufruf laufen und wird als eigener Eintrag festgehalten.
 
 Je abgelehnter Prüfung entsteht ein Eintrag in `role-audit.jsonl` neben den übrigen Daten des
@@ -1019,7 +1025,7 @@ Ablehnungen wie bei `log`. Die Antwort ist `isError` mit
 ```
 
 `reason` ist einer der Gründe oben oder `unknown-caller`, `unknown-caller-read-only`,
-`target-unresolved` bzw. `role-check-failed`; `message` steht in der Sprache der App. Die
+`target-unresolved`, `without-role-not-allowed` bzw. `role-check-failed`; `message` steht in der Sprache der App. Die
 Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
 
 - **Prüfer:** Ein Coordinator steuert Reviewer und Tester nicht (keine Eingabe, kein Schließen,
@@ -1062,9 +1068,7 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
   die Quelle inzwischen geschlossen, zählt ihr Platz beim Entstehen des Ereignisses (D7): Das
   „fertig“ eines Workers, der sich danach schließt, kommt weiter an. Ist der Aufbau inzwischen voll,
   lässt sich das nicht mehr beurteilen, und das Ereignis bleibt verborgen.
-- **Neue Sitzungen:** Was ein Coordinator mit `create_session`, `new_window`, `split_pane`
-  oder `connect_profile` anlegt, gehört sofort zu seinem Projekt, als Worker; damit zählt es für die
-  Höchstzahl (`session-limit-reached`). Bei `log` bekommt eine neue Sitzung keine Zugehörigkeit.
+- **Neue Sitzungen:** siehe den eigenen Abschnitt unten.
 - **Nicht erkannte Aufrufer** (Einstellung `roles/unknownCaller`, nur unter `enforce` mit
   Aufbau): `allow` (Vorgabe, wie bisher), `read` (nur Werkzeuge, die nichts ändern: Prüfungen
   ausschließlich Sehen oder Bildschirm-Lesen, dazu `whoami` und `message_status`), `deny`
@@ -1091,6 +1095,19 @@ einer Sitzung zu, wenn der verbindende Prozess im Prozessbaum ihrer Shell liegt.
   erkannten Prozess wird abgelehnt. Ohne erkannten Prozess ist die Angabe nur eine Behauptung.
 - Die Regel gilt für MCP. Was ein Agent in seinem eigenen Terminal tut, prüft sie nicht; QTmux
   verhindert etwa kein Pushen.
+
+### Neue Sitzungen
+
+Was der Coordinator eines Projekts mit `create_session`, `new_window`, `split_pane` oder
+`connect_profile` anlegt, gehört sofort zu seinem Projekt, als Worker, bei `log` wie bei `enforce`;
+`task_assign` an die neue Sitzung geht also gleich. Bei `off` und für jeden anderen Aufrufer entsteht
+sie ohne Zugehörigkeit.
+
+| | `log` | `enforce` |
+|---|---|---|
+| Höchstzahl erreicht | nur vermerkt, die Sitzung entsteht und bekommt die Rolle | abgelehnt (`session-limit-reached`) |
+| `withoutRole: true` | die Sitzung bleibt ohne Rolle, etwa eine Shell für einen Bau | mit einem Aufbau abgelehnt, bevor etwas entsteht (`role-denied`, `without-role-not-allowed`), für jeden Aufrufer |
+| Zuordnung scheitert | die Sitzung bleibt offen; hinter der Nummer steht in einer zweiten Zeile der Grund, bei `split_pane` im Feld `roleNotAssigned` | die Sitzung ist wieder geschlossen; `isError` mit `{"error":"role-not-assigned","message":…}`, ohne Nummer |
 
 ### Rollenbrief (Tranche 5)
 

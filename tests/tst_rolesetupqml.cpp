@@ -28,6 +28,7 @@
 #include "HierarchyStore.h"
 #include "ITerminalBackend.h"
 #include "LocalPaths.h"
+#include "RoleRights.h"
 #include "RoleSetup.h"
 #include "Session.h"
 #include "SessionModel.h"
@@ -235,7 +236,7 @@ private slots:
         QByteArray qmldir = "module QTmux\nsingleton Theme 1.0 Theme.qml\nUpdateIcon 1.0 UpdateIcon.qml\n";
         for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/UpdateButton.qml", "qml/Ui/DialogField.qml",
                               "qml/Ui/DialogCheck.qml", "qml/Ui/DialogFocusGuard.qml", "qml/Ui/DialogBody.qml",
-                              "qml/Ui/AppComboBox.qml", "qml/Ui/AppPopupBg.qml",
+                              "qml/Ui/AppComboBox.qml", "qml/Ui/AppPopupBg.qml", "qml/Ui/NoticeBox.qml", "qml/Ui/FirstSetupNote.qml",
                               "qml/dialogs/ProjectCreateDialog.qml", "qml/dialogs/RoleSetDialog.qml"}) {
             const QFileInfo fi(QStringLiteral(QTMUX_SOURCE_DIR "/") + QLatin1String(f));
             QVERIFY2(QFile::copy(fi.filePath(), m_dir.filePath(QStringLiteral("QTmux/") + fi.fileName())), f);
@@ -253,12 +254,63 @@ private slots:
                               "sidebarHover", "sidebarSelected", "textBright", "textDim", "warn"})
             theme += QByteArray("  property color ") + c + ": \"#336699\"\n";
         QVERIFY(write("Theme.qml", theme + "}\n"));
+        qmlRegisterType<RoleRights>("QTmux", 1, 0, "RoleRights");
     }
     void init()
     {
         QSettings().clear();
         QTest::failOnWarning(QRegularExpression(QStringLiteral("ReferenceError|TypeError|Unable to assign|"
                                                                "is not defined|Cannot read property")));
+    }
+
+    /// QTMUX-213: Projekt und Rollensatz sagen vor dem Anlegen, dass mit dem ersten Aufbau „durchsetzen“
+    /// gilt und wo man es ändert, oben und ohne Rollen zu sehen. Sonst steht nichts da. Beim Rollensatz
+    /// bleibt der Hinweis stehen, bis das Ergebnis da ist, obwohl es den Aufbau dann schon gibt.
+    void theFirstSetupSaysThatRightsAreEnforced()
+    {
+        HierarchyStore *const before = HierarchyStore::instance();
+        const auto cleanup = qScopeGuard([before] { HierarchyStore::setInstance(before); });
+        for (const QByteArray type : {"ProjectCreateDialog", "RoleSetDialog"}) {
+            for (const bool chosen : {false, true}) {
+                QSettings().clear();
+                if (chosen) QSettings().setValue(QLatin1String(roleaudit::kSettingKey), QStringLiteral("log"));
+                Rig rig(m_dir.path());
+                rig.store.setSwitchableForTest(true);
+                rig.store.reloadSettings();
+                HierarchyStore::setInstance(&rig.store);
+                rig.add(1, QStringLiteral("/w/alpha"));
+                QVERIFY(rig.open(type));
+                rig.setup.refreshProposals();
+                const bool set = type == "RoleSetDialog";
+                if (set) QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));
+                else QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, false)));
+                QTRY_VERIFY(rig.dlg->property("opened").toBool());
+                QVERIFY(dialogsSettled(rig.win));
+                const auto notes = all(rig.dlg, "firstSetupNote");
+                QCOMPARE(notes.size(), 1);
+                QQuickItem *note = notes.first();
+                QCOMPARE(note->isVisible(), !chosen);
+                if (!chosen) {
+                    const QString text = note->property("title").toString() + note->property("text").toString();
+                    QVERIFY2(text.contains(QStringLiteral("durchgesetzt")) && text.contains(QStringLiteral("„Rechte der Rollen“")), qPrintable(text));
+                    // Ganz im Bild, ohne zu rollen.
+                    const QRectF box = note->mapRectToScene(QRectF(0, 0, note->width(), note->height()));
+                    for (QQuickItem *p = note->parentItem(); p; p = p->parentItem())
+                        if (p->clip()) QVERIFY(p->mapRectToScene(QRectF(0, 0, p->width(), p->height())).contains(box));
+                }
+                if (!set) {
+                    QVERIFY(QMetaObject::invokeMethod(rig.dlg, "createProject"));
+                    QCOMPARE(rig.store.hierarchy().projects().size(), 1);
+                } else {
+                    QVERIFY(QMetaObject::invokeMethod(rig.dlg, "execute"));
+                    QVERIFY(rig.dlg->property("busy").toBool());
+                    QCOMPARE(rig.store.hierarchy().projects().size(), 1);
+                    QVERIFY(!rig.store.enforcesFirstSetup());
+                    QCOMPARE(note->isVisible(), !chosen);
+                }
+                QCOMPARE(rig.store.checkMode(), chosen ? roleaudit::Mode::Log : roleaudit::Mode::Enforce);
+            }
+        }
     }
 
     /// Q2/S2: Eine Sitzung, die nach dem Öffnen dazukommt, übernimmt der Dialog nicht ungefragt.

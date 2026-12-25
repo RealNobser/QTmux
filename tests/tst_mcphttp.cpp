@@ -321,6 +321,14 @@ private slots:
                 a.insert("inputSchema", as);
                 b.insert("inputSchema", bs);
             }
+            // QTMUX-213: „ohne Rolle“ an jedem anlegenden Werkzeug.
+            if (const QString n = b.value("name").toString(); QStringList{"create_session", "new_window", "split_pane", "connect_profile"}.contains(n)) {
+                QJsonObject as = a.value("inputSchema").toObject();
+                QJsonObject ap = as.value("properties").toObject();
+                QCOMPARE(ap.take("withoutRole").toObject().value("type").toString(), QStringLiteral("boolean"));
+                as.insert("properties", ap);
+                a.insert("inputSchema", as);
+            }
             QVERIFY2(a == b, qPrintable(b.value("name").toString()));
         }
         QCOMPARE(after.at(before.size()).toObject().value("name").toString(), QStringLiteral("message_status"));

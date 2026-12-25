@@ -25,6 +25,8 @@ class RoleRights : public QObject {
     /// Stufe für nicht erkannte Aufrufer: „allow“ (Vorgabe, wie heute), „read“ oder „deny“. Gilt nur,
     /// solange durchgesetzt wird.
     Q_PROPERTY(QString unknownCaller READ unknownCaller NOTIFY changed)
+    /// Schaltet der nächste angelegte Aufbau das Durchsetzen ein (`HierarchyStore::enforcesFirstSetup`)?
+    Q_PROPERTY(bool firstSetupEnforces READ firstSetupEnforces NOTIFY firstSetupChanged)
 
 public:
     explicit RoleRights(QObject *parent = nullptr);
@@ -33,6 +35,7 @@ public:
     bool switchable() const;
     QString unavailableText() const;
     QString unknownCaller() const;
+    bool firstSetupEnforces() const;
 
     /// Leerer Rückgabewert = gilt und ist gespeichert, sonst der Grund; dann ist nichts geändert.
     Q_INVOKABLE QString setEnforcing(bool on);
@@ -53,6 +56,7 @@ public:
 
 signals:
     void changed();
+    void firstSetupChanged();
 
 private:
     friend class TestRoleRights;

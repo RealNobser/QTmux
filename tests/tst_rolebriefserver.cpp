@@ -176,7 +176,8 @@ class TestRoleBriefServer : public QObject {
         }
         QString brief(const QString &uid) const
         {
-            return rolebrief::briefFor(store.hierarchy(), uid, [this](const QString &u) { return ids.value(u, -1); });
+            return rolebrief::briefFor(store.hierarchy(), uid, [this](const QString &u) { return ids.value(u, -1); },
+                                       store.checkMode());
         }
         QByteArray typed() const
         {

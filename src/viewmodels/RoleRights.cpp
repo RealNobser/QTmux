@@ -18,8 +18,14 @@ HierarchyStore *RoleRights::store() const { return m_storeForTest ? m_storeForTe
 
 void RoleRights::follow()
 {
-    if (HierarchyStore *st = store()) connect(st, &HierarchyStore::rightsChanged, this, &RoleRights::changed, Qt::UniqueConnection);
+    HierarchyStore *st = store();
+    if (!st) return;
+    connect(st, &HierarchyStore::rightsChanged, this, &RoleRights::changed, Qt::UniqueConnection);
+    connect(st, &HierarchyStore::rightsChanged, this, &RoleRights::firstSetupChanged, Qt::UniqueConnection);
+    connect(st, &HierarchyStore::changed, this, &RoleRights::firstSetupChanged, Qt::UniqueConnection);
 }
+
+bool RoleRights::firstSetupEnforces() const { return store() && store()->enforcesFirstSetup(); }
 
 bool RoleRights::enforcing() const { return store() && store()->checkMode() == Mode::Enforce; }
 
