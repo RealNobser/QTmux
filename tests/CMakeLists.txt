@@ -1422,19 +1422,6 @@ foreach(t test_barplan test_sidebarauto test_shorttexts test_sessionalert test_s
     endif()
 endforeach()
 
-# --- Windows: Kein Kindprozess überlebt seinen Test (QTMUX-171) --------------
-# Für JEDES Testprogramm, auch künftige; darum als Letztes in dieser Datei.
-if(WIN32)
-    get_property(_qtmux_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
-    foreach(t IN LISTS _qtmux_targets)
-        get_target_property(_qtmux_type ${t} TYPE)
-        get_target_property(_qtmux_libs ${t} LINK_LIBRARIES)
-        if(_qtmux_type STREQUAL "EXECUTABLE" AND "Qt6::Test" IN_LIST _qtmux_libs)
-            target_sources(${t} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/WinTestChildren.cpp")
-        endif()
-    endforeach()
-endif()
-
 # QTMUX-210: gespeicherte Sicht. Format (mit dem echten `sessionConfig`, darum SessionModel.cpp direkt), Rechnung
 # beim Wiederherstellen, Ablage in einem eigenen Ordner.
 qt_add_executable(test_savedview tst_savedview.cpp
@@ -1454,3 +1441,16 @@ foreach(t test_savedview test_savedviewplan test_savedviewstore)
     endif()
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
+
+# --- Windows: Kein Kindprozess überlebt seinen Test (QTMUX-171) --------------
+# Für JEDES Testprogramm, auch künftige; darum als Letztes in dieser Datei.
+if(WIN32)
+    get_property(_qtmux_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(t IN LISTS _qtmux_targets)
+        get_target_property(_qtmux_type ${t} TYPE)
+        get_target_property(_qtmux_libs ${t} LINK_LIBRARIES)
+        if(_qtmux_type STREQUAL "EXECUTABLE" AND "Qt6::Test" IN_LIST _qtmux_libs)
+            target_sources(${t} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/WinTestChildren.cpp")
+        endif()
+    endforeach()
+endif()

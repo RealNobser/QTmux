@@ -220,6 +220,9 @@ void omitUnfit(SavedView *v, QList<Omission> *omitted)
         const QJsonValue value = it.value();
         if (!isSettingKey(it.key())) {
             why = QCoreApplication::translate("qtmux::savedview", "Diese Einstellung gehört nicht zu einer Sicht.");
+        } else if (value.isDouble()) {
+            // JSON kennt weder NaN noch Unendlich; geschrieben stünde dort `null`.
+            if (!std::isfinite(value.toDouble())) why = valueProblem("settings");
         } else if (value.isString()) {
             const QString t = value.toString();
             if (t.size() > limits::kMaxSettingText || plaintext::hasForbidden(t, true)) why = valueProblem("settings");
@@ -270,17 +273,20 @@ bool checkView(const SavedView &v, Failure *f)
     if (v.windows.size() > limits::kMaxWindows) return f->tooMany("windows", v.windows.size(), limits::kMaxWindows);
     if (v.activeWindow < 0 || (v.activeWindow > 0 && v.activeWindow >= v.windows.size())) return f->wrongType("activeWindow");
     QSet<QString> uids;
+    qsizetype sessions = 0;
     for (const SavedWindow &w : v.windows) {
         if (w.sessions.isEmpty()) return f->wrongType("sessions");
         if (w.sessions.size() > limits::kMaxSessionsPerWindow)
             return f->tooMany("sessions", w.sessions.size(), limits::kMaxSessionsPerWindow);
         if (w.activeSession < 0 || w.activeSession >= w.sessions.size()) return f->wrongType("activeSession");
+        sessions += w.sessions.size();
         for (const SessionEntry &s : w.sessions) {
+            if (!isId(s.uid)) continue;   // fällt einzeln weg (`omitUnfit`)
             if (uids.contains(s.uid))
-                return f->fail(E::Invalid, QCoreApplication::translate("qtmux::savedview", "Die Sitzung „%1“ steht doppelt in der Sicht.").arg(plaintext::oneLine(s.uid, limits::kMaxName)));
+                return f->fail(E::Invalid, QCoreApplication::translate("qtmux::savedview", "Die Sitzung „%1“ steht doppelt in der Sicht.").arg(s.uid));
             uids.insert(s.uid);
         }
-        if (uids.size() > limits::kMaxSessions) return f->tooMany("sessions", uids.size(), limits::kMaxSessions);
+        if (sessions > limits::kMaxSessions) return f->tooMany("sessions", sessions, limits::kMaxSessions);
         QSet<int> seen;
         if (!checkLayout(w.layout, w.sessions.size(), &seen, 0, f)) return false;
         if (seen.size() != w.sessions.size()) return f->wrongType("layout");
@@ -296,8 +302,9 @@ bool checkView(const SavedView &v, Failure *f)
         return false;
 
     if (v.settings.size() > limits::kMaxSettings) return f->tooMany("settings", v.settings.size(), limits::kMaxSettings);
-    for (const QJsonValue &s : v.settings)
-        if (!checkSetting(s, f)) return false;
+    // Was nicht auf der Erlaubnisliste steht, fällt ohnehin weg, gleich in welcher Form.
+    for (auto it = v.settings.constBegin(); it != v.settings.constEnd(); ++it)
+        if (isSettingKey(it.key()) && !checkSetting(it.value(), f)) return false;
     return true;
 }
 
@@ -642,18 +649,12 @@ QVariantMap sessionToConfig(const SessionEntry &s)
     return m;
 }
 
-Result toJson(const SavedView &given, QByteArray *out)
-{
-    SavedView v = given;
-    Failure f;
-    Tidier tidier;
-    tidier.view(&v);
-    if (!checkView(v, &f)) return f.result;
-    omitUnfit(&v, &f.result.omitted);
-    f.result.cleaned = tidier.cleaned;
+namespace {
 
+QByteArray serialized(const SavedView &v)
+{
     QJsonArray windows;
-    for (const SavedWindow &w : std::as_const(v.windows)) {
+    for (const SavedWindow &w : v.windows) {
         QJsonArray sessions;
         for (const SessionEntry &s : w.sessions) sessions.append(sessionObject(s));
         windows.append(QJsonObject{{"name", w.name}, {"group", w.group}, {"activeSession", w.activeSession},
@@ -674,7 +675,54 @@ Result toJson(const SavedView &given, QByteArray *out)
     if (v.rights)
         root.insert(QLatin1String("rights"), QJsonObject{{"mode", roleaudit::modeKey(v.rights->mode)},
                                                          {"unknownCaller", roleenforce::unknownCallerKey(v.rights->unknownCaller)}});
-    const QByteArray json = QJsonDocument(root).toJson(QJsonDocument::Compact);
+    return QJsonDocument(root).toJson(QJsonDocument::Compact);
+}
+
+qsizetype storedSize(const QByteArray &history) { return (history.size() + 2) / 3 * 4; }
+
+/// Lässt die größten Verläufe weg, bis `excess` Bytes frei sind; bei gleicher Größe die hinteren zuerst. `false`,
+/// wenn es keinen mehr gibt.
+bool dropHistories(SavedView *v, qsizetype excess, QList<Omission> *omitted)
+{
+    while (excess > 0) {
+        SessionEntry *largest = nullptr;
+        QString window;
+        for (SavedWindow &w : v->windows)
+            for (SessionEntry &s : w.sessions)
+                if (!s.history.isEmpty() && (!largest || s.history.size() >= largest->history.size())) {
+                    largest = &s;
+                    window = w.name;
+                }
+        if (!largest) return false;
+        excess -= storedSize(largest->history);
+        largest->history.clear();
+        omitted->append({Omission::What::History, largest->uid, window,
+                         QCoreApplication::translate("qtmux::savedview", "Der Verlauf dieses Bereichs passt nicht mehr in die Sicht (erlaubt sind "
+                                                                        "zusammen %1 MB).").arg(limits::kMaxFileBytes / (1024 * 1024))});
+    }
+    return true;
+}
+
+}  // namespace
+
+Result toJson(const SavedView &given, QByteArray *out)
+{
+    SavedView v = given;
+    Failure f;
+    Tidier tidier;
+    tidier.view(&v);
+    if (!checkView(v, &f)) return f.result;
+    omitUnfit(&v, &f.result.omitted);
+    f.result.cleaned = tidier.cleaned;
+
+    // Erst gerechnet, dann gebaut: Sonst entstünde für zu viele Verläufe erst ein riesiger Text.
+    qsizetype histories = 0;
+    for (const SavedWindow &w : std::as_const(v.windows))
+        for (const SessionEntry &s : w.sessions) histories += storedSize(s.history);
+    dropHistories(&v, histories - limits::kMaxFileBytes, &f.result.omitted);
+    QByteArray json = serialized(v);
+    while (json.size() > limits::kMaxFileBytes && dropHistories(&v, json.size() - limits::kMaxFileBytes, &f.result.omitted))
+        json = serialized(v);
     if (json.size() > limits::kMaxFileBytes) {
         f.fail(E::TooLarge, QCoreApplication::translate("qtmux::savedview", "Die Sicht ist zu groß (%1 MB, erlaubt sind %2 MB).")
                                 .arg(json.size() / (1024 * 1024)).arg(limits::kMaxFileBytes / (1024 * 1024)));

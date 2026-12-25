@@ -36,10 +36,11 @@ enum class Reason {
     // Die Sitzung wird angelegt, aber ohne ihren Agenten:
     ConversationRunning,            ///< `detail`: Sitzung, in der das Gespräch läuft
     ConversationTwice,              ///< `detail`: Sitzung der Sicht, die es bekommt
+    StartLineUnknown,               ///< er hat seine Kennung gemeldet, aber niemand weiß, womit er gestartet wurde
     // Die Sitzung wird angelegt, aber ohne die Rolle aus der Sicht:
     NodeMissing,                    ///< Projekt oder Familie gibt es hier nicht; `detail`: Kennung
     RoleMisplaced,                  ///< diese Rolle gibt es an einem solchen Knoten nicht
-    RoleTaken,                      ///< `detail`: Sitzung, die sie hat
+    RoleTaken,                      ///< es gibt sie je Knoten einmal (`RoleTraits::uniquePerNode`); `detail`: Sitzung, die sie hat
     RoleDiffersHere,                ///< die Sitzung hat im Aufbau schon eine andere Zugehörigkeit; die bleibt
     // Die Sitzung wird angelegt, der Mensch soll es wissen:
     NetworkPath                     ///< Verzeichnis, Programm, SSH-Schlüssel oder Port auf einem anderen Rechner, nicht geprüft;
@@ -59,7 +60,8 @@ struct Note {
 struct PlannedPane {
     int paneId = 0;
     /// So wird die Sitzung angelegt: Kennung aus der Sicht, Agent und Rolle nach den Regeln. Die Startzeile ist
-    /// frei von einer Auswahl des Gesprächs, die steht allein in `agentSessionRef`.
+    /// frei von einer Auswahl des Gesprächs, die steht allein in `agentSessionRef`. Ausnahme: Eine Auswahl in
+    /// Anführungszeichen lässt `AgentRegistry::cleanStartLine` stehen; gegen Doppelstarts ist sie berücksichtigt.
     SessionEntry session;
     /// Den Agenten jetzt starten? Sonst nur vormerken, was in `session` steht.
     bool startAgent = false;

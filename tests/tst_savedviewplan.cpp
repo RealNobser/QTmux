@@ -161,12 +161,9 @@ private slots:
         in.running = {{"lebt", kClaude, "ref-1"}};
         SessionEntry program = shell("programm");
         program.program = QStringLiteral("claude --resume ref-1 --verbose");
-        SessionEntry script = shell("skript");
-        script.program = QStringLiteral("/home/anna/start.sh");
-        script.agentSessionRef = QStringLiteral("REF-1");
-        const Plan p = planRestore(view({window("W", {agent("a", "ref-1"), agent("zeile", {}, "claude --resume ref-1"), program, script,
+        const Plan p = planRestore(view({window("W", {agent("a", "ref-1"), agent("zeile", {}, "claude --resume REF-1"), program,
                                                       agent("frei", "ref-2")})}), in);
-        for (const QString &uid : {QStringLiteral("a"), QStringLiteral("zeile"), QStringLiteral("programm"), QStringLiteral("skript")}) {
+        for (const QString &uid : {QStringLiteral("a"), QStringLiteral("zeile"), QStringLiteral("programm")}) {
             QVERIFY2(hasNoAgent(paneOf(p, uid)), qPrintable(uid));
             QCOMPARE(reasons(p, uid), QList<Reason>{Reason::ConversationRunning});
             QVERIFY(paneOf(p, uid)->session.program.isEmpty());
@@ -274,21 +271,38 @@ private slots:
         QVERIFY(!paneOf(q, "p")->startAgent);
         QVERIFY(q.notes.isEmpty());
 
-        // Auch ein Skript, von dem nur die gemeldete Kennung sagt, dass es ein Agent ist.
-        SessionEntry script = shell("s");
-        script.program = QStringLiteral("/home/anna/start.sh");
-        script.agentSessionRef = QStringLiteral("ref-5");
-        const SavedView sv = view({window("A", {script})});
-        QVERIFY(paneOf(planRestore(sv, in), "s")->session.program.isEmpty());
-        QCOMPARE(paneOf(planRestore(sv, in), "s")->session.agentCommand, script.program);
-        QVERIFY(paneOf(planRestore(sv, {}), "s")->startAgent);
-        QCOMPARE(paneOf(planRestore(sv, {}), "s")->session.program, script.program);
+    }
 
-        // Eine gewöhnliche Shell ist kein Agent.
-        SessionEntry zsh = shell("z");
-        zsh.program = QStringLiteral("/bin/zsh -l");
-        const Plan r = planRestore(view({window("A", {zsh})}), in);
-        QCOMPARE(paneOf(r, "z")->session.program, zsh.program);
+    /// Eine gewählte Shell bleibt sie selbst, auch wenn in ihr ein Agent seine Kennung gemeldet hat (etwa über einen
+    /// Alias gestartet). Ohne Startzeile startet nichts, und das Gespräch bleibt für andere frei.
+    void reportedConversationDoesNotMakeTheProgramAnAgent_data()
+    {
+        QTest::addColumn<QString>("program");
+        QTest::addColumn<QString>("ref");
+        for (const char *program : {"/bin/zsh -l", "pwsh.exe", "/home/anna/start.sh", ""}) {
+            QTest::addRow("%s ohne Kennung", program) << program << "";
+            QTest::addRow("%s mit Kennung", program) << program << "ref-7";
+        }
+    }
+    void reportedConversationDoesNotMakeTheProgramAnAgent()
+    {
+        QFETCH(QString, program);
+        QFETCH(QString, ref);
+        SessionEntry s = shell("s");
+        s.program = program;
+        s.agentSessionRef = ref;
+        for (const bool start : {true, false}) {
+            for (const bool runs : {true, false}) {
+                PlanInput in;
+                in.startAgents = start;
+                if (runs) in.running = {{"lebt", kClaude, "ref-7"}};
+                const Plan p = planRestore(view({window("W", {s, agent("a", "ref-7")})}), in);
+                QVERIFY(hasNoAgent(paneOf(p, "s")));
+                QCOMPARE(paneOf(p, "s")->session.program, program);
+                QCOMPARE(reasons(p, "s"), ref.isEmpty() ? QList<Reason>{} : QList<Reason>{Reason::StartLineUnknown});
+                QCOMPARE(reasons(p, "a"), runs ? QList<Reason>{Reason::ConversationRunning} : QList<Reason>{});
+            }
+        }
     }
 
     // B3
@@ -363,9 +377,9 @@ private slots:
         QTest::addColumn<bool>("granted");
         QTest::newRow("Coordinator") << int(Role::Coordinator) << false << "" << "" << false;
         QTest::newRow("Meta-Coordinator") << int(Role::MetaCoordinator) << true << "" << "" << false;
-        QTest::newRow("Tester") << int(Role::Tester) << false << "" << "" << false;
-        QTest::newRow("Tester an der Familie") << int(Role::Tester) << true << "" << "" << false;
-        QTest::newRow("Reviewer, gleiches Profil") << int(Role::Reviewer) << false << "x" << "x" << false;
+        QTest::newRow("Tester") << int(Role::Tester) << false << "" << "" << true;
+        QTest::newRow("Tester an der Familie") << int(Role::Tester) << true << "" << "" << true;
+        QTest::newRow("Reviewer, gleiches Profil") << int(Role::Reviewer) << false << "x" << "x" << true;
         QTest::newRow("Reviewer, anderes Profil") << int(Role::Reviewer) << false << "x" << "y" << true;
         QTest::newRow("Worker") << int(Role::Worker) << false << "" << "" << true;
         QTest::newRow("ohne Rolle am Knoten") << int(Role::None) << false << "" << "" << true;
@@ -399,6 +413,18 @@ private slots:
         check(p, "neu", granted, "erste");
     }
 
+    void twoTestersOfAProjectBothReturn()
+    {
+        PlanInput in;
+        in.structure = structure();
+        const Plan p = planRestore(view({window("W", {member("eins", Role::Tester), member("zwei", Role::Tester)})}), in);
+        for (const QString &uid : {QStringLiteral("eins"), QStringLiteral("zwei")}) {
+            QCOMPARE(paneOf(p, uid)->session.role, Role::Tester);
+            QVERIFY(paneOf(p, uid)->session.node == kProject);
+        }
+        QVERIFY(p.notes.isEmpty());
+    }
+
     void roleNeedsItsNode()
     {
         PlanInput in;
@@ -421,6 +447,11 @@ private slots:
         const Plan same = planRestore(view({window("W", {member("a", Role::Coordinator)})}), in);
         QCOMPARE(paneOf(same, "a")->session.role, Role::Coordinator);
         QVERIFY(same.notes.isEmpty());
+        // Beim Reviewer gehört das Prüfprofil dazu.
+        QVERIFY(in.structure.setMembership({"r", kProject, Role::Reviewer, "x"}));
+        QCOMPARE(reasons(planRestore(view({window("W", {member("r", Role::Reviewer, kProject, "x")})}), in), "r"), QList<Reason>{});
+        QCOMPARE(reasons(planRestore(view({window("W", {member("r", Role::Reviewer, kProject, "y")})}), in), "r"),
+                 QList<Reason>{Reason::RoleDiffersHere});
         for (const SessionEntry &s : {member("a", Role::Worker), shell("a")}) {
             const Plan p = planRestore(view({window("W", {s})}), in);
             QCOMPARE(paneOf(p, "a")->session.role, Role::Coordinator);

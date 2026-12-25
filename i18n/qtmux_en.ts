@@ -10695,53 +10695,58 @@ Click: stop MCP server · Right-click: settings</translation>
         <translation>This setting is not part of a view.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="280"/>
+        <location filename="../src/core/SavedView.cpp" line="286"/>
         <source>Die Sitzung „%1“ steht doppelt in der Sicht.</source>
         <translation>Session “%1” appears twice in the view.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="601"/>
+        <location filename="../src/core/SavedView.cpp" line="609"/>
         <source>Die Sicht braucht einen Namen.</source>
         <translation>The view needs a name.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="603"/>
+        <location filename="../src/core/SavedView.cpp" line="611"/>
         <source>Der Name ist zu lang (%1 Zeichen, erlaubt sind %2).</source>
         <translation>The name is too long (%1 characters, the limit is %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="606"/>
+        <location filename="../src/core/SavedView.cpp" line="614"/>
         <source>Der Name enthält Steuer-, Format- oder Richtungszeichen.</source>
         <translation>The name contains control, format or direction characters.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="678"/>
-        <location filename="../src/core/SavedView.cpp" line="691"/>
+        <location filename="../src/core/SavedView.cpp" line="700"/>
+        <source>Der Verlauf dieses Bereichs passt nicht mehr in die Sicht (erlaubt sind zusammen %1 MB).</source>
+        <translation>The history of this pane no longer fits into the view (the limit is %1 MB in total).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedView.cpp" line="727"/>
+        <location filename="../src/core/SavedView.cpp" line="740"/>
         <source>Die Sicht ist zu groß (%1 MB, erlaubt sind %2 MB).</source>
         <translation>The view is too large (%1 MB, the limit is %2 MB).</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="696"/>
+        <location filename="../src/core/SavedView.cpp" line="745"/>
         <source>Die Datei ist leer.</source>
         <translation>The file is empty.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="706"/>
+        <location filename="../src/core/SavedView.cpp" line="755"/>
         <source>Die Datei ist kein lesbares JSON-Objekt.</source>
         <translation>The file is not a readable JSON object.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="711"/>
+        <location filename="../src/core/SavedView.cpp" line="760"/>
         <source>Die Datei ist keine gespeicherte Sicht von QTmux.</source>
         <translation>The file is not a view saved by QTmux.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="716"/>
+        <location filename="../src/core/SavedView.cpp" line="765"/>
         <source>Die Fassung der Sicht ist ungültig.</source>
         <translation>The version of the view is not valid.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="721"/>
+        <location filename="../src/core/SavedView.cpp" line="770"/>
         <source>Die Sicht stammt aus einer neueren QTmux-Fassung (Format %1, bekannt ist %2).</source>
         <translation>The view comes from a newer version of QTmux (format %1, known is %2).</translation>
     </message>

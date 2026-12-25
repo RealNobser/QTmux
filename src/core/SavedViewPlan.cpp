@@ -50,13 +50,9 @@ Conversation conversationOf(const SessionEntry &s)
     return c;
 }
 
-/// Startet das Programm der Sitzung einen Agenten? Ohne getippte Zeile war es das Programm, auch wenn es ein Skript
-/// ist, das niemand erkennt: Die gemeldete Kennung verrät es.
-bool programIsAgent(const SessionEntry &s)
-{
-    return s.kind == SessionKind::Shell && !s.program.isEmpty()
-        && (AgentRegistry::detect(s.program) || (s.agentCommand.isEmpty() && !s.agentSessionRef.isEmpty()));
-}
+/// Startet das Programm der Sitzung einen Agenten? Wie beim Neustart nur, wenn `AgentRegistry` ihn erkennt. Eine
+/// gemeldete Kennung sagt es nicht: Sie kommt auch aus einer gewählten Shell, in der er über einen Alias lief.
+bool programIsAgent(const SessionEntry &s) { return s.kind == SessionKind::Shell && AgentRegistry::detect(s.program); }
 
 /// Was beim Anlegen der Sitzung einen Netzpfad anspräche, außer dem Arbeitsverzeichnis.
 QString otherNetworkPath(const SessionEntry &s)
@@ -87,16 +83,9 @@ void removeAgent(SessionEntry *s)
     s->agentModel.clear();
 }
 
-/// Gibt es diese Rolle an ihrem Knoten nur einmal? Beim Reviewer je Prüfprofil.
-bool isSingle(hierarchy::Role role)
-{
-    using hierarchy::Role;
-    return role == Role::Coordinator || role == Role::MetaCoordinator || role == Role::Reviewer || role == Role::Tester;
-}
-
 bool samePost(const hierarchy::Membership &a, const hierarchy::Membership &b)
 {
-    return a.node == b.node && a.role == b.role && (a.role != hierarchy::Role::Reviewer || a.reviewProfile == b.reviewProfile);
+    return a.node == b.node && a.role == b.role && (!hierarchy::traits(a.role).usesReviewProfile || a.reviewProfile == b.reviewProfile);
 }
 
 class Planner {
@@ -197,6 +186,13 @@ private:
             removeAgent(s);
             return;
         }
+        if (s->agentCommand.isEmpty() && !programIsAgent(*s)) {
+            // Ohne Startzeile startet hier nichts. Die Kennung belegte sonst ein Gespräch, das eine andere Sitzung
+            // fortsetzen kann.
+            if (!s->agentSessionRef.isEmpty()) note(*s, window, Reason::StartLineUnknown);
+            removeAgent(s);
+            return;
+        }
         const Conversation c = conversationOf(*s);
         for (const auto &[list, reason] : {std::pair{&m_live, Reason::ConversationRunning}, std::pair{&m_planned, Reason::ConversationTwice}}) {
             for (const Conversation &other : *list) {
@@ -222,7 +218,7 @@ private:
             }
             s->program.clear();
         }
-        *start = m_in.startAgents && (!s->agentCommand.isEmpty() || programIsAgent(*s));
+        *start = m_in.startAgents;
     }
 
     void role(SessionEntry *s, int window)
@@ -258,9 +254,9 @@ private:
             drop();
             return;
         }
-        if (isSingle(wanted->role)) {
+        if (t.uniquePerNode) {
             for (const Membership &m : std::as_const(m_members)) {
-                if (!samePost(m, *wanted)) continue;
+                if (m.node != wanted->node || m.role != wanted->role) continue;
                 note(*s, window, Reason::RoleTaken, m.sessionUid);
                 drop();
                 return;

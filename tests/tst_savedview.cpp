@@ -329,6 +329,14 @@ private slots:
         v.windows << v.windows.first();   // dieselben Sitzungen in einem zweiten Fenster
         QByteArray json("unberührt");
         QCOMPARE(toJson(v, &json).error, RE::Invalid);
+        // Ohne gültige Kennung sind zwei Sitzungen nicht dieselbe; sie fallen einzeln weg.
+        SavedView two = simple();
+        two.windows[0].sessions[0].uid.clear();
+        two.windows[0].sessions[1].uid.clear();
+        QByteArray other;
+        const Result r = toJson(two, &other);
+        QVERIFY(r.ok());
+        QCOMPARE(r.omitted.size(), 2);
         QCOMPARE(json, QByteArray("unberührt"));
     }
 
@@ -420,21 +428,63 @@ private slots:
         QCOMPARE(refuses(json), RE::None);
         QCOMPARE(refuses(json + ' '), RE::TooLarge);
 
-        // Beim Schreiben: mehrere erlaubte Verläufe, zusammen zu viel.
+        // Beim Schreiben: zu groß auch ohne einen einzigen Verlauf (drei Bytes je Zeichen).
+        SavedView v = simple();
+        for (int i = 0; i < 400; ++i) v.settings[QStringLiteral("hotkeys/%1").arg(i)] = QString(limits::kMaxSettingText, QChar(0x20ac));
+        QByteArray out("unberührt");
+        QCOMPARE(toJson(v, &out).error, RE::TooLarge);
+        QCOMPARE(out, QByteArray("unberührt"));
+    }
+
+    /// Jeder Verlauf ist erlaubt, zusammen sind sie zu viel: Die größten fallen weg, die Sicht wird gespeichert.
+    void historiesTogetherOverTheLimitAreOmitted()
+    {
         SavedView v = simple();
         SavedWindow &w = v.windows.first();
         w.sessions.clear();
         QList<Layout> panes;
-        const QByteArray history(limits::kMaxHistoryBytes, 'x');
-        for (int i = 0; i < 7; ++i) {
+        for (int i = 0; i < 8; ++i) {
             w.sessions << shell(i + 1);
-            w.sessions.last().history = history;
+            w.sessions.last().history = QByteArray(limits::kMaxHistoryBytes - (i == 2 ? 0 : 1000), 'x');
             panes << Layout::pane(i);
         }
+        w.sessions[0].history = "kurz";
         w.layout = split(Qt::Horizontal, panes);
-        QByteArray out("unberührt");
-        QCOMPARE(toJson(v, &out).error, RE::TooLarge);
-        QCOMPARE(out, QByteArray("unberührt"));
+        QByteArray json;
+        const Result r = toJson(v, &json);
+        QVERIFY2(r.ok(), qPrintable(r.message));
+        QCOMPARE(r.omitted.size(), 1);   // sieben große sind einer zu viel
+        QCOMPARE(r.omitted[0].what, Omission::What::History);
+        QCOMPARE(r.omitted[0].key, uid(3));
+        QCOMPARE(r.omitted[0].window, QStringLiteral("Fenster"));
+        SavedView back;
+        const Result again = fromJson(json, &back);
+        QVERIFY(again.ok());
+        QVERIFY(again.omitted.isEmpty());
+        w.sessions[2].history.clear();
+        QVERIFY(back == v);
+
+        // Knapp: Die Verläufe allein passten, mit dem Rest der Sicht nicht.
+        for (int i = 0; i < 160; ++i) v.settings[QStringLiteral("hotkeys/%1").arg(i)] = QString(limits::kMaxSettingText, QLatin1Char('s'));
+        const Result tight = toJson(v, &json);
+        QVERIFY(tight.ok());
+        QCOMPARE(tight.omitted.size(), 1);
+        QCOMPARE(tight.omitted[0].key, uid(8));   // gleich groß: der hinterste
+        QVERIFY(json.size() <= limits::kMaxFileBytes);
+    }
+
+    void settingWithoutANumberIsOmitted()
+    {
+        SavedView v = simple();
+        v.settings = {{"window/terminalFontSize", qQNaN()}, {"window/altScrollMode", qInf()}, {"ui/language", "de"}};
+        QByteArray json;
+        const Result r = toJson(v, &json);
+        QVERIFY(r.ok());
+        QCOMPARE(r.omitted.size(), 2);
+        SavedView back;
+        const Result again = fromJson(json, &back);
+        QVERIFY2(again.ok(), qPrintable(again.message));
+        QCOMPARE(back.settings, (QJsonObject{{"ui/language", "de"}}));
     }
 
     /// Eine Sitzung mit einem Text, der nicht geht, fällt weg; die Sicht bleibt. Beim Schreiben …
@@ -591,6 +641,7 @@ private slots:
             QVERIFY2(!isSettingKey(k), qPrintable(k));
             settings[k] = "geheim";
         }
+        settings["mcp/port"] = QJsonObject{{"x", "geheim"}};   // auch in einer Form, die es für Einstellungen nicht gibt
         SavedView back;
         const Result r = fromJson(withRoot("settings", settings), &back);
         QVERIFY(r.ok());

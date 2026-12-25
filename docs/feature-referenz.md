@@ -2322,7 +2322,8 @@ ruft ihn auf, und das Speichern und Wiederherstellen beim Neustart ist unveränd
   Falscher Typ, zu tief, zu viele, doppelte Kennung oder neuere Fassung lehnen die ganze Datei ab, das Ziel bleibt
   unverändert. Trägt dagegen ein Text, der wirkt (Pfad, Programm, Startzeile, Rechner), ein Steuer-, Format- oder
   Richtungszeichen, fällt nur diese Sitzung weg, beim Schreiben wie beim Lesen, und `Result::omitted` nennt sie: Ein
-  Zeilenumbruch im Ordnernamen ist unter Unix erlaubt. Namen und Gruppen werden bereinigt.
+  Zeilenumbruch im Ordnernamen ist unter Unix erlaubt. Passen die Verläufe zusammen nicht in die Datei, fallen die größten
+  weg und werden genannt. Namen und Gruppen werden bereinigt.
 - **Nie in der Datei:** Vault, Passwörter, MCP-Token, Proxy. Es gibt keine Felder dafür, unbekannte Felder werden nicht
   zurückgeschrieben, und Einstellungen gehen nur nach der Erlaubnisliste `isSettingKey` hinein und heraus. Verlauf und
   Startzeile können trotzdem Vertrauliches enthalten.
@@ -2330,9 +2331,13 @@ ruft ihn auf, und das Speichern und Wiederherstellen beim Neustart ist unveränd
   warum. Geschlossen wird nie etwas, der Ausgang hat dafür kein Feld. Dasselbe Gespräch startet nie zweimal: Läuft es
   schon oder steht es doppelt in der Sicht, kommt die Shell ohne Agent, auch nicht vorgemerkt, weil ihn sonst der
   nächste Neustart startete. Die Startzeile trägt danach keine Auswahl mehr; das Gespräch steht nur in
-  `agentSessionRef`. Agenten hinter einem Skript sind nur über diese Kennung erkennbar.
-- **Rollen:** nur, wenn der Knoten besteht und die Rolle frei ist. Besetzt ist sie auch durch eine Sitzung, die gerade
-  nicht läuft. Gehört dieselbe Sitzung hier schon irgendwohin, gilt das und nicht die Sicht.
+  `agentSessionRef`. Nur eine Auswahl in Anführungszeichen lässt `cleanStartLine` stehen, die Rechnung berücksichtigt
+  sie. Agent ist wie beim Neustart nur, was Startzeile oder Programm ausweisen. Eine gemeldete Kennung ohne Startzeile
+  (Agent über einen Alias oder ein Skript) startet nichts, belegt kein Gespräch und wird genannt (`StartLineUnknown`);
+  das Programm der Sitzung bleibt.
+- **Rollen:** nur, wenn der Knoten besteht und die Rolle frei ist. „Frei“ gilt nur für Rollen, die es je Knoten einmal
+  gibt (`RoleTraits::uniquePerNode`: Coordinator, Meta-Coordinator); Reviewer, Tester und Worker kommen alle zurück.
+  Besetzt ist eine Rolle auch durch eine Sitzung, die gerade nicht läuft. Gehört dieselbe Sitzung hier schon irgendwohin, gilt das und nicht die Sicht.
 - **Netzpfade** (`LinkDetector::isNetworkPath`) prüft die Rechnung nicht, schon die Frage spräche den Server an. Die Sitzung
   wird geplant und genannt (`NetworkPath`), auch wenn Programm, SSH-Schlüssel oder serieller Port dort liegen; wer den Plan ausführt, entscheidet, ob er sie wirklich anlegt.
 - **Ablage** (`core/SavedViewStore`): Ordner `views` neben `hierarchy.json`, je Profil. Der Dateiname kommt nur aus der
