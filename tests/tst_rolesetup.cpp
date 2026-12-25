@@ -475,6 +475,9 @@ private slots:
             QCOMPARE(h.membershipOf(s->uid())->role, roles.at(i));
             QVERIFY(rig.store.expectsStartBrief(s->uid()));
             QVERIFY(!s->agentSessionRef().isEmpty());
+            // QTMUX-214: gewählt, nicht vom Agenten gemeldet.
+            QCOMPARE(s->agentModel(), roleset::defaultTemplate().entries.at(i).model);
+            QCOMPARE(int(s->agentModelSource()), int(AgentModelSource::Chosen));
             QVERIFY2(rig.lines.at(i).contains(QStringLiteral("--session-id ") + s->agentSessionRef()), qPrintable(rig.lines.at(i)));
             QCOMPARE(s->title(), QStringLiteral("AL ") + rolebrief::roleName(roles.at(i)));
             QVERIFY(s->group().isEmpty());   // im Projekt gibt es keine Gruppe

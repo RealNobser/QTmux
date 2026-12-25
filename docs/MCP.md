@@ -125,7 +125,7 @@ QTMUX_PROFILE=test QTMUX_MCP_PORT=7346 ./qtmux.app/Contents/MacOS/qtmux
 | `needs_attention` | `text?`, `sessionId?` | Explizit Aufmerksamkeit anfordern (Kachel pulst) — für „blockiert/brauche Mensch" |
 | `clear_attention` | `sessionId?` | Aufmerksamkeits-Markierung wieder löschen |
 | `set_activity` | `state`, `sessionId?` | Dauer-Zustand für den Sidebar-Ring: `idle`(dim)/`busy`(grün)/`waiting`(amber)/`error`(rot) |
-| `set_agent_session` | `ref`, `model?`, `sessionId?` | Eigene Unterhaltungs-Kennung melden, damit QTmux Sie beim nächsten Start damit fortsetzen kann (s. u.) |
+| `set_agent_session` | `ref`, `model?`, `modelSwitched?`, `sessionId?` | Eigene Unterhaltungs-Kennung melden, damit QTmux Sie beim nächsten Start damit fortsetzen kann (s. u.) |
 | `wait_for_events` | `sessionId?`, `afterSeq?`, `timeoutMs?` | **Long-Poll**: blockiert bis ein abonniertes Ereignis vorliegt/Timeout |
 | `get_layout` | `windowId?` | `{layout, windowId, activePaneId, sessions}` — Baum des **aktiven** (oder per `windowId` gewählten) Windows plus Pane-Zuordnung (s. u.) |
 | `split_pane` | `orientation` ("h"/"v"), `focus?` (Standard false) | Aktives Pane **im aktiven Window** teilen (neue Shell im neuen Pane; das **bisherige** Pane bleibt aktiv, mit `focus:true` das neue) → neue **Session-id** |
@@ -234,7 +234,9 @@ Seit QTMUX-166 gilt dazu:
   Gemessen an Claude Code 2.1.353 (macOS). Nur macOS und Linux.
 
   Soll `agentModel` einem Wechsel folgen, etwa mit `/model`, tragen Sie dasselbe Skript zusätzlich
-  als PostModelSwitch-Hook ein (Claude Code ab 2.1.251, gemessen an 2.1.358):
+  als PostModelSwitch-Hook ein (Claude Code ab 2.1.251, gemessen an 2.1.358). Haben Sie das Skript
+  mit einer früheren Fassung von QTmux herausgeschrieben, erneuern Sie es vorher mit
+  `qtmux --install-shell-integration <Ordner>`: Die ältere Fassung meldet keinen Wechsel.
 
   ```json
   { "hooks": { "PostModelSwitch": [ { "hooks": [

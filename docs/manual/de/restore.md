@@ -87,7 +87,8 @@ Unter macOS und Linux meldet ein mitgeliefertes Skript die Kennung bei jedem Beg
    [Nachrichten](agents.md#ihre-eingabe-hat-vorrang) Ihre Eingabezeile nicht berühren.
 
    Lesen andere Agenten über MCP, mit welchem Modell dieser arbeitet, tragen Sie dasselbe Skript auch unter
-   `PostModelSwitch` ein. Sonst kennt QTmux nur das Modell vom Beginn des Gesprächs.
+   `PostModelSwitch` ein. Sonst kennt QTmux nur das Modell vom Beginn des Gesprächs. Stammt das Skript aus einer
+   früheren Fassung von QTmux, wiederholen Sie vorher Schritt 1: Das alte Skript meldet keinen Wechsel.
 
 3. Starten Sie den Agenten neu. Auf der Karte steht nun „Exakt wiederherstellbar“.
 

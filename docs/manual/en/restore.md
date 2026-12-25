@@ -83,7 +83,8 @@ On macOS and Linux, an included script reports the ID whenever a conversation be
    your input line.
 
    If other agents read over MCP which model this one uses, add the same script under `PostModelSwitch` too.
-   Otherwise QTmux only knows the model from the start of the conversation.
+   Otherwise QTmux only knows the model from the start of the conversation. If the script comes from an earlier
+   version of QTmux, repeat step 1 first: the old script doesn't report a switch.
 
 3. Restart the agent. The card now says “Can be restored exactly”.
 
