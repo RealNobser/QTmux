@@ -144,6 +144,17 @@ public:
     /// kein Signal ging hinaus; `why` sagt den Grund. Für Handgriffe des Menschen, deren „gelungen“
     /// den nächsten Start überstehen muss.
     bool commit(const hierarchy::Hierarchy &h, QString *why = nullptr);
+    /// Wie `commit`, für die Handgriffe, die einen Aufbau ANLEGEN (Projekt, Familie, Rollensatz). Ist es
+    /// der erste, gilt damit „durchsetzen“, ausdrücklich gespeichert (Owner 2026-12-25, QTMUX-213; Bedingung:
+    /// `enforcesFirstSetup`). Bei `false` steht auch die Stufe wie vorher.
+    bool commitSetup(const hierarchy::Hierarchy &h, QString *why = nullptr);
+    /// Schaltet der nächste angelegte Aufbau „durchsetzen“ ein? Nur, wo es sich einschalten lässt, solange
+    /// es keinen Aufbau gibt, die Datei nicht unlesbar oder leer vorlag und der Mensch die Stufe nie
+    /// gewählt hat. Die Dialoge sagen es dem Menschen vorher (`qml/Ui/FirstSetupNote.qml`).
+    bool enforcesFirstSetup() const;
+    /// Der Aufbau, den das letzte `commitSetup` angelegt hat, ist zurückgenommen: Die Stufe steht wieder wie
+    /// vorher. Tut nichts, wenn es keine gesetzt hat, der Mensch sie seither gewählt hat oder noch etwas da ist.
+    void revertFirstSetup();
     QString lastWriteError() const { return m_lastWriteError; }
 
     // --- Rechte-Regel ---
@@ -155,11 +166,13 @@ public:
     /// Liest den Modus aus der Einstellung `roleaudit::kSettingKey` neu.
     void reloadSettings();
     /// Handgriff des Menschen: gilt sofort und übersteht den Neustart. Bei `false` ist nichts
-    /// geändert, `why` sagt den Grund.
+    /// geändert, `why` sagt den Grund. Eine nie gewählte Stufe, die gleich bleibt, wird dabei nicht zur
+    /// gewählten (nur `u` geändert).
     bool saveRights(roleaudit::Mode m, roleenforce::UnknownCaller u, QString *why = nullptr);
     /// Für Tests; persistiert nicht.
     void setCheckMode(roleaudit::Mode m) { m_mode = m; }
     void setUnknownCaller(roleenforce::UnknownCaller u) { m_unknownCaller = u; }
+    void setSwitchableForTest(bool on) { m_switchable = on; }
     /// Nimmt die Einträge eines Urteils ins Protokoll und stellt das Schreiben der Datei ein.
     void recordAudit(const QList<roleaudit::Entry> &entries);
 
@@ -199,6 +212,10 @@ private:
     std::unique_ptr<roleaudit::AuditLog> m_audit;
     roleaudit::Mode m_mode = roleaudit::Mode::Log;
     roleenforce::UnknownCaller m_unknownCaller = roleenforce::UnknownCaller::Allow;
+    bool m_switchable = roleenforce::switchable();
+    /// Keine Datei oder eine gelesene: Ein leerer Bestand heißt dann wirklich „kein Aufbau“.
+    bool m_emptyIsTrue = false;
+    bool m_firstSetup = false;   ///< das letzte `commitSetup` hat die Stufe gesetzt
     quint64 m_revision = 0;
     std::function<bool(const QString &, const QByteArray &, QString *)> m_writerForTest;
     rolebrief::Ledger m_ledger;

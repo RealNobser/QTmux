@@ -376,31 +376,54 @@ void McpServer::trimForRole(const QString &name, const roleaccess::Caller &c, QS
     text = QString::fromUtf8(out.toJson(QJsonDocument::Compact));
 }
 
-void McpServer::adoptCreatedSession(const QString &name, const roleaccess::Caller &c, const QString &text) {
-    // 🔑 Nur unter `enforce`: Im Protokollmodus bekäme die neue Sitzung sonst eine Rolle, einen
-    // Rollenbrief und einen begrenzten Blick, also ein anderes Verhalten als heute.
-    if (!enforcingFor(c)) return;
-    // Welche Werkzeuge anlegen, sagt die Regeltabelle (jede Prüfung „Sitzung anlegen“), damit
-    // ein neues anlegendes Werkzeug nicht übersehen wird.
-    const std::optional<mcptoolroles::ToolRule> rule = mcptoolroles::ruleFor(name);
-    if (!rule || std::none_of(rule->checks.cbegin(), rule->checks.cend(), [](const mcptoolroles::Check &k) {
-            return k.action == roleaccess::Action::CreateSession;
-        }))
-        return;
+namespace {
+
+// Welche Werkzeuge anlegen, sagt die Regeltabelle (jede Prüfung „Sitzung anlegen“), damit ein neues
+// anlegendes Werkzeug nicht übersehen wird.
+bool createsSession(const QString &tool) {
+    const std::optional<mcptoolroles::ToolRule> rule = mcptoolroles::ruleFor(tool);
+    return rule && std::any_of(rule->checks.cbegin(), rule->checks.cend(), [](const mcptoolroles::Check &k) {
+        return k.action == roleaccess::Action::CreateSession;
+    });
+}
+
+}  // namespace
+
+void McpServer::adoptCreatedSession(const QString &name, const roleaccess::Caller &c, bool &isError, QString &text) {
     HierarchyStore *st = hierarchyStore();
+    if (!st || st->checkMode() == roleaudit::Mode::Off || !createsSession(name)) return;
+    if (c.kind != roleaccess::Caller::Kind::Session) return;
     const std::optional<hierarchy::Membership> me = st->hierarchy().membershipOf(c.sessionUid);
     if (!me || me->role != hierarchy::Role::Coordinator || me->node.kind != hierarchy::NodeKind::Project) return;
     // Die Antwort nennt die neue Sitzung als Zahl (create_session, new_window,
     // connect_profile) bzw. als Objekt mit `sessionId` (split_pane).
     int id = text.trimmed().toInt();
-    if (id <= 0) id = QJsonDocument::fromJson(text.toUtf8()).object().value("sessionId").toInt(0);
+    QJsonObject answer;
+    if (id <= 0) {
+        answer = QJsonDocument::fromJson(text.toUtf8()).object();
+        id = answer.value("sessionId").toInt(0);
+    }
     const Session *s = id > 0 ? m_sessions->sessionById(id) : nullptr;
     if (!s || s->uid().isEmpty() || st->hierarchy().membershipOf(s->uid())) return;
-    // Lieber keine Sitzung als eine ohne Rolle: Scheitert die Zuordnung, wird die neue
-    // Sitzung wieder geschlossen (sie wäre sonst frei von jeder Einschränkung).
-    if (!st->setMembership(hierarchy::Membership{s->uid(), me->node, hierarchy::Role::Worker, {}})) {
+    QString why;
+    if (st->setMembership(hierarchy::Membership{s->uid(), me->node, hierarchy::Role::Worker, {}}, &why)) return;
+    if (st->checkMode() == roleaudit::Mode::Enforce) {
+        // Lieber keine Sitzung als eine ohne Rolle: Sie wäre frei von jeder Einschränkung.
         const int row = m_sessions->rowForId(id);
         if (row >= 0) m_sessions->closeSession(row);
+        isError = true;
+        text = QString::fromUtf8(QJsonDocument(QJsonObject{
+            {"error", "role-not-assigned"},
+            {"message", tr("Die neue Sitzung ließ sich Ihrem Projekt nicht als Worker zuordnen und wurde wieder geschlossen: %1").arg(why)}})
+                                     .toJson(QJsonDocument::Compact));
+        return;
+    }
+    const QString note = tr("Die Sitzung ist offen, hat aber keine Rolle: %1").arg(why);
+    if (answer.isEmpty()) {
+        text = QString::number(id) + QLatin1Char('\n') + note;
+    } else {
+        answer.insert("roleNotAssigned", note);
+        text = QString::fromUtf8(QJsonDocument(answer).toJson(QJsonDocument::Compact));
     }
 }
 
@@ -839,7 +862,7 @@ QString McpServer::roleBriefFor(int sessionId) const {
     const Session *s = m_sessions->sessionById(sessionId);
     if (!s) return {};
     return rolebrief::briefFor(hierarchyStore()->hierarchy(), s->uid(),
-                               [this](const QString &uid) { return liveSessionNumber(uid); });
+                               [this](const QString &uid) { return liveSessionNumber(uid); }, hierarchyStore()->checkMode());
 }
 
 void McpServer::noteBriefHandedOver(int sessionId, rolebrief::Way way, const QString &brief,
@@ -964,7 +987,7 @@ void McpServer::deliverBriefChanges() {
         Session *s = id > 0 ? m_sessions->sessionById(id) : nullptr;
         if (!s) continue;                                   // läuft nicht: bekommt ihn beim Start
         if (st->takeExpectsStartBrief(j.uid)) continue;     // frisch angelegt: Weg 1 und 2
-        const rolebrief::Facts now = rolebrief::factsFor(after, j.uid, number);
+        const rolebrief::Facts now = rolebrief::factsFor(after, j.uid, number, st->checkMode());
         // N5: Hat ein anderer Weg den jetzigen Stand schon übergeben (der Agent hat sich
         // inzwischen verbunden), keine zweite Nachricht. Eine entfallene Rolle meldet die
         // Nachricht immer.
@@ -1771,7 +1794,9 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "letzten Start von QTmux wurde: none, exact, unknown-id, resume-failed, … —, "
                       "uid — die Kennung, die einen "
                       "Neustart von QTmux übersteht; id wird dabei neu vergeben —, title, type, activity, "
-                      "agentId, agentSessionRef, agentModel, needsAttention, lastNotification, "
+                      "agentId, agentSessionRef, agentModel, agentModelSource — nur bei switched hat der Agent den "
+                      "letzten Modellwechsel selbst gemeldet; bei chosen, restored, start und earlier kann "
+                      "agentModel überholt sein —, needsAttention, lastNotification, "
                       "mcpController, workingDir, group, "
                       "progress, stalled — bei stalled=true zusätzlich stalledForMs und stallNote: "
                       "Agent zeigt „arbeitet“, Bildschirm steht seit der Schwelle still). Dazu "
@@ -1782,6 +1807,10 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "role und node: Rolle und Knoten wie in whoami (role none, node null = "
                       "ohne Zugehörigkeit).",
                       {}, {}));
+    static const QString kWithoutRole = QStringLiteral(
+        "optional: Legt ein Coordinator an, wird die neue Session sonst sofort Worker in seinem Projekt. "
+        "true = sie bleibt ohne Rolle, etwa eine reine Shell für einen Bau; wird abgelehnt, solange "
+        "Rechte durchgesetzt werden (rightsMode in whoami)");
     tools.append(tool("create_session",
                       "Erstellt eine Session in einem NEUEN Window (Tab) — im HINTERGRUND: "
                       "aktives Window, aktive Session und Tastaturfokus bleiben unverändert, "
@@ -1806,7 +1835,8 @@ QJsonObject McpServer::toolsList(bool modern) const {
                                   {"typeId", strProp("plugin: Backend-Typ-ID des Plugins (siehe list_plugins)")},
                                   // Gemeinsam
                                   {"loginScript", strProp("optional: Befehle nach Verbindungsaufbau (eine Zeile = ein Befehl)")},
-                                  {"focus", boolProp("Window der neuen Session aktivieren (Standard false = Hintergrund)")}},
+                                  {"focus", boolProp("Window der neuen Session aktivieren (Standard false = Hintergrund)")},
+                                  {"withoutRole", boolProp(kWithoutRole)}},
                       {}));
     tools.append(tool("close_session", "Schließt eine Session per ID.",
                       QJsonObject{{"id", intProp("Session-ID")}}, QJsonArray{"id"}));
@@ -1982,7 +2012,8 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "aktiv). Anders als create_session (das ein neues Window öffnet) bleibt "
                       "der Split im selben Window.",
                       QJsonObject{{"orientation", strProp("'h' = nebeneinander | 'v' = untereinander")},
-                                  {"focus", boolProp("neues Pane aktiv setzen (Standard false)")}},
+                                  {"focus", boolProp("neues Pane aktiv setzen (Standard false)")},
+                                  {"withoutRole", boolProp(kWithoutRole)}},
                       QJsonArray{"orientation"}));
     tools.append(tool("close_pane",
                       "Schließt ein Pane MITSAMT seiner Session (GUI-Semantik). Ohne paneId "
@@ -2016,7 +2047,8 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "Öffnet ein neues Window (Tab) mit einer Shell-Session — im Hintergrund, "
                       "das aktive Window bleibt (mit focus=true wird das neue aktiviert). "
                       "Liefert die Session-ID der neuen Shell.",
-                      QJsonObject{{"focus", boolProp("neues Window aktivieren (Standard false)")}},
+                      QJsonObject{{"focus", boolProp("neues Window aktivieren (Standard false)")},
+                                  {"withoutRole", boolProp(kWithoutRole)}},
                       {}));
     tools.append(tool("rename_window",
                       "Benennt ein Window um. Leerer/fehlender 'name' stellt den automatischen "
@@ -2050,7 +2082,8 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "liefert die neue Session-ID. Das neue Window öffnet im Hintergrund "
                       "(mit focus=true wird es aktiviert).",
                       QJsonObject{{"name", strProp("Profilname (siehe list_profiles)")},
-                                  {"focus", boolProp("neues Window aktivieren (Standard false)")}},
+                                  {"focus", boolProp("neues Window aktivieren (Standard false)")},
+                                  {"withoutRole", boolProp(kWithoutRole)}},
                       QJsonArray{"name"}));
     // Inter-Agenten-Benachrichtigung: ein Agent in einer Session wird benachrichtigt,
     // wenn ein Agent in einer ANDEREN Session fertig ist oder eine Frage hat.
@@ -2111,6 +2144,7 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "sie darum beim Start und nach jedem Wechsel erneut. Leerer Wert loescht sie.",
                       QJsonObject{{"ref", strProp("Kennung der Unterhaltung (Buchstaben, Ziffern und . _ : -, hoechstens 128 Zeichen)")},
                                   {"model", strProp("optional: das Modell der Unterhaltung, als Auskunft am Pane")},
+                                  {"modelSwitched", boolProp("optional, nur mit model: true, wenn Sie gerade auf dieses Modell gewechselt haben und jeden Wechsel so melden")},
                                   {"sessionId", intProp("eigene Session-ID (nur nötig, wenn QTmux den aufrufenden Prozess keiner Session zuordnen kann; eine andere als die erkannte wird abgelehnt)")}},
                       QJsonArray{"ref"}));
     tools.append(tool("subscribe_events",
@@ -2156,8 +2190,9 @@ QJsonObject McpServer::toolsList(bool modern) const {
                       "Dazu uid (dauerhafte Kennung) und sessionId (Nummer in dieser Laufzeit). "
                       "Ohne Zugehörigkeit: member=false, Sie arbeiten wie bisher ohne Rolle. Der "
                       "Aufrufer ist immer die Session des aufrufenden Prozesses; sessionId gilt nur "
-                      "bei einer Verbindung aus dem Netz. Die Rechte werden derzeit nur "
-                      "protokolliert, nicht durchgesetzt.",
+                      "bei einer Verbindung aus dem Netz. rightsMode sagt, was die Rechte bewirken: "
+                      "enforce = durchgesetzt (Unerlaubtes wird abgelehnt), log = nur mitgeschrieben, "
+                      "off = nicht geprüft; die Stufe ändert nur der Mensch.",
                       QJsonObject{{"sessionId", intProp("eigene Session-ID (nur bei Verbindung aus dem Netz; eine abweichende wird abgelehnt)")}},
                       {}));
     tools.append(tool("list_team",
@@ -2406,7 +2441,7 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args,
     // N3: Änderungen am Aufbau während des Aufrufs haben diesen Aufrufer als Auslöser.
     ++m_toolCallDepth;
     const auto depthGuard = qScopeGuard([this] { --m_toolCallDepth; });
-    // QTMUX-167: Rechte-Regel VOR der Ausführung. Im Protokollmodus ändert sie nichts; unter
+    // QTMUX-167: Rechte-Regel VOR der Ausführung. Im Protokollmodus lehnt sie nichts ab; unter
     // `enforce` (QTMUX-169, Teil 5) läuft ein abgelehntes Werkzeug nicht.
     const roleenforce::Verdict verdict = auditCall(name, args);
     if (verdict.refused) {
@@ -2414,14 +2449,19 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args,
         text = QString::fromUtf8(QJsonDocument(verdict.toJson()).toJson(QJsonDocument::Compact));
         return {};
     }
+    const HierarchyStore *st = hierarchyStore();
+    // QTMUX-213: „ohne Rolle“ nur, solange nicht durchgesetzt wird; abgelehnt, bevor etwas entsteht.
+    const bool withoutRole = createsSession(name) && args.value("withoutRole").toBool();
+    if (withoutRole && st && st->checkMode() == roleaudit::Mode::Enforce && roleenforce::hasSetup(st->hierarchy())) {
+        isError = true;
+        text = QString::fromUtf8(QJsonDocument(roleenforce::withoutRoleRefused().toJson()).toJson(QJsonDocument::Compact));
+        return {};
+    }
     const QJsonObject result = callToolBody(name, args, isError, text);
-    if (!isError) {
-        const HierarchyStore *st = hierarchyStore();
-        if (st && st->checkMode() == roleaudit::Mode::Enforce) {
-            const roleaccess::Caller c = roleCaller(args);
-            trimForRole(name, c, text);
-            adoptCreatedSession(name, c, text);
-        }
+    if (!isError && st) {
+        const roleaccess::Caller c = roleCaller(args);
+        if (st->checkMode() == roleaudit::Mode::Enforce) trimForRole(name, c, text);
+        if (!withoutRole) adoptCreatedSession(name, c, isError, text);
     }
     return result;
 }
@@ -2443,6 +2483,7 @@ QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args
             {"agentId", s->agentId()},
             {"agentSessionRef", s->agentSessionRef()},
             {"agentModel", s->agentModel()},
+            {"agentModelSource", agentModelSourceName(s->agentModelSource())},
             {"uid", s->uid()},
             {"restoreOutcome", restoreOutcomeName(restoreOutcomeFromInt(s->restoreOutcome()))},
             {"needsAttention", s->needsAttention()},
@@ -2559,7 +2600,11 @@ QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args
             return {};
         }
         m_sessions->setAgentSessionRef(row, ref);
-        if (!model.isEmpty()) m_sessions->setAgentModel(row, model);
+        if (!model.isEmpty())
+            m_sessions->setAgentModel(row, model, args.value("modelSwitched").toBool() ? AgentModelSource::Switched
+                                                                                       : AgentModelSource::Start);
+        else if (Session *s = m_sessions->sessionById(srcId))
+            s->noteReportWithoutModel();   // etwa nach /clear: Der letzte Wert bleibt, gilt aber nicht als aktuell
         text = QStringLiteral("ok");
         return {};
     }
@@ -2669,6 +2714,7 @@ QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args
             const int own = rc.kind == roleaccess::Caller::Kind::Session ? liveId(rc.sessionUid) : -1;
             o.insert("sessionId", own);
             o.insert("running", own > 0);
+            if (st) o.insert("rightsMode", roleaudit::modeKey(st->checkMode()));   // bei jedem Aufruf der geltende Stand
             QJsonObject sup = o.value("superior").toObject();
             QJsonArray reports;
             for (const QJsonValue &v : sup.value("sessions").toArray()) reports.append(withRun(v.toObject()));
@@ -2678,7 +2724,7 @@ QJsonObject McpServer::callToolBody(const QString &name, const QJsonObject &args
             // bleibt die Antwort wie vorher). `text` ist der Brief, wie er jetzt lautet.
             if (rc.kind == roleaccess::Caller::Kind::Session && st) {
                 const QString brief = rolebrief::briefFor(h, rc.sessionUid,
-                                                          [this](const QString &u) { return liveSessionNumber(u); });
+                                                          [this](const QString &u) { return liveSessionNumber(u); }, st->checkMode());
                 if (!brief.isEmpty()) {
                     QJsonObject b = st->briefStateJson(rc.sessionUid);
                     b.insert("text", brief);

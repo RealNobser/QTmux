@@ -172,6 +172,11 @@ AppDialog {
                     Accessible.name: qsTr("Name der Familie")
                     onTextChanged: dlg.error = ""
                 }
+                FirstSetupNote {
+                    objectName: "firstSetupNote"
+                    visible: enforces && dlg.mode === "create"
+                    Layout.topMargin: 8
+                }
                 Label {
                     objectName: "familyProjectsLabel"
                     Layout.fillWidth: true

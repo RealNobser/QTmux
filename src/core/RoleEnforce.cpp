@@ -205,4 +205,14 @@ Verdict checkFailed()
     return v;
 }
 
+Verdict withoutRoleRefused()
+{
+    Verdict v;
+    v.refused = true;
+    v.reason = QStringLiteral("without-role-not-allowed");
+    v.message = tr("Solange Rechte durchgesetzt werden, entsteht über MCP keine Sitzung ohne Rolle: Für sie gälte keine "
+                   "Einschränkung. Lassen Sie withoutRole weg.");
+    return v;
+}
+
 }  // namespace qtmux::roleenforce

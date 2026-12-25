@@ -544,6 +544,12 @@ AppDialog {
                 text: qsTr("Nur der Name passt; kein Verzeichnis dieser Auswahl gehört bisher dorthin. Ohne das Häkchen entsteht ein zweites Projekt.")
             }
 
+            // Oben: Weiter unten könnte es hinausgerollt sein, bevor der Mensch es gelesen hat.
+            FirstSetupNote {
+                objectName: "firstSetupNote"
+                visible: enforces && dlg.current !== null && !dlg.joining
+            }
+
             // Name und Kürzel nebeneinander (Kürzel 64 px, Abstand 10).
             RowLayout {
                 visible: dlg.current !== null && dlg.fieldsShown

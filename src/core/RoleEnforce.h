@@ -78,4 +78,8 @@ Verdict judge(roleaudit::Mode mode, UnknownCaller uc, const Hierarchy &h, const 
 /// Die Prüfung selbst ist gescheitert (Ausnahme): unter `enforce` abgelehnt (`role-check-failed`).
 Verdict checkFailed();
 
+/// `withoutRole` unter `enforce`: abgelehnt, bevor etwas entsteht (`without-role-not-allowed`). Eine Sitzung
+/// ohne Rolle wäre dort von jeder Einschränkung frei.
+Verdict withoutRoleRefused();
+
 }  // namespace qtmux::roleenforce

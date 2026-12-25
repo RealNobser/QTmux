@@ -475,6 +475,9 @@ private slots:
             QCOMPARE(h.membershipOf(s->uid())->role, roles.at(i));
             QVERIFY(rig.store.expectsStartBrief(s->uid()));
             QVERIFY(!s->agentSessionRef().isEmpty());
+            // QTMUX-214: gewählt, nicht vom Agenten gemeldet.
+            QCOMPARE(s->agentModel(), roleset::defaultTemplate().entries.at(i).model);
+            QCOMPARE(int(s->agentModelSource()), int(AgentModelSource::Chosen));
             QVERIFY2(rig.lines.at(i).contains(QStringLiteral("--session-id ") + s->agentSessionRef()), qPrintable(rig.lines.at(i)));
             QCOMPARE(s->title(), QStringLiteral("AL ") + rolebrief::roleName(roles.at(i)));
             QVERIFY(s->group().isEmpty());   // im Projekt gibt es keine Gruppe
@@ -685,6 +688,42 @@ private slots:
         QCOMPARE(rig.store.expectedStartBriefs(), 0);
         QTest::qWait(80);
         QCOMPARE(placed.count(), 1);         // genau einmal
+    }
+
+    /// QTMUX-213: Projekt und Rollensatz als erster Aufbau schalten „durchsetzen“ ein. Scheitert das
+    /// Anlegen oder nimmt sich der Rollensatz zurück, steht die Stufe wie vorher.
+    void theFirstProjectEnforces()
+    {
+        const auto level = [] { return QSettings().value(QLatin1String(roleaudit::kSettingKey)).toString(); };
+        {
+            Rig rig;
+            rig.store.setSwitchableForTest(true);
+            rig.addSession(QStringLiteral("a0000000-0000-4000-8000-000000000091"), "/w/alpha", "Team");
+            rig.setup.setSessions(&rig.sessions);
+            QTRY_VERIFY(rig.setup.hasProposals());
+            QCOMPARE(level(), QString());
+            QCOMPARE(rig.setup.acceptProposal("group:Team", {}, {}), QString());
+            QCOMPARE(level(), QStringLiteral("enforce"));
+            QCOMPARE(rig.store.checkMode(), roleaudit::Mode::Enforce);
+        }
+        QSettings().clear();
+        Rig rig;
+        rig.store.setSwitchableForTest(true);
+        rig.setup.m_placementTimeoutMs = 50;
+        rig.setup.setSessions(&rig.sessions);
+        const QString print = rig.setup.planRoleSet("/w/alpha").value("fingerprint").toString();
+        rig.failCreateAt = 2;
+        QVERIFY(!rig.setup.executeRoleSet("/w/alpha", print).value("ok").toBool());
+        QVERIFY(!QSettings().contains(QLatin1String(roleaudit::kSettingKey)));
+        rig.failCreateAt = -1;
+        QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+        QVERIFY(rig.setup.executeRoleSet("/w/alpha", print).value("ok").toBool());
+        QCOMPARE(level(), QStringLiteral("enforce"));
+        QTRY_COMPARE(placed.count(), 1);      // keine Fenster: zurückgenommen
+        QVERIFY(placed.first().first().toMap().value("rolledBack").toBool());
+        QVERIFY(rig.store.hierarchy().projects().isEmpty());
+        QVERIFY(!QSettings().contains(QLatin1String(roleaudit::kSettingKey)));
+        QCOMPARE(rig.store.checkMode(), roleaudit::Mode::Log);
     }
 
     /// Z3: Ein Projekt, das der Lauf nicht angelegt hat, bleibt; ebenso eines, in das inzwischen

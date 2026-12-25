@@ -73,6 +73,27 @@ private slots:
         QCOMPARE(again.hierarchy(), rig.store.hierarchy());
     }
 
+    /// QTMUX-213: Beide Wege, eine Familie anzulegen, schalten beim ersten Aufbau „durchsetzen“ ein;
+    /// umbenennen und die zweite Familie nicht.
+    void theFirstFamilyEnforces()
+    {
+        const auto level = [] { return QSettings().value(QLatin1String(roleaudit::kSettingKey)).toString(); };
+        const auto clear = [] { QSettings().remove(QLatin1String(roleaudit::kSettingKey)); };
+        const auto cleanup = qScopeGuard(clear);
+        for (const bool whole : {false, true}) {
+            clear();
+            Rig rig;
+            rig.store.setSwitchableForTest(true);
+            QVERIFY(rig.setup.createFamily("Dritte").value("ok").toBool());   // Aufbau vorhanden
+            QCOMPARE(level(), QString());
+            QVERIFY(rig.store.commit({}));
+            const QVariantMap r = whole ? rig.setup.applyFamily({}, "Neu", {}, rig.setup.planFamily({}, {}).value("confirm").toString()) : rig.setup.createFamily("Neu");
+            QVERIFY2(r.value("ok").toBool(), qPrintable(r.value("error").toString()));
+            QCOMPARE(level(), QStringLiteral("enforce"));
+            QCOMPARE(rig.store.checkMode(), roleaudit::Mode::Enforce);
+        }
+    }
+
     /// H5: „Gelungen“ heißt gespeichert. Scheitert das Schreiben, steht der alte Stand wieder da.
     void nothingIsReportedAsDoneThatIsNotSaved()
     {

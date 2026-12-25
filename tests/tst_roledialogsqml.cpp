@@ -159,7 +159,7 @@ private slots:
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
         for (const char *f : {"qml/Ui/AppDialog.qml", "qml/Ui/UpdateButton.qml",
                               "qml/Ui/DialogField.qml", "qml/Ui/DialogCheck.qml", "qml/Ui/DialogFocusGuard.qml", "qml/Ui/DialogBody.qml",
-                              "qml/Ui/AppComboBox.qml", "qml/Ui/AppPopupBg.qml",
+                              "qml/Ui/AppComboBox.qml", "qml/Ui/AppPopupBg.qml", "qml/Ui/NoticeBox.qml", "qml/Ui/FirstSetupNote.qml",
                               "qml/dialogs/ProjectCreateDialog.qml", "qml/dialogs/RoleSetDialog.qml"})
             QVERIFY2(copyReal(QString::fromLatin1(f)), f);
         // UpdateIcon liest den Kontext „Updates“ der App; die Dialoge zeigen keine Zeichen,
@@ -167,6 +167,10 @@ private slots:
         QVERIFY(writeFile(QStringLiteral("QTmux/UpdateIcon.qml"),
                           "import QtQuick\nItem { property string name: \"\"; property color color; property int size: 20 }\n"));
         m_types << QStringLiteral("UpdateIcon");
+        // Den Hinweis zum ersten Aufbau prüft `tst_rolesetupqml` mit dem echten Typ.
+        QVERIFY(writeFile(QStringLiteral("QTmux/RoleRights.qml"),
+                          "import QtQuick\nQtObject { property bool firstSetupEnforces: false; signal firstSetupChanged() }\n"));
+        m_types << QStringLiteral("RoleRights");
         QByteArray qmldir = "module QTmux\nsingleton Theme 1.0 Theme.qml\n";
         for (const QString &t : std::as_const(m_types))
             qmldir += t.toUtf8() + " 1.0 " + t.toUtf8() + ".qml\n";

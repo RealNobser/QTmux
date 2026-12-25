@@ -85,6 +85,7 @@ Qt 6.11 (Homebrew) lässt ihn durch, darum war der lokale Bau grün und die CI r
 | `Ui/DialogTextArea.qml` | mehrzeiliges Feld: Enter = neue Zeile, ⌘/Strg+Enter meldet `submitted`, Tab verlässt es, Höchstlänge auch beim Einfügen |
 | `Ui/KindSwitch.qml` | wenige kurze Werte mit Rollenzeichen; `Ui/OptionList.qml` dasselbe mit erklärendem Satz |
 | `Ui/NoticeBox.qml` | Kasten in Warn- oder Gefahrenfarbe, nur auf `bgMain` (Farbvertrag) |
+| `Ui/FirstSetupNote.qml` | Hinweis „Rechte werden durchgesetzt“ in jedem Dialog, der einen Aufbau anlegt; ob er steht, sagt der Kern |
 | `Ui/AppComboBox.qml` | `subRole`: zweite Zeile je Eintrag, freiwillig |
 
 🔑 Die Auswahlen sind EINE Station für Tab, darin wählen die Pfeiltasten. Sie und das Feld schreiben ihren Wert

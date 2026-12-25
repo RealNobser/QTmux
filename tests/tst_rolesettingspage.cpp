@@ -391,6 +391,12 @@ private slots:
         load(p, "CatRechte");
         if (QTest::currentTestFailed()) return;
         QVERIFY(p.item("reportRange")->property("text").toString().startsWith(QStringLiteral("Das Protokoll ist noch leer.")));
+        // Der Satz passt zur Stufe: „worden wäre“ nur beim Mitschreiben.
+        for (const bool on : {true, false}) {
+            r.store->setCheckMode(on ? qtmux::roleaudit::Mode::Enforce : qtmux::roleaudit::Mode::Log);
+            emit r.store->rightsChanged();
+            QTRY_COMPARE(p.item("reportRange")->property("text").toString().endsWith(QStringLiteral("was abgelehnt wird.")), on);
+        }
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
         r.logged("close_session", now - 60000, 1);
         r.logged("close_session", now - 50000, 2);

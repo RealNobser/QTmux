@@ -248,7 +248,7 @@ private:
     /// eigene (`m_storeForTest`). nullptr = keine Hierarchie bekannt.
     HierarchyStore *hierarchyStore() const;
     /// Rechte-Regel: beurteilt den Aufruf VOR der Ausführung und hält Ablehnungen fest. Im
-    /// Protokollmodus ändert sie NICHTS am Aufruf und an seiner Antwort (auch nicht bei einem
+    /// Protokollmodus ändert sie selbst NICHTS am Aufruf und an seiner Antwort (auch nicht bei einem
     /// Fehler der Beurteilung). Unter `enforce` (QTMUX-169, Teil 5) kommt das Urteil zurück;
     /// ist es eine Ablehnung, läuft das Werkzeug nicht. Aufgerufen am Anfang von callTool und
     /// an den Abzweigen davor (wait_for_events, await_events, await_message).
@@ -259,9 +259,10 @@ private:
     /// Unter `enforce`: Auflistungen auf das kürzen, was der Aufrufer sehen darf (F16), und
     /// Absender ohne Kennung nennen, die er nicht sehen darf. Ändert sonst nichts.
     void trimForRole(const QString &name, const roleaccess::Caller &c, QString &text) const;
-    /// Unter `enforce`: Eine Sitzung, die ein Coordinator anlegt, gehört zu seinem Projekt,
-    /// zunächst als Worker (F11).
-    void adoptCreatedSession(const QString &name, const roleaccess::Caller &c, const QString &text);
+    /// Eine Sitzung, die ein Coordinator anlegt, gehört sofort zu seinem Projekt, als Worker (F11);
+    /// unter `log` wie unter `enforce` (QTMUX-213), bei `off` nicht. Scheitert das, nennt `text` den
+    /// Grund; unter `enforce` ist die Sitzung dann wieder zu und der Aufruf ein Fehler.
+    void adoptCreatedSession(const QString &name, const roleaccess::Caller &c, bool &isError, QString &text);
     /// Ereignisse, die der Abonnent sehen darf (unter `enforce` je Quelle gefiltert).
     QList<AgentEventHub::Event> visibleEventsFor(int subscriberSessionId, quint64 afterSeq) const;
     QJsonObject callToolBody(const QString &name, const QJsonObject &args, bool &isError, QString &text);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Hierarchy.h"
+#include "RoleAudit.h"
 
 #include <QByteArray>
 #include <QFlags>
@@ -85,23 +86,28 @@ struct Facts {
     QList<Party> superiors;
     QList<Party> others;          ///< ohne sich selbst und ohne `superiors`, höchstens `kMaxOthers`
     int othersOmitted = 0;
+    /// Geltende Stufe der Rechte (QTMUX-213); ohne Wert nennt der Brief keine.
+    std::optional<roleaudit::Mode> mode;
 
     bool operator==(const Facts &) const = default;
 };
 
 /// Die Fakten des Briefs für eine Sitzung. `number` darf leer sein (dann gilt jede als „läuft
 /// nicht“).
-Facts factsFor(const Hierarchy &h, const QString &sessionUid, const SessionNumber &number = {});
+Facts factsFor(const Hierarchy &h, const QString &sessionUid, const SessionNumber &number = {},
+               std::optional<roleaudit::Mode> mode = {});
 
 /// Der Brief als Text in der Sprache des installierten Übersetzers (Kontext
 /// „qtmux::rolebrief“). Leer, wenn `!f.present`.
 QString render(const Facts &f);
 
 /// `render(factsFor(…))`.
-QString briefFor(const Hierarchy &h, const QString &sessionUid, const SessionNumber &number = {});
+QString briefFor(const Hierarchy &h, const QString &sessionUid, const SessionNumber &number = {},
+                 std::optional<roleaudit::Mode> mode = {});
 
 /// Grundlage des Zustellstands (N9, Nachbesserung Tranche 5): der Brief ohne Laufzeit (keine
-/// Sitzungsnummern, kein „läuft gerade nicht“), ohne die übrigen Beteiligten und ohne die
+/// Sitzungsnummern, kein „läuft gerade nicht“), ohne die übrigen Beteiligten, ohne die Stufe der
+/// Rechte (sie zu ändern schickt niemandem einen Brief; die nächste Auskunft nennt sie) und ohne die
 /// Familie eines Projekts. Ändert sich
 /// genau dann, wenn eine Sitzung den vollen Brief neu bekommt (`needsFullBrief`): Eine reine
 /// Änderung im Team lässt den Stand „erreicht“, ein Neustart einer Nachbarsitzung auch. Leer,

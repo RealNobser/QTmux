@@ -15,6 +15,7 @@
 #include "AgentEventHub.h"
 #include "ConnectionProfile.h"
 #include "HierarchyStore.h"
+#include "TaskBookStore.h"
 #include "ITerminalBackend.h"
 #include "McpHttp.h"
 #include "McpServer.h"
@@ -598,15 +599,136 @@ private slots:
         QVERIFY(pm);
         QCOMPARE(pm->role, Role::Worker);
         ConnectionProfileRegistry::instance()->removeProfile(QStringLiteral("enforce-probe"));
-        // Im Protokollmodus bekommt eine neue Sitzung keine Zugehörigkeit (heutiges Verhalten).
-        Rig logRig(roleaudit::Mode::Log);
-        logRig.mcp.m_callerSessionId = logRig.ids.value(kC);
-        bool err = true;
-        QString text;
-        logRig.mcp.callTool(QStringLiteral("create_session"), serial, err, text);
-        QVERIFY(!err);
-        const Session *n = logRig.sessions.sessionById(text.toInt());
-        QVERIFY(n && !logRig.store.hierarchy().membershipOf(n->uid()));
+    }
+
+    /// QTMUX-213: Jedes anlegende Werkzeug, je Stufe und je Aufrufer. Nur was ein Coordinator eines
+    /// Projekts anlegt, bekommt eine Rolle; bei `off` niemand; `withoutRole` lässt sie weg, unter `enforce`
+    /// wird es abgelehnt, bevor etwas entsteht.
+    void whoCreatesWhatInEachLevel_data()
+    {
+        QTest::addColumn<QString>("tool");
+        QTest::addColumn<int>("mode");
+        for (const char *t : {"create_session", "new_window", "split_pane", "connect_profile"})
+            for (const auto m : {roleaudit::Mode::Off, roleaudit::Mode::Log, roleaudit::Mode::Enforce})
+                QTest::addRow("%s, %s", t, qPrintable(roleaudit::modeKey(m))) << QString::fromLatin1(t) << int(m);
+    }
+    void whoCreatesWhatInEachLevel()
+    {
+        QFETCH(QString, tool);
+        QFETCH(int, mode);
+        const auto level = roleaudit::Mode(mode);
+        ConnectionProfileRegistry::instance()->saveProfile({{"name", "enforce-probe"}, {"type", 0}, {"program", "/bin/sh"}});
+        const auto cleanup = qScopeGuard([] { ConnectionProfileRegistry::instance()->removeProfile(QStringLiteral("enforce-probe")); });
+        Rig rig(level);
+        TaskBookStore book(rig.dir.filePath(TaskBookStore::fileName()));
+        book.setSaveDelayMs(0);
+        book.load();
+        rig.mcp.m_taskStoreForTest = &book;
+        const int wrow = rig.windows.createWindow();
+        auto *win = static_cast<Window *>(rig.windows.windowAt(wrow));
+        const int w = rig.ids.value(kW);
+        rig.sessions.sessionById(w)->setWindowId(win->id());
+        win->setLayoutJson(QString::fromUtf8(QJsonDocument(QJsonObject{{"type", "leaf"}, {"paneId", 1}, {"sessionId", w}})
+                                                 .toJson(QJsonDocument::Compact)));
+        rig.windows.setActiveRow(wrow);
+        const auto made = [&rig] {
+            const int row = rig.sessions.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+            return static_cast<Session *>(rig.sessions.sessionAt(row))->id();
+        };
+        QObject::connect(&rig.mcp, &McpServer::newWindowRequested, &rig.mcp, [&] { rig.mcp.provideResult(true, QString::number(made())); });
+        QObject::connect(&rig.mcp, &McpServer::connectProfileRequested, &rig.mcp, [&] { rig.mcp.provideResult(true, QString::number(made())); });
+        QObject::connect(&rig.mcp, &McpServer::splitPaneRequested, &rig.mcp, [&] {
+            rig.mcp.provideResult(true, QStringLiteral("{\"sessionId\":%1,\"paneId\":7}").arg(made()));
+        });
+        QJsonObject args{{"type", "serial"}, {"port", "qtmux-test-kein-port"}};
+        if (tool == QLatin1String("split_pane")) args = {{"orientation", "h"}};
+        if (tool == QLatin1String("new_window")) args = {};
+        if (tool == QLatin1String("connect_profile")) args = {{"name", "enforce-probe"}};
+        // Kennung der neuen Sitzung aus der Antwort; leer = keine entstanden.
+        int newId = -1;
+        const auto newUid = [&](const QPair<bool, QString> &r) {
+            if (r.first) return QString();
+            int id = r.second.trimmed().toInt();
+            if (id <= 0) id = QJsonDocument::fromJson(r.second.toUtf8()).object().value("sessionId").toInt();
+            const Session *s = rig.sessions.sessionById(id);
+            if (s) newId = id;
+            return s ? s->uid() : QString();
+        };
+
+        const auto mine = rig.direct(kC, tool, args);
+        const QString uid = newUid(mine);
+        QVERIFY2(!uid.isEmpty(), qPrintable(mine.second));
+        const auto m = rig.store.hierarchy().membershipOf(uid);
+        QCOMPARE(m.has_value(), level != roleaudit::Mode::Off);
+        if (m) {
+            QCOMPARE(m->role, Role::Worker);
+            QCOMPARE(m->node, (NodeRef{NodeKind::Project, "P1"}));
+        }
+        const auto task = rig.direct(kC, "task_assign", {{"to", newId}, {"title", "Bauen"}});
+        QVERIFY2(task.first == (level == roleaudit::Mode::Off), qPrintable(task.second));
+
+        // „Ohne Rolle“.
+        QJsonObject bare = args;
+        bare.insert("withoutRole", true);
+        rig.store.replace(bestand());   // sonst griffe unter `enforce` zuerst die Höchstzahl
+        const int before = rig.sessions.count();
+        const auto plain = rig.direct(kC, tool, bare);
+        if (level == roleaudit::Mode::Enforce) {
+            QCOMPARE(refusal(plain), QStringLiteral("without-role-not-allowed"));
+            QCOMPARE(rig.sessions.count(), before);
+            // Auch wer selbst keine Rolle hat und sonst frei ist, bekommt den Satz statt eines stillen Übergehens.
+            QCOMPARE(refusal(rig.direct(kU, tool, bare)), QStringLiteral("without-role-not-allowed"));
+            QCOMPARE(rig.sessions.count(), before);
+            return;
+        }
+        QVERIFY(!newUid(plain).isEmpty());
+        QVERIFY(!rig.store.hierarchy().membershipOf(newUid(plain)));
+        // Alle anderen legen an wie bisher, ohne Zugehörigkeit.
+        for (const QString &who : {kM, kW, kT, kR, kU, QString()}) {
+            const auto r = rig.direct(who, tool, args);
+            const QString u = newUid(r);
+            QVERIFY2(!u.isEmpty(), qPrintable(who + QLatin1Char(' ') + r.second));
+            QVERIFY2(!rig.store.hierarchy().membershipOf(u), qPrintable(who));
+        }
+        // Die Höchstzahl (5) bremst nicht, solange nur mitgeschrieben wird.
+        for (int i = 0; i < 3; ++i) QVERIFY(!newUid(rig.direct(kC, tool, args)).isEmpty());
+        if (level == roleaudit::Mode::Log) {
+            int inProject = 0;
+            for (const Membership &x : rig.store.hierarchy().memberships())
+                if (x.node == NodeRef{NodeKind::Project, "P1"}) ++inProject;
+            QCOMPARE(inProject, 7);
+        }
+    }
+
+    /// QTMUX-213: `whoami` nennt die geltende Stufe, als Feld und im Rollenbrief; ändert der Mensch sie im
+    /// Betrieb, stimmt die nächste Auskunft. Sonst hängt an der Stufe nichts in der Antwort.
+    void whoamiNamesTheLevelInForce()
+    {
+        Rig rig(roleaudit::Mode::Log);
+        QStringList briefs;
+        QJsonObject rest;
+        for (const auto m : {roleaudit::Mode::Log, roleaudit::Mode::Enforce, roleaudit::Mode::Off}) {
+            rig.store.setCheckMode(m);
+            QJsonObject o = QJsonDocument::fromJson(rig.direct(kC, "whoami").second.toUtf8()).object();
+            QCOMPARE(o.take("rightsMode").toString(), roleaudit::modeKey(m));
+            QJsonObject b = o.value("brief").toObject();
+            briefs << b.take("text").toString();
+            o.insert("brief", b);
+            if (rest.isEmpty()) rest = o;
+            QCOMPARE(o, rest);
+            // Auch ohne Rolle steht die Stufe da.
+            QCOMPARE(QJsonDocument::fromJson(rig.direct(kU, "whoami").second.toUtf8()).object().value("rightsMode").toString(),
+                     roleaudit::modeKey(m));
+        }
+        QVERIFY2(briefs.at(0).contains(QStringLiteral("nur mitgeschrieben")), qPrintable(briefs.at(0)));
+        QVERIFY2(briefs.at(1).contains(QStringLiteral("durchgesetzt")), qPrintable(briefs.at(1)));
+        QVERIFY2(briefs.at(2).contains(QStringLiteral("nicht geprüft")), qPrintable(briefs.at(2)));
+        for (const QJsonValue &v : rig.mcp.toolsList(false).value("tools").toArray()) {
+            const QJsonObject t = v.toObject();
+            if (t.value("name").toString() != QLatin1String("whoami")) continue;
+            const QString d = t.value("description").toString();
+            QVERIFY(d.contains(QLatin1String("rightsMode")) && !d.contains(QStringLiteral("nur protokolliert")));
+        }
     }
 
     /// D10: Auch `new_window` und `split_pane` legen an (Antwort als Zahl bzw. Objekt mit
@@ -656,19 +778,56 @@ private slots:
 
     /// D10: Scheitert die Zuordnung, wird die neue Sitzung wieder geschlossen (lieber keine als
     /// eine ohne jede Einschränkung). Ausgelöst über eine Hierarchie, die voll ist.
-    void failedAdoptionClosesTheSession()
+    /// QTMUX-213: Die Antwort nennt den Grund statt einer Nummer, die es nicht mehr gibt. Beim
+    /// Mitschreiben bleibt die Sitzung offen, und der Grund steht hinter der Nummer.
+    void failedAdoption_data()
     {
-        Rig rig;
+        QTest::addColumn<bool>("enforce");
+        QTest::addColumn<QString>("tool");
+        for (const char *t : {"create_session", "split_pane"}) {
+            QTest::addRow("mitschreiben, %s", t) << false << QString::fromLatin1(t);
+            QTest::addRow("durchsetzen, %s", t) << true << QString::fromLatin1(t);
+        }
+    }
+    void failedAdoption()
+    {
+        QFETCH(bool, enforce);
+        QFETCH(QString, tool);
+        Rig rig(enforce ? roleaudit::Mode::Enforce : roleaudit::Mode::Log);
+        QObject::connect(&rig.mcp, &McpServer::splitPaneRequested, &rig.mcp, [&rig] {
+            const int row = rig.sessions.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+            rig.mcp.provideResult(true, QStringLiteral("{\"sessionId\":%1,\"paneId\":7}")
+                                            .arg(static_cast<Session *>(rig.sessions.sessionAt(row))->id()));
+        });
+        const int wrow = rig.windows.createWindow();
+        auto *win = static_cast<Window *>(rig.windows.windowAt(wrow));
+        rig.sessions.sessionById(rig.ids.value(kW))->setWindowId(win->id());
+        win->setLayoutJson(QStringLiteral("{\"type\":\"leaf\",\"paneId\":1,\"sessionId\":%1}").arg(rig.ids.value(kW)));
+        rig.windows.setActiveRow(wrow);
         hierarchy::Hierarchy h = rig.store.hierarchy();
         for (int i = 0; h.setMembership(Membership{QStringLiteral("voll-%1").arg(i), NodeRef{NodeKind::Project, "P2"},
                                                    Role::Worker, {}}); ++i) {}
         rig.store.replace(h);
         const int before = rig.sessions.count();
-        const auto r = rig.direct(kC, "create_session", {{"type", "serial"}, {"port", "qtmux-test-kein-port"}});
-        QVERIFY2(!r.first, qPrintable(r.second));
-        QVERIFY(r.second.trimmed().toInt() > 0);
-        QVERIFY(!rig.sessions.sessionById(r.second.trimmed().toInt()));
-        QCOMPARE(rig.sessions.count(), before);
+        const bool split = tool == QLatin1String("split_pane");
+        const auto r = rig.direct(kC, tool, split ? QJsonObject{{"orientation", "h"}}
+                                                  : QJsonObject{{"type", "serial"}, {"port", "qtmux-test-kein-port"}});
+        const QString reason = QStringLiteral("erlaubt sind 4096");
+        QVERIFY2(r.second.contains(reason), qPrintable(r.second));
+        QCOMPARE(r.first, enforce);
+        const QJsonObject o = QJsonDocument::fromJson(r.second.toUtf8()).object();
+        if (enforce) {
+            QCOMPARE(o.value("error").toString(), QStringLiteral("role-not-assigned"));
+            QVERIFY(o.value("message").toString().contains(reason) && !o.contains("sessionId"));
+            QCOMPARE(rig.sessions.count(), before);
+            return;
+        }
+        QCOMPARE(rig.sessions.count(), before + 1);
+        const int id = split ? o.value("sessionId").toInt() : r.second.section(QLatin1Char('\n'), 0, 0).toInt();
+        const Session *s = rig.sessions.sessionById(id);
+        QVERIFY2(s && !rig.store.hierarchy().membershipOf(s->uid()), qPrintable(r.second));
+        QCOMPARE(o.value("roleNotAssigned").toString().contains(reason), split);
+        QCOMPARE(o.value("paneId").toInt(), split ? 7 : 0);
     }
 
     /// Kein Werkzeug schaltet die Regel ab oder die Stufe um, auch nicht mit allen Argumenten,

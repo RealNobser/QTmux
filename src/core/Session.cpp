@@ -734,8 +734,9 @@ void Session::setAgentSessionRef(const QString &ref) {
     emit agentSessionRefChanged();   // die Vorhersage „exakt wiederherstellbar“ hängt daran
 }
 
-void Session::setAgentModel(const QString &model) {
+void Session::setAgentModel(const QString &model, AgentModelSource source) {
     m_agentModel = model.trimmed();
+    m_agentModelSource = source;
 }
 
 void Session::noteAgentStart(const AgentInfo &agent, const QString &line, bool keepRef) {

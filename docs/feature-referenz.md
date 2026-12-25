@@ -1009,6 +1009,13 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     nach `/clear` (neue Kennung, gemessen) und schon vor dem ersten Neustart; die Vorgabe durch
     QTmux oben ist der Weg ohne Hook. `set_agent_session` nimmt dazu `model` an (nur Auskunft,
     `Session::agentModel`, im Pane-Eintrag als `agentModel`); `list_sessions` nennt beides.
+    🔑 **Das Modell kann alt sein, und die Auskunft sagt es** (QTMUX-214): `agentModelSource`
+    (`core/AgentModelSource.h`) nennt die Herkunft, nur `switched` ist ein gemeldeter Wechsel. Eine
+    Meldung ohne Modell lässt den Wert stehen und stuft ihn auf `earlier` herab. Gespeichert wird die
+    Herkunft nicht: Nach einem Neustart gilt `restored`. Für Claude Code folgt dasselbe Skript als
+    PostModelSwitch-Hook dem Wechsel (`to_model`); der SessionStart-Hook allein sieht ihn nicht, und
+    seine Eingabe trägt nicht immer ein Modell (an 2.1.358 mit `-p` fehlte es). Der Stop-Hook nennt es
+    auch, je Zug und zusammen mit dem Antworttext; darum nicht er.
     🔑 **Eine Kennung ist eine Eingabe von außen, die in einer Startzeile landet.**
     `AgentRegistry::isSafeSessionRef` lässt nur Buchstaben, Ziffern und `. _ : -` zu (128
     Zeichen); geprüft wird an vier Stellen: im Skript, in `set_agent_session`, beim Lesen aus
@@ -1615,10 +1622,12 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   in `Hierarchy::check()` (Befunde `SeveralCoordinators`, `TooManySessions`, nur mit
   `RunningCheck`, sonst -1). Beim Start gleicht QTmux nichts ab (Entscheid, Zielbild,
   Abschnitt „F18“). Den Aufbau ändert kein MCP-Werkzeug.
-- **Protokollmodus:** Einstellung `roles/checkMode` (`off`, `log` = Vorgabe; `enforce` lehnt
-  seit Stufe 4 ab, nächster Abschnitt). `McpServer::auditCall` steht am Anfang von `callTool` und in
+- **Protokollmodus:** Einstellung `roles/checkMode` (`off`, `log` = gilt ohne gespeicherten Wert;
+  `enforce` lehnt seit Stufe 4 ab, Abschnitt „Rechte-Regel durchsetzen“). `McpServer::auditCall` steht am Anfang von `callTool` und in
   den drei Abzweigen davor (alter Weg `wait_for_events`; neuer Weg `wait_for_events`,
-  `await_events`, `await_message`). 🔑 **Er ändert kein Ergebnis:** Beleg ist
+  `await_events`, `await_message`). 🔑 **Er lehnt nichts ab und kürzt nichts.** Eine
+  gewollte Wirkung hat er seit QTMUX-213: Was ein Coordinator anlegt, wird Worker (die Folge unten
+  legt darum mit `withoutRole` an), und `whoami` nennt die Stufe. Beleg ist
   `tst_mcproleaudit::sameAnswersWithAndWithoutDenials`: dieselbe Folge über alle Werkzeuge aus
   `tools/list` beider Fassungen, über HTTP und aus drei Aufrufern (Worker, Coordinator, Sitzung
   ohne Zugehörigkeit), je in einem Kindprozess mit abgeschalteter Prüfung und im
@@ -1931,15 +1940,29 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Prozessen desselben Benutzers (MCP.md, „Wie weit ‚durchsetzen‘ reicht“).
 - **Anbindung** (`McpServer::auditCall` gibt das Urteil zurück): Ablehnung vor dem Werkzeug in
   `callTool` und in den Abzweigen davor; danach `trimForRole` (Auflistungen, Absender) und
-  `adoptCreatedSession` (F11: was ein Coordinator anlegt, wird Worker seines Projekts, damit
-  greift die Höchstzahl). Ereignisse filtert `visibleEventsFor` beim Ausliefern je Quelle. D7:
+  `adoptCreatedSession` (F11, nächster Punkt). Ereignisse filtert `visibleEventsFor` beim Ausliefern je Quelle. D7:
   Jedes Ereignis trägt Kennung und Platz seiner Quelle beim Entstehen (`AgentEventHub::setStamp`,
   gesetzt vom MCP-Server); ist die Quelle geschlossen und ihre Zugehörigkeit gelöscht, urteilt
   das Ausliefern auf einer Kopie der Hierarchie mit diesem Platz (die echte bleibt unberührt).
-  Beides nur unter `enforce`, im Protokollmodus bleibt alles wie bisher (doppelt gesichert: in
-  `callTool` und in den Funktionen selbst).
-- **Belege:** `test_mcpenforce` (je Rolle über HTTP, Stufen, Kürzen, Filtern, Übernahme mit
-  Höchstzahl, gescheiterte Prüfung, kein Werkzeug schaltet um) und in `test_mcproleaudit` ein
+  Kürzen und Filtern nur unter `enforce` (doppelt gesichert: in `callTool` und in den Funktionen
+  selbst).
+- **Neue Sitzungen eines Coordinators** (`adoptCreatedSession`, seit QTMUX-213 auch bei `log`): sofort
+  Worker in seinem Projekt; welche Werkzeuge anlegen, sagt die Regeltabelle. `withoutRole` verzichtet
+  darauf, unter `enforce` wird es vor dem Anlegen abgelehnt (`roleenforce::withoutRoleRefused`), denn eine
+  Sitzung ohne Rolle wäre dort frei. Scheitert die Zuordnung, nennt die Antwort den Grund; unter `enforce`
+  ist die Sitzung dann wieder zu und der Aufruf ein Fehler. Formen: MCP.md, „Neue Sitzungen“.
+- **„Durchsetzen“ für den ersten Aufbau** (QTMUX-213, Owner 2026-12-25): Die Handgriffe, die einen Aufbau
+  ANLEGEN (Projekt, Familie, Rollensatz), gehen über `HierarchyStore::commitSetup` statt `commit`. Gibt es
+  noch keinen Aufbau und fehlt der Schlüssel `roles/checkMode`, speichert es zuerst `enforce` und dann den
+  Aufbau; scheitert eines, steht beides wie vorher, und nimmt sich ein Rollensatz ganz zurück, holt
+  `revertFirstSetup` die Stufe zurück. 🔑 „Kein Aufbau“ muss gewusst sein: Eine unlesbare oder leere
+  Datei zählt nicht dazu (`m_emptyIsTrue`), sonst stellte der Neuaufbau nach einem Schaden still um. Ein
+  weiterer Weg, der einen Aufbau anlegt, muss `commitSetup` nehmen und den Hinweis `Ui/FirstSetupNote.qml`
+  zeigen. `saveRights` macht aus einer nie gewählten Stufe keine gewählte, wenn der Mensch nur die andere
+  Einstellung ändert.
+- **Stufe ablesbar:** `whoami.rightsMode` und die letzte Zeile des Rollenbriefs, beide bei jeder Auskunft
+  frisch. Der Zustellstand hängt nicht daran: Umstellen schickt niemandem einen neuen Brief.
+- **Belege:** `test_mcpenforce` (je Rolle über HTTP, Stufen, Kürzen, Filtern, Übernahme je Werkzeug und Stufe, Höchstzahl, gescheiterte Prüfung, kein Werkzeug schaltet um) und in `test_mcproleaudit` ein
   Kindlauf mit `enforce` und `deny` ohne Aufbau, byteweise gleich dem Lauf ohne Aufbau.
 
 ### Prüfschritte (QTMUX-187)

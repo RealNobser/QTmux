@@ -143,7 +143,7 @@ QVariantMap FamilySetup::createFamily(const QString &name)
     const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     QString why;
     if (!familyrules::create(&h, id, name, &why)) return failed(why);
-    if (!st->commit(h, &why)) return failed(why);
+    if (!st->commitSetup(h, &why)) return failed(why);
     QVariantMap r = done();
     r.insert("familyId", id);
     return r;
@@ -268,7 +268,7 @@ QVariantMap FamilySetup::applyFamily(const QString &familyId, const QString &nam
     if (!(familyId.isEmpty() ? familyrules::create(&h, id, name, &why) : familyrules::rename(&h, id, name, &why)))
         return failed(why);
     if (!setProjects(&h, id, projectIds, &bad, &why)) return failedAt(bad, why);
-    if (!st->commit(h, &why)) return failed(why);
+    if (!st->commitSetup(h, &why)) return failed(why);
     QVariantMap r = done();
     r.insert("familyId", id);
     return r;

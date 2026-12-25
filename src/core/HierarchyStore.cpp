@@ -80,9 +80,11 @@ void HierarchyStore::load()
     m_backupFirst = false;
     m_cleanedNotice.clear();
     m_message.clear();
+    m_emptyIsTrue = false;
     const QFileInfo fi(m_path);
     if (!fi.exists() && !fi.isSymLink()) {
         m_state = LoadState::Missing;
+        m_emptyIsTrue = true;
         return;
     }
     // Keine reguläre Datei (Verzeichnis, FIFO, Gerät, verwaister Link): nicht lesen und nie
@@ -109,6 +111,7 @@ void HierarchyStore::load()
     case hierarchy::LoadResult::Overwrite::Allowed:
         m_h = h;
         m_state = lr.ok() ? LoadState::Loaded : LoadState::Missing;
+        m_emptyIsTrue = lr.ok();   // eine Datei ohne Inhalt kann ein verlorener Aufbau sein
         // Umgestellt wird mit dem nächsten Schreiben, nicht beim Lesen: Wer nur startet und beendet,
         // behält die alte Datei. Ohne Projekte gibt es nichts umzustellen.
         m_backupFirst = lr.ok() && ((lr.version < hierarchy::kFormatVersion && !h.projects().isEmpty()) || lr.cleaned > 0);
@@ -291,6 +294,61 @@ bool HierarchyStore::commit(const hierarchy::Hierarchy &h, QString *why)
     return true;
 }
 
+namespace {
+bool hasNothing(const hierarchy::Hierarchy &h)
+{
+    return h.families().isEmpty() && h.projects().isEmpty() && !h.hasMemberships();
+}
+}  // namespace
+
+bool HierarchyStore::enforcesFirstSetup() const
+{
+    if (!m_switchable || !m_emptyIsTrue || !hasNothing(m_h)) return false;
+    const QSettings s;
+    return s.status() == QSettings::NoError && !s.contains(QLatin1String(roleaudit::kSettingKey));
+}
+
+bool HierarchyStore::commitSetup(const hierarchy::Hierarchy &h, QString *why)
+{
+    const bool first = enforcesFirstSetup() && !hasNothing(h);
+    m_firstSetup = false;
+    if (!first) return commit(h, why);
+    // Erst die Stufe, dann der Aufbau: Kein Augenblick, in dem er gilt und die Stufe noch nicht. Wer an
+    // `changed` hängt (Rollenbriefe), liest schon die neue.
+    QSettings s;
+    const auto back = [&s] {
+        s.remove(QLatin1String(roleaudit::kSettingKey));
+        s.sync();
+    };
+    s.setValue(QLatin1String(roleaudit::kSettingKey), roleaudit::modeKey(roleaudit::Mode::Enforce));
+    s.sync();
+    if (s.status() != QSettings::NoError) {
+        back();
+        if (why) *why = tr("Die Einstellung ließ sich nicht speichern.");
+        return false;
+    }
+    const roleaudit::Mode before = std::exchange(m_mode, roleaudit::Mode::Enforce);
+    if (!commit(h, why)) {
+        m_mode = before;
+        back();
+        return false;
+    }
+    m_firstSetup = true;
+    emit rightsChanged();
+    return true;
+}
+
+void HierarchyStore::revertFirstSetup()
+{
+    if (!m_firstSetup || !hasNothing(m_h)) return;
+    m_firstSetup = false;
+    QSettings s;
+    s.remove(QLatin1String(roleaudit::kSettingKey));
+    s.sync();
+    reloadSettings();
+    emit rightsChanged();
+}
+
 bool HierarchyStore::writeOut(const QByteArray &data)
 {
     if (!writable()) return false;
@@ -342,7 +400,7 @@ bool HierarchyStore::saveRights(roleaudit::Mode m, roleenforce::UnknownCaller u,
     QSettings s;
     const QVariant oldMode = s.value(QLatin1String(roleaudit::kSettingKey));
     const QVariant oldUnknown = s.value(QLatin1String(roleenforce::kUnknownCallerKey));
-    s.setValue(QLatin1String(roleaudit::kSettingKey), roleaudit::modeKey(m));
+    if (oldMode.isValid() || m != m_mode) s.setValue(QLatin1String(roleaudit::kSettingKey), roleaudit::modeKey(m));
     s.setValue(QLatin1String(roleenforce::kUnknownCallerKey), roleenforce::unknownCallerKey(u));
     s.sync();
     if (s.status() != QSettings::NoError) {
@@ -355,6 +413,7 @@ bool HierarchyStore::saveRights(roleaudit::Mode m, roleenforce::UnknownCaller u,
         if (why) *why = tr("Die Einstellung ließ sich nicht speichern.");
         return false;
     }
+    if (m != m_mode) m_firstSetup = false;   // jetzt hat der Mensch gewählt
     if (m == m_mode && u == m_unknownCaller) return true;
     m_mode = m;
     m_unknownCaller = u;

@@ -315,6 +315,9 @@ public:
             {QStringLiteral("await_message"), {QStringLiteral("timestamp"), QStringLiteral("taskId"),
                                                QStringLiteral("createdAt"), QStringLiteral("lastUpdatedAt"),
                                                QStringLiteral("messageId"), QStringLiteral("ttlMs")}},
+            // QTMUX-213: `whoami` nennt die geltende Stufe, als Feld und im Rollenbrief. Dass sonst nichts
+            // davon abhängt, prüft `tst_mcpenforce::whoamiNamesTheLevelInForce`.
+            {QStringLiteral("whoami"), {QStringLiteral("rightsMode"), QStringLiteral("brief")}},
             // Laufzeit-Messungen in list_sessions (Millisekunden seit …).
             {QStringLiteral("list_sessions"), {QStringLiteral("ownerTypingForMs"), QStringLiteral("stalledForMs")}},
         };
@@ -468,10 +471,12 @@ public:
             add(who, "focus_window", {{"windowId", 11}});
             add(who, "focus_pane", {{"paneId", 120}});
             add(who, "zoom_pane", {{"paneId", 110}});
-            add(who, "split_pane", {{"orientation", "h"}});
-            add(who, "new_window", {{"focus", false}});
-            add(who, "create_session", {{"type", "serial"}, {"port", "qtmux-test-kein-port"}, {"baud", 9600}});
-            add(who, "connect_profile", {{"name", "gibt-es-nicht"}});
+            // QTMUX-213: Was der Coordinator anlegt, bekommt sonst schon beim Mitschreiben eine Rolle, die
+            // einzige gewollte Wirkung (geprüft in `tst_mcpenforce`). Ohne sie bleibt alles gleich.
+            add(who, "split_pane", {{"orientation", "h"}, {"withoutRole", true}});
+            add(who, "new_window", {{"focus", false}, {"withoutRole", true}});
+            add(who, "create_session", {{"type", "serial"}, {"port", "qtmux-test-kein-port"}, {"baud", 9600}, {"withoutRole", true}});
+            add(who, "connect_profile", {{"name", "gibt-es-nicht"}, {"withoutRole", true}});
             add(who, "assign_session", {{"id", other}, {"paneId", 120}});
         }
         // Posteingang: w1 stellt ihn, c schickt, w1 holt das Ergebnis (unten über tasks/get).

@@ -2775,6 +2775,7 @@ private slots:
         QQuickItem *check = nullptr;   // erst suchen, dann klicken: Der Klick baut Zeilen neu
         for (QQuickItem *i : parts) if (i->objectName() == QLatin1String("joinCheck")) check = i;
         QVERIFY(check);
+        QVERIFY(sceneStill(m_win));
         QTest::mouseClick(m_win, Qt::LeftButton, {}, sceneCenter(check));
         QTRY_VERIFY(project->property("joining").toBool());
         QVERIFY(press(QStringLiteral("Hinzufügen")) && gone(project));

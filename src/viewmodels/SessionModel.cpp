@@ -983,10 +983,14 @@ QString SessionModel::agentStartCommandWithId(const QString &commandLine,
     return AgentRegistry::startCommandWithId(commandLine, sessionRef);
 }
 
-void SessionModel::setAgentModel(int row, const QString &model) {
+void SessionModel::setAgentModel(int row, const QString &model, AgentModelSource source) {
     if (row < 0 || row >= m_sessions.size()) return;
-    m_sessions.at(row)->setAgentModel(model);
+    m_sessions.at(row)->setAgentModel(model, source);
     if (row < m_configs.size()) m_configs[row].agentModel = model.trimmed();
+}
+
+void SessionModel::setRestoredAgentModel(int row, const QString &model) {
+    setAgentModel(row, model, AgentModelSource::Restored);
 }
 
 void SessionModel::setStoredProgram(int row, const QString &program) {

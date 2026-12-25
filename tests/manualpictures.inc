@@ -670,13 +670,14 @@ void TestOverviewMain::manualPictures()
         QTRY_COMPARE(tree.families().size(), 1);
     }
     {
-        // „Rechte durchsetzen“ mit der Maus ein und wieder aus.
+        // „Rechte durchsetzen“ gilt seit dem ersten Projekt (QTMUX-213); mit der Maus aus und wieder ein.
+        QCOMPARE(m_store->checkMode(), qtmux::roleaudit::Mode::Enforce);
         auto *prefs = qobject_cast<QQuickWindow *>(byId(QStringLiteral("prefs")));
         QVERIFY(QMetaObject::invokeMethod(prefs, "open", Q_ARG(QVariant, QStringLiteral("rechte")), Q_ARG(QVariant, QString())));
         QVERIFY(QTest::qWaitForWindowExposed(prefs) && sceneStill(prefs));
         QQuickItem *sw = nullptr;
         QTRY_VERIFY((sw = itemNamed(prefs->contentItem(), QStringLiteral("enforceSwitch"))) && sw->isEnabled());
-        for (const auto mode : {qtmux::roleaudit::Mode::Enforce, qtmux::roleaudit::Mode::Log}) {
+        for (const auto mode : {qtmux::roleaudit::Mode::Log, qtmux::roleaudit::Mode::Enforce}) {
             QTest::mouseClick(prefs, Qt::LeftButton, {}, sceneCenter(sw));
             QTRY_COMPARE(m_store->checkMode(), mode);
             QCOMPARE(sw->property("checked").toBool(), mode == qtmux::roleaudit::Mode::Enforce);
