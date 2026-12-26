@@ -870,8 +870,6 @@ private slots:
         QCOMPARE(o.value("paneId").toInt(), split ? 7 : 0);
     }
 
-    /// Kein Werkzeug schaltet die Regel ab oder die Stufe um, auch nicht mit allen Argumenten,
-    /// die das Schema kennt (Schutz vor dem Aussperren).
     /// QTMUX-237: Es gibt einen Aufbau, aber er ließ sich nicht lesen. Dann lesen Agenten nur, gleich warum er fehlt.
     void unreadStructureMeansReading_data()
     {
@@ -995,6 +993,8 @@ private slots:
         }
     }
 
+    /// Kein Werkzeug schaltet die Regel ab oder die Stufe um, auch nicht mit allen Argumenten,
+    /// die das Schema kennt (Schutz vor dem Aussperren).
     void noToolSwitchesTheRule()
     {
         QSettings().setValue(QLatin1String(roleaudit::kSettingKey), QStringLiteral("enforce"));
