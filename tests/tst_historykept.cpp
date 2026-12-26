@@ -2,6 +2,7 @@
 // Verlauf kommt. Sonst: Kein Speichern, kein Beenden und kein Aufräumen dieses Laufs fasst sie an, der Bericht nennt sie, und
 // der nächste Start holt sie. Sperre und Lesefehler sind nachgestellt, „zu groß“ ist eine wirkliche Datei.
 // QTMUX-239: Auch ein Start „Ohne Verlauf“ und ein misslungenes Speichern lassen den alten Verlauf ganz.
+#include "HistoryDump.h"
 #include "SafeFileRead.h"
 #include "SceneStill.h"
 #include "Session.h"
@@ -418,6 +419,52 @@ private slots:
                  (QStringList{"960.ans", "notiz.ans.aBcdEf"}));
         QFile::remove(m_folder + QStringLiteral("/notiz.ans.aBcdEf"));
         m.pruneHistoryExcept({});
+    }
+
+    // Nie mehr schreiben, als wieder gelesen wird: Sonst bliebe die Datei für immer liegen, und das Terminal speicherte
+    // keinen Verlauf mehr. Weg fallen die ältesten Zeilen.
+    void tooMuchKeepsTheNewest()
+    {
+        const auto back = qScopeGuard([] { SessionModel::setHistoryLimitForTest(0); });
+        SessionModel::setHistoryLimitForTest(20000);
+        QDir().mkpath(m_folder);
+        SessionModel m;
+        const int row = m.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+        VtScreen *screen = m.sessions().at(row)->screen();
+        screen->inputWrite("\x1b[38;2;200;30;30m\x1b]8;;https://example.org/ziel\x1b\\");   // gilt für alle Zeilen, steht im Strom nur einmal
+        for (int i = 0; i < 1000; ++i) screen->inputWrite("Zeile " + QByteArray::number(i) + " ä" + QByteArray(40, 'x') + "\r\n");
+        QVERIFY(screen->serializeAnsi().size() > 40000);
+        m.saveHistoryFor(row, 962);
+        const QByteArray saved = bytesOf(fileOf(962));
+        QVERIFY2(saved.size() <= 20000 && saved.size() > 14000, qPrintable(QString::number(saved.size())));
+        QVERIFY2(saved.left(200).contains("\x1b[0;38;2;200;30;30m"), saved.left(200).toPercentEncoding(" ;[").constData());
+        QVERIFY(saved.contains("Zeile 999 ") && !saved.contains("Zeile 0 "));
+
+        SessionModel again;                                              // der nächste Start liest sie und speichert wieder
+        const int back2 = again.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+        again.loadHistoryFor(back2, 962);
+        QCOMPARE(again.restoreReport(3, true).value("historyUnread").toInt(), 0);
+        QTRY_VERIFY(!again.sessions().at(back2)->hasPendingHistory());
+        const VtScreen *shown = again.sessions().at(back2)->screen();
+        const QByteArray text = shown->serializeAnsi();
+        QVERIFY(text.contains("Zeile 999 "));
+        const qsizetype first = text.indexOf("Zeile ");                  // die erste ist ganz, rot und noch ein Link
+        QVERIFY2(first > 0 && text.left(first).contains("\x1b[0;38;2;") && text.left(first).contains("https://example.org/ziel"), text.left(300).toPercentEncoding(" ;[").constData());
+        QVERIFY(text.mid(first, 60).contains("ä" + QByteArray(40, 'x')));
+        m.pruneHistoryExcept({});
+    }
+
+    void newestOfCutsWhereItMay()
+    {
+        const auto cut = [](const QByteArray &d, qsizetype most) { return historydump::newestOf(d, most); };
+        QCOMPARE(cut("a\r\nb\r\n", 6), QByteArray("a\r\nb\r\n"));               // genau so viel: unverändert
+        const QByteArray lines = QByteArray("\x1b[0;1m") + QByteArray("abcdefgh\r\n").repeated(100);
+        const QByteArray left = cut(lines, 200);
+        QVERIFY(left.size() <= 200 && left.startsWith("\x1b[0;1mabcdefgh\r\n") && left.endsWith("abcdefgh\r\n"));
+        const QByteArray one = cut(QByteArray("ä").repeated(500), 201);           // eine Zeile ohne Ende: an ganzen Zeichen
+        QVERIFY(!one.isEmpty() && one.size() <= 201 && one.startsWith("ä"));
+        const QByteArray styled = cut(QByteArray("\x1b[0;1mxx\x1b[0;3myy").repeated(200) + "\r\n", 400);
+        QVERIFY(!styled.isEmpty() && styled.size() <= 400 && styled.startsWith("\x1b[0;"));
     }
 
 #ifndef Q_OS_WIN

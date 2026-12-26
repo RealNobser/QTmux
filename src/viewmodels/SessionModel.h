@@ -376,6 +376,8 @@ public:
     static void setDataDirOverride(const QString &dir);
     /// Test-Naht: liest die Verlaufsdateien (leer = `safefile::read`). Vor dem Laden des QML setzen.
     static void setHistoryReaderForTest(const safefile::Reader &reader);
+    /// Test-Naht: Grenze eines Verlaufs für Schreiben und Lesen (0 = `safefile::limits::kHistoryDump`).
+    static void setHistoryLimitForTest(qint64 bytes);
 
     // --- Ruhezustand verhindern (QTMUX-89) ---------------------------------------
     /// Anwender-Schalter, **Vorgabe AUS**. Ist er an, hält QTmux das System wach,

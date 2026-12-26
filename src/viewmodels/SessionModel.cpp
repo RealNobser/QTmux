@@ -753,6 +753,12 @@ QString &dataDirOverride()
     static QString dir;
     return dir;
 }
+/// So viel liest QTmux von einem Verlauf, und mehr schreibt es nie.
+qint64 &historyLimit()
+{
+    static qint64 limit = safefile::limits::kHistoryDump;
+    return limit;
+}
 safefile::Reader &historyReader()
 {
     static safefile::Reader reader = safefile::read;
@@ -761,6 +767,7 @@ safefile::Reader &historyReader()
 } // namespace
 
 void SessionModel::setDataDirOverride(const QString &dir) { dataDirOverride() = dir; }
+void SessionModel::setHistoryLimitForTest(qint64 bytes) { historyLimit() = bytes > 0 ? bytes : safefile::limits::kHistoryDump; }
 void SessionModel::setHistoryReaderForTest(const safefile::Reader &reader) { historyReader() = reader ? reader : safefile::Reader(safefile::read); }
 
 QString SessionModel::historyDir() const {
@@ -1126,15 +1133,15 @@ void SessionModel::saveHistoryFor(int row, int key) const {
     // App sofort wieder beendet), ist der Bildschirm leer — Speichern hiesse hier, die
     // Datei auf der Platte durch nichts zu ersetzen bzw. sie zu LOESCHEN. Ausstehend
     // heisst: der Stand auf der Platte gilt unveraendert weiter.
-    if (s && s->hasPendingHistory()) return;
-    const QByteArray dump = s && s->screen() ? s->screen()->serializeAnsi() : QByteArray();
+    if (!s || s->hasPendingHistory()) return;
+    const QByteArray head = historydump::header(s->cols());   // QTMUX-130: Breite festhalten
+    const QByteArray dump = s->screen() ? historydump::newestOf(s->screen()->serializeAnsi(), historyLimit() - head.size()) : QByteArray();
     const QString path = historyPath(key);
     if (dump.isEmpty()) { QFile::remove(path); return; }
     // Ganz oder gar nicht (QTMUX-239): Schlägt ein Schritt fehl, bleibt die alte Datei. Einen nur teilweise geschriebenen
     // Block meldet Qt allein über den Rückgabewert, `commit` nähme ihn hin.
     QSaveFile f(path);
     if (!f.open(QIODevice::WriteOnly)) return;
-    const QByteArray head = historydump::header(s->cols());   // QTMUX-130: Breite festhalten
     if (f.write(head) == head.size() && f.write(dump) == dump.size()) f.commit();
 }
 
@@ -1142,7 +1149,7 @@ void SessionModel::loadHistoryFor(int row, int key) {
     if (row < 0 || row >= m_sessions.size()) return;
     const QString path = historyPath(key);
     // Gedeckelt lesen — Begründung wie oben in der Wiederherstellung.
-    const auto rd = safefile::readWaiting(path, safefile::limits::kHistoryDump, historyReader(), &m_historyWaitMs);
+    const auto rd = safefile::readWaiting(path, historyLimit(), historyReader(), &m_historyWaitMs);
     if (!rd.ok) {
         // Da, aber nicht zu lesen: Den Stand auf der Platte ersetzt hier nichts Besseres.
         const QFileInfo there(path);
