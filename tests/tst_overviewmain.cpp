@@ -3604,7 +3604,8 @@ private slots:
                 QStringLiteral("updateDialog"), QStringLiteral("proxyAuthDialog"), QStringLiteral("projectDialog"),
                 QStringLiteral("roleSetDialog"), QStringLiteral("roleDialog"), QStringLiteral("familyDialog"),
                 QStringLiteral("projectSettingsDialog"), QStringLiteral("decisionDialog"), QStringLiteral("taskCloseDialog"),
-                QStringLiteral("projectDeleteDialog"), QStringLiteral("closeAskDialog")};
+                QStringLiteral("projectDeleteDialog"), QStringLiteral("closeAskDialog"), QStringLiteral("viewSaveDialog"),
+                QStringLiteral("viewsDialog"), QStringLiteral("viewRestoreDialog")};
     }
     // Kennung in Main.qml; was in eigenen Dateien steht (qml/bars/), trägt denselben Namen als objectName.
     QObject *byId(const QString &id) const
