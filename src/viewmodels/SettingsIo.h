@@ -71,6 +71,9 @@ public:
     /// Wendet die Datei an; liefert die tatsächlich geänderten Schlüssel (leer bei
     /// Fehler → `lastError`).
     Q_INVOKABLE QStringList importFile(const QUrl &url);
+    /// Schreibt diese Werte und lässt die Oberfläche sie nachziehen, wie der Import; liefert die geschriebenen Schlüssel.
+    /// Was nicht zur Allowlist gehört, bleibt weg. Nicht aus QML aufrufbar: Die Werte prüft der Aufrufer.
+    QStringList writeValues(const QVariantMap &values);
 
     // --- Zurücksetzen -------------------------------------------------------
     /// Entfernt die Schlüssel EINER Kategorie; liefert die entfernten.

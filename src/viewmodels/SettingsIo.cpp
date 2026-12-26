@@ -324,6 +324,18 @@ QStringList SettingsIo::importFile(const QUrl &url) {
     return changed;
 }
 
+QStringList SettingsIo::writeValues(const QVariantMap &values) {
+    QStringList written;
+    QSettings s;
+    for (auto it = values.cbegin(); it != values.cend(); ++it) {
+        if (!isExportable(it.key())) continue;
+        s.setValue(it.key(), it.value());
+        written << it.key();
+    }
+    if (!written.isEmpty()) afterWrite(written);
+    return written;
+}
+
 // --- Zurücksetzen -----------------------------------------------------------
 QStringList SettingsIo::resetCategory(const QString &category) {
     const QStringList keys = keysForCategory(category);

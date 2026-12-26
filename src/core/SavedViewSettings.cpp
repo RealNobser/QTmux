@@ -24,7 +24,7 @@ struct Rule {
     QJsonValue preset = QJsonValue::Undefined;   ///< Vorgabe der App; `test_savedviewsettings` liest sie aus Main.qml nach
 };
 
-std::optional<Rule> ruleOf(const QString &key)
+const QHash<QString, Rule> &fixedRules()
 {
     static const QHash<QString, Rule> rules{
         {QStringLiteral("ui/language"), {Form::Language}},
@@ -44,7 +44,12 @@ std::optional<Rule> ruleOf(const QString &key)
         {QStringLiteral("colorSchemes/light"), {Form::Scheme}},
         {kImported, {Form::SchemeList}},
     };
-    if (const auto it = rules.constFind(key); it != rules.cend()) return *it;
+    return rules;
+}
+
+std::optional<Rule> ruleOf(const QString &key)
+{
+    if (const auto it = fixedRules().constFind(key); it != fixedRules().cend()) return *it;
     if (key.startsWith(kHotkeys)) return Rule{Form::Hotkey};
     return std::nullopt;
 }
@@ -132,6 +137,18 @@ QJsonValue storedSetting(const QString &key, const QVariant &stored)
     case Form::Hotkey: return text;
     }
     return QJsonValue::Undefined;
+}
+
+QJsonObject settingsToSave(const QStringList &keys, const std::function<QVariant(const QString &)> &current)
+{
+    QJsonObject out;
+    for (auto it = fixedRules().cbegin(); it != fixedRules().cend(); ++it)
+        if (!it->preset.isUndefined()) out.insert(it.key(), it->preset);
+    for (const QString &key : keys) {
+        if (!isSettingKey(key)) continue;
+        if (const QJsonValue v = storedSetting(key, current(key)); !v.isUndefined()) out.insert(key, v);
+    }
+    return out;
 }
 
 SettingsComparison compareSettings(const SavedView &view, const std::function<QVariant(const QString &)> &current, const SettingRules &given,

@@ -26,6 +26,10 @@ QString settingProblem(const QString &key, const QJsonValue &value, const Settin
 /// auch Zahlen und Wahrheitswerte als Text zurück. `Undefined`, wenn nichts da ist oder es sich nicht deuten lässt.
 QJsonValue storedSetting(const QString &key, const QVariant &stored);
 
+/// Die Einstellungen für eine neue Sicht: gespeicherte Werte (`keys` nennt sie, `current` liest sie) und dazu die festen
+/// Vorgaben. Ohne die Vorgaben brächte die Sicht einen Wert nicht zurück, der beim Speichern noch nie geändert war.
+QJsonObject settingsToSave(const QStringList &keys, const std::function<QVariant(const QString &)> &current);
+
 struct SettingDifference {
     QString key;
     QJsonValue here;                ///< was gilt, auch als Vorgabe; `Undefined`, wenn nichts gespeichert ist und die Vorgabe vom Rechner abhängt
