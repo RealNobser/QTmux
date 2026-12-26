@@ -2775,10 +2775,17 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   🔑 **`visible: false` an einem `Menu` blendet dessen MenuBar-Eintrag NICHT aus** (am Bild
   belegt: „Fenster" stand auf Windows trotzdem da). Nur ein nicht enthaltenes Menü
   verschwindet → `appMenuBar.removeMenu(macWindowMenu)` in `Component.onCompleted`.
-  🔑 **QtQuick.Controls kennt keine Menü-Rollen.** `MenuItem.PreferencesRole` gibt es nur im
-  veralteten `Qt.labs.platform`; `QQuickNativeMenuItem` ruft `setRole` nie auf (im Qt-Header
-  geprüft). Auf macOS wandert „Einstellungen …" also **nicht** ins App-Menü — Ausblenden im
-  Datei-Menü würde es dort schlicht entfernen. Deshalb überall sichtbar.
+  🔑 **Unter macOS verschiebt Qt Einträge am Text** (QTMUX-225; hier stand vorher das Gegenteil).
+  QtQuick.Controls kennt keine Menü-Rollen, aber `QQuickNativeMenuItem` setzt für jeden Eintrag
+  `TextHeuristicRole`, und `detectMenuRole` (qcocoamenuitem.mm) vergleicht die Einträge erster Ebene mit
+  „About“, „Config“, „Preference“, „Options“, „Setting“, „Setup“, „Quit“, „Exit“ und ihren Übersetzungen.
+  „Einstellungen …“, „Beenden“ und „Über QTmux“ stehen darum im Programm-Menü, nicht in ihrem eigenen.
+  „About“ heißt in `qtbase_de` nur „Über“: Damit galt auch „Übersicht“ als Info-Eintrag, fehlte unter
+  „Ansicht“, und nach Öffnen und Schließen der Übersicht fehlte auch „Über QTmux“ (gemessen am nativen Menü).
+  Abhilfe ist ein Übersetzer für dieses eine Wort (`AppLanguage`), das bei uns „Über QTmux“ heißt. Er muss
+  obenauf liegen; `QQmlApplicationEngine` installiert beim ersten Laden selbst `qt_<Sprache des Rechners>`.
+  Wächter: `test_menuroles` (Texte beider Sprachen, jede Plattform), `test_nativemenu` (liest `NSApp.mainMenu`,
+  ohne sichtbares Fenster, nur macOS).
   🔑 **Ein deaktivierter Menüeintrag sah aus wie ein aktiver** (aufgefallen an „Diese Seite
   zurücksetzen", Stufe 6, gilt aber für JEDEN `enabled: false`-Eintrag der App): das
   contentItem des Basic-Styles färbt den Text **unbedingt** mit `palette.windowText`
@@ -2791,7 +2798,7 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   Die Beschriftungen von `standardButtons` kommen nicht aus unseren `.ts`, sondern aus Qts
   eigener Übersetzung im Kontext **`QPlatformTheme`** — vorher hieß der Knopf jedes
   `AppDialog` auch auf Deutsch „Cancel" (per UIA belegt: `Buttons: … | OK | Cancel`).
-  `applyLanguage` in [main.cpp](../src/app/main.cpp) tauscht deshalb über `swapTranslator`
+  `AppLanguage::apply` in [AppLanguage.cpp](../src/app/AppLanguage.cpp) tauscht deshalb über `swapTranslator`
   **zwei** Translator: `qtmux_<lang>` und `qtbase_<lang>`.
   🔑 **Die `.qm` wird EINGEBETTET, nicht mitgeliefert** (CMakeLists, `qt_add_resources` mit
   `BASE ${QT_TRANSLATIONS_DIR}` aus `qmake -query`). Der naheliegende Weg — jedes der drei

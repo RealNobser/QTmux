@@ -3103,11 +3103,10 @@ ApplicationWindow {
             ShortcutMenuItem { action: actConnections; icon.source: window.icon("bookmark"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
             ShortcutMenuItem { action: actVault;      icon.source: window.icon("key");      icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
             MenuSeparator {}
-            // ⚠️ Bleibt auf ALLEN Plattformen sichtbar — auch auf macOS. Die Arbeits-
-            // anweisung wollte den Eintrag dort per `MenuItem.role: PreferencesRole` ins
-            // App-Menü schieben; QtQuick.Controls kennt aber keine Menü-Rollen (nur das
-            // veraltete Qt.labs.platform), und QQuickNativeMenuItem ruft `setRole` nie
-            // auf. Ausblenden würde ihn auf macOS also NUR entfernen, nicht verschieben.
+            // Unter macOS stehen beide im Programm-Menü statt hier: Qt erkennt sie am Text
+            // (QQuickNativeMenuItem setzt TextHeuristicRole, qcocoamenuitem.mm vergleicht). Das gilt für
+            // jeden Eintrag dieser Leiste, dessen Text so beginnt wie eines der Wörter dort. Gewollt sind nur
+            // Einstellungen, Beenden, Über und die vier Einträge zum Bearbeiten; Wächter: test_menuroles.
             ShortcutMenuItem { action: actSettings; icon.source: window.icon("gear"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
             ShortcutMenuItem { action: actQuit }
         }
