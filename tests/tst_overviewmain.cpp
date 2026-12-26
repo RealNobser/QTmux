@@ -5846,6 +5846,172 @@ private slots:
         QCOMPARE(look(1400), wide);
     }
 
+    static QObject *entryOf(QObject *menu, const QString &text)
+    {
+        for (int i = 0; i < menu->property("count").toInt(); ++i) {
+            QQuickItem *e = nullptr;
+            QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, e), Q_ARG(int, i));
+            if (e && e->property("text").toString() == text) return e;
+        }
+        return nullptr;
+    }
+    // Ein Kontextmenü nennt das eingestellte Kürzel, und nur, wo es gerade dasselbe täte (QTMUX-228).
+    void contextMenusNameTheirShortcut()
+    {
+        auto *app = m_engine->singletonInstance<qtmux::AppController *>("QTmux", "App");
+        auto *keys = qtmux::HotkeyRegistry::instance();
+        const QStringList ids{QStringLiteral("actCloseSession"), QStringLiteral("actOverview"), QStringLiteral("actSplitH"),
+                              QStringLiteral("actSplitV"), QStringLiteral("actClosePane")};
+        const auto back = qScopeGuard([&] { for (const QString &id : ids) keys->reset(id); closeOverview(); });
+        const auto shown = [](QObject *menu, const char *text) {
+            QObject *e = entryOf(menu, QString::fromUtf8(text));
+            return e ? e->property("shortcutText").toString() : QStringLiteral("fehlt");
+        };
+        const auto set = [&](const QString &id) { return app->shortcutText(keys->sequence(id)); };
+
+        // Zwei eigene Fenster: das vordere mit einem Pane, dahinter eines, das nicht vorn ist.
+        const int first = m_windows->count();
+        QVERIFY(addWindow() && addWindow());
+        showWindow(first + 1);
+        const int front = m_windows->windows().at(first + 1)->id(), behind = m_windows->windows().at(first)->id();
+        QTRY_COMPARE(prop("activeWindowId").toInt(), front);
+        QTRY_VERIFY(tileOf(front) && tileOf(behind));
+        QCOMPARE(prop("paneCount").toInt(), 1);
+
+        QObject *menu = windowMenu();
+        const char *close = "Fenster schließen";
+        const auto on = [&](int window) {
+            QMetaObject::invokeMethod(byId(QStringLiteral("sidebar")), "windowContextMenuRequested", Q_ARG(QVariant, QVariant::fromValue(tileOf(window))));
+            const bool open = QTest::qWaitFor([&] { return menu->property("opened").toBool(); });
+            const QString got = open && menu->property("windowId").toInt() == window ? shown(menu, close) : QStringLiteral("nicht offen");
+            return got;
+        };
+        const auto shut = [](QObject *m) {
+            QMetaObject::invokeMethod(m, "close");
+            return QTest::qWaitFor([&] { return !m->property("visible").toBool(); });
+        };
+        QVERIFY(!set(ids[0]).isEmpty());
+        QCOMPARE(on(front), set(ids[0]));
+        // Die Einstellung ändert sich, während das Menü offen ist.
+        const QString old = set(ids[0]);
+        keys->setBinding(ids[0], QStringLiteral("Ctrl+Alt+J"));
+        QVERIFY(set(ids[0]) != old);
+        QCOMPARE(shown(menu, close), set(ids[0]));
+        // Kein anderer Eintrag trägt eines.
+        for (int i = 0; i < menu->property("count").toInt(); ++i) {
+            QQuickItem *e = nullptr;
+            QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, e), Q_ARG(int, i));
+            if (e->property("text").toString() != QString::fromUtf8(close)) QCOMPARE(e->property("shortcutText").toString(), QString());
+        }
+        QVERIFY(shut(menu));
+        QCOMPARE(on(behind), QString());                          // das Kürzel schlösse das vordere
+        QVERIFY(shut(menu));
+        // Bei zwei Panes schlösse es nur eines, bei offener Übersicht diese.
+        QVERIFY(QMetaObject::invokeMethod(m_win, "splitPane", Q_ARG(QVariant, int(Qt::Horizontal)), Q_ARG(QVariant, true)));
+        QTRY_COMPARE(prop("paneCount").toInt(), 2);
+        QCOMPARE(on(front), QString());
+        QVERIFY(shut(menu));
+        call("closePane");
+        QTRY_COMPARE(prop("paneCount").toInt(), 1);
+        QCOMPARE(on(front), set(ids[0]));
+        QVERIFY(shut(menu));
+        openOverview();
+        QCOMPARE(on(front), QString());
+        QVERIFY(shut(menu));
+        closeOverview();
+
+        // „Übersicht öffnen“ am Projektkopf: solange sie zu ist.
+        QObject *node = byId(QStringLiteral("nodeMenu"));
+        QVERIFY(node);
+        const char *open = "Übersicht öffnen";
+        QCOMPARE(shown(node, open), set(ids[1]));
+        keys->setBinding(ids[1], QStringLiteral("Ctrl+Alt+K"));
+        QCOMPARE(shown(node, open), app->shortcutText(QStringLiteral("Ctrl+Alt+K")));
+        openOverview();
+        QCOMPARE(shown(node, open), QString());
+        closeOverview();
+        QCOMPARE(shown(node, open), set(ids[1]));
+
+        // Das Menü im Terminal: dasselbe wie in der Menüleiste, Kopieren und Einfügen wie unter „Bearbeiten“.
+        QObject *term = byId(QStringLiteral("termContextMenu"));
+#ifdef Q_OS_MACOS
+        const QString copy = app->shortcutText(int(QKeySequence::Copy)), paste = app->shortcutText(int(QKeySequence::Paste));
+#else
+        const QString copy = app->shortcutText(QStringLiteral("Ctrl+C")), paste = app->shortcutText(QStringLiteral("Ctrl+V"));
+#endif
+        QVERIFY(!copy.isEmpty() && !paste.isEmpty());
+        QCOMPARE(shown(term, "Kopieren"), copy);
+        QCOMPARE(shown(term, "Einfügen"), paste);
+        for (const auto &[id, text] : {std::pair{ids[2], "Nebeneinander teilen"}, {ids[3], "Untereinander teilen"}, {ids[4], "Pane schließen"}}) {
+            QCOMPARE(shown(term, text), set(id));
+            keys->setBinding(id, QStringLiteral("Ctrl+Alt+L"));
+            QCOMPARE(shown(term, text), app->shortcutText(QStringLiteral("Ctrl+Alt+L")));
+            keys->reset(id);
+        }
+        QCOMPARE(shown(term, "Link kopieren"), QString());
+        for (int row : {first + 1, first}) QVERIFY(QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, row)));
+        QTRY_COMPARE(m_windows->count(), first);
+        dropClosedTiles();
+    }
+
+    // Bildreihe der Kontextmenüs, nur mit QTMUX_MENU_SHOT_DIR: jedes Menü hell und dunkel, in beiden Sprachen, im breiten und im schmalen Fenster.
+    void menuPictures()
+    {
+        const QString dir = qEnvironmentVariable("QTMUX_MENU_SHOT_DIR");
+        if (dir.isEmpty()) QSKIP("nur mit QTMUX_MENU_SHOT_DIR");
+        QVERIFY(QDir().mkpath(dir));
+        auto *app = m_engine->singletonInstance<qtmux::AppController *>("QTmux", "App");
+        auto *theme = m_engine->singletonInstance<qtmux::Theme *>("QTmux", "Theme");
+        QTranslator en;
+        QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+        const int row = m_windows->count();
+        QVERIFY(addWindow());
+        showWindow(row);
+        const int front = m_windows->windows().at(row)->id();
+        QTRY_VERIFY(tileOf(front));
+        m_win->setMinimumSize(QSize(400, 400));
+        const int behind = m_windows->windows().at(0)->id();
+        QObject *side = byId(QStringLiteral("sidebar")), *group = byId(QStringLiteral("groupMenu")), *node = byId(QStringLiteral("nodeMenu")),
+                *term = byId(QStringLiteral("termContextMenu"));
+        for (const int step : {0, 1, 2, 3, 4, 5, 6, 7}) {
+                const bool english = step & 1, dark = step & 2, narrow = step & 4;
+                m_win->resize(narrow ? 440 : 1100, 900);
+                app->setProperty("language", english ? QStringLiteral("en") : QStringLiteral("de"));
+                QCoreApplication::removeTranslator(&en);
+                if (english) QCoreApplication::installTranslator(&en);
+                m_engine->retranslate();
+                theme->setMode(dark ? qtmux::Theme::Dark : qtmux::Theme::Light);
+                const auto shoot = [&](QObject *menu, const char *name) {
+                    QTRY_VERIFY(menu->property("opened").toBool());
+                    QVERIFY(sceneStill(m_win));
+                    auto *body = menu->property("background").value<QQuickItem *>();
+                    const QRectF r = body->mapRectToScene(QRectF(0, 0, body->width(), body->height()));
+                    const QImage img = m_win->grabWindow();
+                    const qreal k = img.devicePixelRatio();
+                    QVERIFY(img.copy(QRectF(r.x() * k, r.y() * k, r.width() * k, r.height() * k).toAlignedRect())
+                                .save(QStringLiteral("%1/%2-%3-%4%5.png").arg(dir, QLatin1String(name), QLatin1String(english ? "en" : "de"), QLatin1String(dark ? "dunkel" : "hell"), QLatin1String(narrow ? "-schmal" : ""))));
+                    QVERIFY(QMetaObject::invokeMethod(menu, "close"));
+                    QTRY_VERIFY(!menu->property("visible").toBool());
+                };
+                for (const bool active : {true, false}) {
+                    QMetaObject::invokeMethod(side, "windowContextMenuRequested", Q_ARG(QVariant, QVariant::fromValue(tileOf(active ? front : behind))));
+                    shoot(windowMenu(), active ? "fenster-vorn" : "fenster-hinten");
+                }
+                for (const char *kind : {"project", "family"}) {
+                    node->setProperty("inOverview", false);
+                    node->setProperty("kind", QString::fromLatin1(kind));
+                    QVERIFY(QMetaObject::invokeMethod(node, "popup"));
+                    shoot(node, kind);
+                }
+                QVERIFY(QMetaObject::invokeMethod(group, "popup"));
+                shoot(group, "gruppe");
+                term->setProperty("linkTarget", QStringLiteral("https://example.com"));
+                QVERIFY(QMetaObject::invokeMethod(term, "popup"));
+                shoot(term, "terminal");
+                term->setProperty("linkTarget", QString());
+            }
+    }
+
     // Der Knopf „Übersicht“ (QTMUX-226): Er folgt ihr auf jedem Weg, auf und zu, und schaltet sie selbst um.
     void theOverviewButtonFollowsEveryWay()
     {

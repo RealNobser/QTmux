@@ -2296,6 +2296,10 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Pos1/Ende gehen über Köpfe und Kacheln, ← klappt einen Kopf zu bzw. geht zum Kopf darüber, → klappt
   auf bzw. geht hinein, Enter/Leertaste öffnet das Fenster, Menütaste/Umschalt+F10 das Kontextmenü an
   der Zeile, Esc führt zurück ins Terminal. Ein Klick in die Leiste lässt die Tastatur im Terminal.
+- **Kürzel in Kontextmenüs (QTMUX-228):** Ein Eintrag nennt das eingestellte Kürzel nur, wenn es in diesem Augenblick dasselbe
+  täte. „Fenster schließen“ trägt darum ⌘W / Strg+W nur an der aktiven Kachel, bei einem einzigen Pane und geschlossener
+  Übersicht; „Übersicht öffnen“ sein Kürzel, solange sie zu ist. Entschieden wird das in `Main.qml` (`closeShortcut`,
+  `overviewShortcut`), die Menüs zeigen es nur.
 - **„Verschieben nach“** im Kontextmenü der Kachel ist der zweite Weg neben dem Ziehen: dieselbe
   Vorabprüfung (gesperrte Ziele stehen grau da) und derselbe Dialog, geändert wird erst dort.
 - **Gruppe oder Projekt:** Beide dürfen gleich heißen. Sobald die Leiste Projekte zeigt, trägt der

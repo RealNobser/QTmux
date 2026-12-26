@@ -41,6 +41,8 @@ ThemedMenu {
     signal groupRequested(int windowId, string group)
     signal newGroupRequested(int windowId)
     signal closeRequested(int windowId)
+    // Kürzel (QTMUX-228), das jetzt genau dieses Fenster schlösse; leer = keines. Das entscheidet der Einbinder.
+    property string closeShortcut: ""
     // Für alle Panes des Windows.
     signal clearControllerRequested(int windowId)
     // QTMUX-168: Sitzung, deren Rolle der Dialog zeigt (-1 = das Fenster hat keine, der Eintrag fehlt). Auch
@@ -223,6 +225,7 @@ ThemedMenu {
     MenuSeparator {}
     AppMenuItem {
         text: qsTr("Fenster schließen")
+        shortcutOverride: root.closeShortcut
         icon.source: root.iconSrc("x")
         onTriggered: root.closeRequested(root.windowId)
     }

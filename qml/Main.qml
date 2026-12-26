@@ -492,8 +492,9 @@ ApplicationWindow {
             onTriggered: App.revealInFileManager(termContextMenu.linkTarget)
         }
         MenuSeparator { visible: termContextMenu.linkTarget !== "" }
-        AppMenuItem { action: actCopy;  icon.source: window.icon("copy") }
-        AppMenuItem { action: actPaste; icon.source: window.icon("clipboard") }
+        // Kürzel wie im Menü „Bearbeiten“: Außerhalb von macOS hängt Strg+C/V am Terminal, nicht an der Aktion.
+        AppMenuItem { action: actCopy;  icon.source: window.icon("copy");      shortcutOverride: Qt.platform.os === "osx" ? "" : "Ctrl+C" }
+        AppMenuItem { action: actPaste; icon.source: window.icon("clipboard"); shortcutOverride: Qt.platform.os === "osx" ? "" : "Ctrl+V" }
         MenuSeparator {}
         AppMenuItem { action: actSplitH;    icon.source: window.icon("split-h") }
         AppMenuItem { action: actSplitV;    icon.source: window.icon("split-v") }
@@ -4597,6 +4598,7 @@ ApplicationWindow {
     // Rechtsklick auf ein Projekt oder eine Familie, in Seitenleiste und Übersicht (QTMUX-168).
     NodeContextMenu {
         id: nodeMenu
+        overviewShortcut: window.overviewVisible ? "" : Hotkeys.bindings["actOverview"]
         onOverviewRequested: if (!window.overviewVisible) window.toggleOverview()
         onToggleRequested: (kind, id) => sidebarModel.toggleCollapsed(kind, id)
         onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)
@@ -4615,6 +4617,9 @@ ApplicationWindow {
     // die Handler sind der Code, der vorher in den Einträgen stand.
     WindowContextMenu {
         id: windowMenu
+        // „Session schließen“ schließt das vordere Fenster nur, wenn es ein einziges Pane hat und keine Übersicht darüberliegt.
+        closeShortcut: windowMenu.windowId === window.activeWindowId && window.paneCount === 1 && !window.overviewVisible
+                       ? Hotkeys.bindings["actCloseSession"] : ""
         onQueueViewRequested: (sid) => queueViewDialog.start(sid)
         onReleaseDraftRequested: (sid) => {
             const row = window.rowForSessionId(sid)

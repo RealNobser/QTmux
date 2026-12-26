@@ -22,6 +22,8 @@ ThemedMenu {
     readonly property bool isFamily: kind === "family"
 
     signal overviewRequested()
+    // Kürzel, das jetzt dasselbe täte wie „Übersicht öffnen“; leer = keines (QTMUX-228).
+    property string overviewShortcut: ""
     signal toggleRequested(string kind, string nodeId)
     signal roleSetRequested(string dir)
     signal familySetRequested(string familyId)
@@ -54,6 +56,7 @@ ThemedMenu {
     }
     AppMenuItem {
         text: qsTr("Übersicht öffnen")
+        shortcutOverride: root.overviewShortcut
         visible: !root.inOverview
         height: visible ? implicitHeight : 0
         icon.source: root.iconSrc("eye")
