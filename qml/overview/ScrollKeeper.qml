@@ -7,6 +7,8 @@ import QtQuick
 // folgt dann dem obersten, den es noch gibt. Die Layouts rechnen erst beim nächsten Bild; darum hört der Halter auf die
 // Lage dieses Eintrags und aller Elemente, in denen er liegt, und stellt nach, bevor das Bild gezeichnet wird. Er lässt los,
 // sobald der Mensch selbst rollt, der Einbinder `release()` ruft oder eine Weile nichts mehr verrutscht.
+// 🔑 Folgt ein zweites `keep` vor dem nächsten Bild, gelten die Lagen von vorhin weiter: Was eben dazukam, liegt bis dahin
+// auf (0,0) seines Layouts und damit über allen anderen; als Halt zöge es die Fläche hinter sich her.
 // Ganz oben gerollt hält er nichts fest: Dort bleibt der Anfang stehen, und Neues erscheint sichtbar.
 QtObject {
     id: keeper
@@ -15,11 +17,16 @@ QtObject {
     property real at: 0            // Lage von `anchor` in der Fläche, die er behalten soll
     property var chain: []
     property bool settling: false
+    property var places: null      // [{ item, y }] vor der Änderung, bis das Layout gerechnet hat; danach null
+    property real scrolledTo: 0
 
     function placeOf(item) { return item.mapToItem(area, 0, 0).y }
     function keep(change) {
-        const seen = area.contentY > 0 ? visibleItems() : []
+        const seen = places !== null ? places : area.contentY > 0 ? visibleItems() : []
         release()
+        places = seen
+        scrolledTo = area.contentY
+        letGo.restart()
         change()
         const next = seen.find(s => attached(s.item))
         if (!next) return
@@ -28,10 +35,10 @@ QtObject {
         chain = parentsOf(anchor)
         for (const p of chain) p.yChanged.connect(settle)
         area.contentHeightChanged.connect(settle)
-        letGo.restart()
     }
     function release() {
         letGo.stop()
+        places = null
         if (!anchor && chain.length === 0) return
         for (const p of chain) if (p && p.yChanged) p.yChanged.disconnect(settle)
         area.contentHeightChanged.disconnect(settle)
@@ -80,6 +87,21 @@ QtObject {
     property Connections own: Connections {
         target: keeper.area
         // Jemand anderes hat gerollt, der Mensch oder das Programm.
-        function onContentYChanged() { if (!keeper.settling) keeper.release() }
+        function onContentYChanged() {
+            const by = keeper.area.contentY - keeper.scrolledTo
+            keeper.scrolledTo = keeper.area.contentY
+            if (keeper.settling) return
+            const left = keeper.places
+            keeper.release()
+            // Vor dem Layout ist damit nur alles um dasselbe Stück gewandert.
+            if (left !== null && keeper.area.contentY > 0) {
+                keeper.places = left.map(s => ({ item: s.item, y: s.y - by }))
+                keeper.letGo.restart()
+            }
+        }
+    }
+    property Connections frame: Connections {
+        target: keeper.area.Window.window
+        function onAfterAnimating() { keeper.places = null }     // das Layout dieses Bildes ist gerechnet
     }
 }

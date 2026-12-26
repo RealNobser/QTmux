@@ -16,6 +16,7 @@
 #include <QGuiApplication>
 #include <QImage>
 #include <QQmlComponent>
+#include <functional>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQmlProperty>
@@ -177,6 +178,15 @@ QString dragProblem(QQuickWindow *win, QQuickItem *from, QQuickItem *to, QPoint 
 
 #define DRAG(win, from, to, end) do { const QString why_ = dragProblem(win, from, to, end); QVERIFY2(why_.isEmpty(), qPrintable(why_)); } while (false)
 #define CLICK(...) do { const QString why_ = clickProblem(__VA_ARGS__); QVERIFY2(why_.isEmpty(), qPrintable(why_)); } while (false)
+
+class Caller : public QObject {       // ein Signal eines Elements, dessen Klasse nicht öffentlich ist
+    Q_OBJECT
+    std::function<void()> m_what;
+public:
+    explicit Caller(std::function<void()> what) : m_what(std::move(what)) {}
+public slots:
+    void call() { m_what(); }
+};
 
 class tst_roleui : public QObject {
     Q_OBJECT
@@ -5122,6 +5132,146 @@ private slots:
         QCOMPARE(yOf(area), 0.0);
     }
 
+    // Zwei Schritte vor dem nächsten Bild: Der zweite sucht seinen Halt nicht an einer Karte, die noch keinen Platz hat.
+    // Ob sie dort im Bild läge, hängt an der Rollstelle; darum mehrere, gemessen ab der Oberkante des Projekts. Von 0 bis
+    // 260 in Schritten zu 20 traf es ohne die Regel 80 und 100, nach dem Schwung auch 0.
+    void twoStepsAtOnceKeepThePlace_data()
+    {
+        QTest::addColumn<QString>("way");
+        for (const char *w : {"Dialog zu", "Meldung danach", "nach dem Schwung"}) QTest::newRow(w) << QString::fromUtf8(w);
+    }
+    void twoStepsAtOnceKeepThePlace()
+    {
+        using namespace qtmux::hierarchy;
+        QFETCH(QString, way);
+        setDark(false);
+        DialogRig rig(38, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildMany(rig, book);
+        QVERIFY2(openOverview(rig, 700, 500), qPrintable(m_why));
+        QQuickItem *area = rig.item("canvas");
+        QVERIFY(sceneStill(rig.win));
+        const bool swing = way == "nach dem Schwung", dialog = way == "Dialog zu";
+        int inserted = 0, late = 0;
+        for (int from : {0, 60, 80, 100, 120}) {
+            area->setProperty("contentY", std::round(yOf(area) + rig.item("project-p04")->mapToItem(area, QPointF()).y()) + from);
+            QVERIFY(sceneStill(rig.win));
+            const QString fresh = "card-" + uid(37);
+            QPointer<QQuickItem> seen = firstSeen(area, "card-");
+            QVERIFY(seen);
+            qreal at = seen->mapToScene(QPointF()).y();
+            // Beim Anhalten holt die Übersicht nach; gleich danach, noch vor dem Layout, liegt alles Alte an seiner Stelle.
+            Caller stop([&] {
+                if (area->property("moving").toBool()) return;
+                late += findItem(rig.item("project-p04"), fresh) != nullptr;
+                qreal best = area->height();
+                for (const auto &c : all(area, "card-")) {
+                    const qreal y = c->mapToItem(area, QPointF()).y();
+                    if (c->objectName() != fresh && y >= 0 && y < best) { best = y; seen = c; at = c->mapToScene(QPointF()).y(); }
+                }
+            });
+            if (swing) {
+                area->setProperty("flickDeceleration", 800);
+                connect(area, SIGNAL(movingChanged()), &stop, SLOT(call()));
+                QVERIFY(QMetaObject::invokeMethod(area, "flick", Q_ARG(qreal, 0), Q_ARG(qreal, -400)));
+                QTRY_VERIFY(area->property("moving").toBool());
+            }
+            if (dialog) ov(rig)->setProperty("dialogOpen", true);
+            QVERIFY(rig.store.setMembership({uid(37), {NodeKind::Project, "p04"}, Role::Worker, {}}));
+            if (dialog) {
+                QTRY_VERIFY(ov(rig)->property("stStale").toBool() && ov(rig)->property("boardStale").toBool());
+                ov(rig)->setProperty("dialogOpen", false);
+            }
+            QTRY_VERIFY(findItem(rig.item("project-p04"), fresh));
+            if (swing) QTRY_VERIFY(!area->property("moving").toBool());
+            if (way == "Meldung danach") QVERIFY(QMetaObject::invokeMethod(ov(rig), "boardTick"));
+            QVERIFY(sceneStill(rig.win));
+            QVERIFY(seen);
+            QVERIFY2(qAbs(seen->mapToScene(QPointF()).y() - at) < 1,
+                     qPrintable(QStringLiteral("ab %1: von %2 nach %3").arg(from).arg(at).arg(seen->mapToScene(QPointF()).y())));
+            ++inserted;
+            QVERIFY(rig.view.assign(uid(37), "none", {}, {}).isEmpty());
+            QTRY_VERIFY(!findItem(rig.item("project-p04"), fresh));
+        }
+        QCOMPARE(inserted, 5);
+        if (swing) QVERIFY2(late >= 3, qPrintable(QStringLiteral("nur %1-mal beim Anhalten nachgeholt").arg(late)));
+    }
+
+    // Der Halter allein. Eine Überschrift, darunter Zeilen zu 50 Punkten; eine neue Zeile liegt bis zum nächsten Bild auf
+    // der Überschrift, also über allen anderen.
+    void theKeeperBeforeTheNextFrame_data()
+    {
+        QTest::addColumn<QString>("then");
+        for (const char *t : {"nichts", "der Halt fällt weg", "zwei fallen weg", "der Mensch rollt", "ein Bild dazwischen"})
+            QTest::newRow(t) << QString::fromUtf8(t);
+    }
+    void theKeeperBeforeTheNextFrame()
+    {
+        QFETCH(QString, then);
+        DialogRig rig(1, false);
+        QString err;
+        rig.root.reset(create(rig.engine, R"(import QtQuick
+import QtQuick.Layouts
+import QTmux
+Window { id: w; width: 200; height: 200; visible: true
+  property alias keeper: k
+  property int tall: 50
+  function keepNothing() { k.keep(() => {}) }
+  function keepInsert() { k.keep(() => { rows.append({ n: 20 }) }) }
+  function keepRemove(count) { k.keep(() => { rows.remove(0, count) }) }
+  ListModel { id: rows; Component.onCompleted: { for (let i = 0; i < 12; ++i) append({ n: i }) } }
+  Flickable { id: area_; objectName: "area"; anchors.fill: parent; contentHeight: col.height
+    ColumnLayout { id: col; width: 200; spacing: 0
+      Item { implicitHeight: 300 }
+      ColumnLayout { spacing: 0
+        Text { text: "x"; Layout.preferredHeight: 20 }
+        Repeater { model: rows
+          Rectangle { required property int n; readonly property bool keepsPlace: true; objectName: "row-" + n
+                      implicitWidth: 100; implicitHeight: n === 0 ? w.tall : 50 } } } } }
+  ScrollKeeper { id: k; area: area_ } })", &err));
+        QVERIFY2(rig.root, qPrintable(err));
+        rig.win = qobject_cast<QQuickWindow *>(rig.root.data());
+        QVERIFY(sceneStill(rig.win));
+        auto *area = rig.win->findChild<QQuickItem *>("area");
+        QVERIFY(area);
+        area->setProperty("contentY", 295);       // Überschrift bei 5, die erste Zeile bei 25
+        QVERIFY(sceneStill(rig.win));
+        const auto at = [&](int n) { QQuickItem *i = findItem(area, QStringLiteral("row-%1").arg(n)); return i ? i->mapToItem(area, QPointF()).y() : -1; };
+        QCOMPARE(at(0), 25.0);
+        const auto call = [&](const char *f) { QVERIFY2(QMetaObject::invokeMethod(rig.win, f), f); };
+        const auto drop = [&](int n) { QVERIFY(QMetaObject::invokeMethod(rig.win, "keepRemove", Q_ARG(QVariant, n))); };
+        call("keepInsert");
+        QCOMPARE(at(20), 5.0);                   // Positivkontrolle: noch ohne Platz, und über allen
+        if (then == "nichts") {
+            call("keepNothing");
+            QVERIFY(sceneStill(rig.win));
+            QCOMPARE(at(0), 25.0);
+        } else if (then == "der Halt fällt weg") {
+            drop(1);
+            QVERIFY(sceneStill(rig.win));
+            QCOMPARE(at(1), 75.0);
+        } else if (then == "zwei fallen weg") {
+            drop(1);
+            drop(1);
+            QVERIFY(sceneStill(rig.win));
+            QCOMPARE(at(2), 125.0);
+        } else if (then == "der Mensch rollt") {
+            area->setProperty("contentY", 288);
+            QCOMPARE(at(0), 32.0);
+            drop(1);
+            QVERIFY(sceneStill(rig.win));
+            QCOMPARE(at(1), 82.0);
+        } else {                                 // danach zählt, was jetzt zu sehen ist, nicht die Lage von vorhin
+            QVERIFY(sceneStill(rig.win));
+            rig.win->setProperty("tall", 60);
+            QTRY_COMPARE(at(1), 85.0);
+            QVERIFY(rig.win->property("keeper").value<QObject *>()->property("anchor").value<QObject *>());   // hält noch
+            drop(1);
+            QVERIFY(sceneStill(rig.win));
+            QCOMPARE(at(1), 85.0);
+        }
+    }
+
     void waitingPanelStaysWhereItIsScrolled_data()
     {
         QTest::addColumn<int>("h");
@@ -5179,6 +5329,10 @@ private slots:
         QTRY_VERIFY(!all(area, "waiting-").isEmpty() && rig.board.waiting().first().toMap().value("projectName").toString() == p.name);
         QTRY_VERIFY(!area->property("moving").toBool());
         QVERIFY(sceneStill(rig.win));
+        // Auch das Feld zeigt jetzt den neuen Namen: Was im Schwung auflief, ist nachgeholt.
+        QVariant shown = rig.item("waitingPanel")->property("entries");
+        if (shown.metaType() == QMetaType::fromType<QJSValue>()) shown = shown.value<QJSValue>().toVariant();
+        QCOMPARE(shown.toList().value(0).toMap().value("projectName").toString(), p.name);
         if (moving) QVERIFY2(yOf(area) >= y - 1, qPrintable(QStringLiteral("von %1 auf %2").arg(y).arg(yOf(area))));
         else QCOMPARE(yOf(area), y);
         for (const auto &e : entries) QVERIFY2(e, "ein Eintrag wurde neu gebaut");

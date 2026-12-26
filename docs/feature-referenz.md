@@ -2199,7 +2199,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Änderung alle Delegates neu: Die Fläche wurde kurz niedriger und sprang nach oben, der Fokus war fort. Listen, deren
   Einträge sich im Betrieb ändern, hängen darum an `KeyedListModel` (`keys` nennt die Kennung, `items` die Liste); ein
   Eintrag behält sein Delegate. Kommt darüber etwas dazu oder fällt weg, rollt `ScrollKeeper` um denselben Betrag mit,
-  soweit die Höhe reicht; ganz oben bleibt der Anfang stehen. Solange gerollt wird, übernimmt die Übersicht nichts und holt
+  soweit die Höhe reicht; ganz oben bleibt der Anfang stehen. 🔑 Eine neue Karte liegt bis zum
+  nächsten Bild auf (0,0) ihres Layouts; eine zweite Änderung davor sucht darum keinen neuen Halt, sondern nimmt die Lagen
+  von vorhin. Solange gerollt wird, übernimmt die Übersicht nichts und holt
   es danach in einem Schritt nach. Belege: `test_keyedlistmodel`, `test_roleui` (`overviewStaysWhereItIsScrolled` und folgende).
 - **Übersicht** (`qml/overview/OverviewView.qml`, Teile daneben): ein `Loader` in `Main.qml`
   über der Terminalfläche, `active` nur solange sie offen ist. Die Terminals bleiben, wo sie
