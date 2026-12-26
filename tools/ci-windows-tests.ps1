@@ -30,7 +30,9 @@ param(
     [string]$Exclude = '^$',
     [int]$TestSeconds = 120,      # deadline of ctest, it names the test
     [int]$GraceSeconds = 15,      # after that this script ends the whole tree
-    [int]$TotalSeconds = 960,     # for all tests (the full step took 631 s on 2026-12-24), below timeout-minutes of the step
+    [int]$TotalSeconds = 960,     # for all tests of this call, below timeout-minutes of the step
+    [int]$Part = 0,               # with -Parts: only this part of the tests, see tools/ci/windows_test_parts.py
+    [int]$Parts = 0,
     [switch]$OutputOnFailure
 )
 $ErrorActionPreference = 'Stop'
@@ -89,6 +91,18 @@ if ($LASTEXITCODE -ne 0) { $list; Say "ctest -N failed with $LASTEXITCODE"; exit
 $names = @($list | ForEach-Object { if ($_ -match '^\s*Test\s+#\d+:\s+(\S+)') { $Matches[1] } } |
     Where-Object { $_ -match $Include -and $_ -notmatch $Exclude })
 if ($names.Count -eq 0) { Say "No test matches '$Include' without '$Exclude'"; exit 2 }
+if ($Part -ne 0 -or $Parts -ne 0) {
+    # The split lives in Python, where it can be checked on every system. $env:PYTHON is set by the workflow.
+    $python = $(if ($env:PYTHON) { $env:PYTHON } else { 'python' })
+    $total = $names.Count
+    try {
+        $names = @(& $python (Join-Path $PSScriptRoot 'ci/windows_test_parts.py') pick $Part $Parts $names)
+        $code = $LASTEXITCODE
+    } catch { Say "The split into parts did not run: $_"; exit 2 }
+    if ($code -ne 0) { Say "The split into parts failed with $code"; exit 2 }
+    if ($names.Count -eq 0) { Say "Part $Part of $Parts has no test"; exit 2 }
+    Say "Part $Part of ${Parts}: $($names.Count) of $total tests"
+}
 # A test may have its own TIMEOUT property; ctest prefers it to --timeout, so the deadline here follows it.
 $own = @{}
 $json = (& ctest --test-dir $build --show-only=json-v1) -join "`n"
