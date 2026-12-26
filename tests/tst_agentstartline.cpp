@@ -102,6 +102,18 @@ void TestAgentStartLine::valuesInQuotesGoWithTheirFlag_data() {
     row("claude --resume && ls", " && ls", "");
     row("claude \"hallo\" --resume \"U-1\"", " \"hallo\"", "U-1");
     row("claude --resume\t\"U-1\"\t--model x", " --model x", "U-1");
+    // Ein eingesetztes Kommando ist ein Teil seines Wortes.
+    row("claude --resume \"$(cat \"mein name\")\" --model x", " --model x", "");
+    row("claude --resume $(cat a | tail -1) --model x", " --model x", "");
+    row("claude \"$(cat \"a b\") --continue\" --resume \"U-1\"", " \"$(cat \"a b\") --continue\"", "U-1");
+    row("claude \"$(echo ')' \\) \")\" --continue)\" --resume \"U-1\"", " \"$(echo ')' \\) \")\" --continue)\"", "U-1");
+    row("claude \"kostet $(5\" --resume \"U-1\"", " \"kostet $(5\"", "U-1");
+    row("claude 'a $(' --resume \"U-1\" ')'", " 'a $(' ')'", "U-1");      // in einfachen Anführungszeichen nur Text
+    row("claude $(echo \\) | cat) --resume \"U-1\"", " $(echo \\) | cat)", "U-1");
+    row("claude $(echo ')' | cat) --resume \"U-1\"", " $(echo ')' | cat)", "U-1");
+    row("claude $(a $(b) | c) --resume \"U-1\"", " $(a $(b) | c)", "U-1");
+    row("claude --resume < a.txt \"U-1\"", " < a.txt", "U-1");
+    row("claude < a.txt --resume \"U-1\" --model x", " < a.txt --model x", "U-1");
     // Was der Agent nicht bekommt, bleibt: Umleitungen, das nächste Kommando.
     row("claude --resume \"U-1\"; ls", " ; ls", "U-1");
     row("claude --resume \"U-1\">a.log", " >a.log", "U-1");
@@ -185,7 +197,22 @@ void TestAgentStartLine::theCommandEndsWhereTheShellEndsIt_data() {
     row("codex", "codex", "", "codex resume R-9", "codex resume --last");
     row("codex -m x", "codex -m x", "", "codex resume R-9 -m x", "codex resume --last -m x");
     row("codex exec x", "codex exec x", "", "codex exec x", "codex exec x");
-    // Anders als vorher:
+    // Maskierte Zeichen und Umleitungen vor der Auswahl beenden nichts, auch das wie vorher:
+    row("claude https://x.test/a\\?b=1\\&c=2 --resume U-1", "claude https://x.test/a\\?b=1\\&c=2", "U-1", "claude --resume R-9 https://x.test/a\\?b=1\\&c=2", "claude --continue https://x.test/a\\?b=1\\&c=2");
+    row("claude -p a\\|b --session-id U-1", "claude -p a\\|b", "U-1", "claude --resume R-9 -p a\\|b", "claude --continue -p a\\|b");
+    row("claude a\\;b --continue", "claude a\\;b", "", "claude --resume R-9 a\\;b", "claude --continue a\\;b");
+    row("claude a\\>b --resume U-1", "claude a\\>b", "U-1", "claude --resume R-9 a\\>b", "claude --continue a\\>b");
+    row("claude a\\<b --resume U-1", "claude a\\<b", "U-1", "claude --resume R-9 a\\<b", "claude --continue a\\<b");
+    row("claude a\\\\\\&b --resume U-1", "claude a\\\\\\&b", "U-1", "claude --resume R-9 a\\\\\\&b", "claude --continue a\\\\\\&b");
+    row("claude --add-dir C:\\x\\ --resume U-1", "claude --add-dir C:\\x\\", "U-1", "claude --resume R-9 --add-dir C:\\x\\", "claude --continue --add-dir C:\\x\\");
+    row("claude --add-dir \\\\server\\x --resume U-1", "claude --add-dir \\\\server\\x", "U-1", "claude --resume R-9 --add-dir \\\\server\\x", "claude --continue --add-dir \\\\server\\x");
+    row("claude < a.txt --resume U-1", "claude < a.txt", "U-1", "claude --resume R-9 < a.txt", "claude --continue < a.txt");
+    row("claude $(git diff | head) --continue", "claude $(git diff | head)", "", "claude --resume R-9 $(git diff | head)", "claude --continue $(git diff | head)");
+    row("claude $(a $(b|c) d) --resume U-1", "claude $(a $(b|c) d)", "U-1", "claude --resume R-9 $(a $(b|c) d)", "claude --continue $(a $(b|c) d)");
+    row("claude `a|b` --resume U-1", "claude `a|b`", "U-1", "claude --resume R-9 `a|b`", "claude --continue `a|b`");
+    row("claude <(a|b) --resume U-1", "claude <(a|b)", "U-1", "claude --resume R-9 <(a|b)", "claude --continue <(a|b)");
+    row("claude --resume U-1 --add-dir C:\\x\\&& ls", "claude --add-dir C:\\x\\&& ls", "U-1", "claude --resume R-9 --add-dir C:\\x\\&& ls", "claude --continue --add-dir C:\\x\\&& ls");
+    row("claude a\\\\& b --resume U-1", "claude a\\\\& b --resume U-1", "", "claude --resume R-9 a\\\\& b --resume U-1", "claude --continue a\\\\& b --resume U-1");
     row("claude && git rebase --continue", "claude && git rebase --continue", "", "claude --resume R-9 && git rebase --continue", "claude --continue && git rebase --continue");
     row("claude | tool --resume x", "claude | tool --resume x", "", "claude --resume R-9 | tool --resume x", "claude --continue | tool --resume x");
     row("claude 2>&1 | tee -c x", "claude 2>&1 | tee -c x", "", "claude --resume R-9 2>&1 | tee -c x", "claude --continue 2>&1 | tee -c x");
@@ -198,6 +225,9 @@ void TestAgentStartLine::theCommandEndsWhereTheShellEndsIt_data() {
     row("codex | tee x", "codex | tee x", "", "codex resume R-9 | tee x", "codex resume --last | tee x");
     row("codex 2>err.log", "codex 2>err.log", "", "codex resume R-9 2>err.log", "codex resume --last 2>err.log");
     row("codex 2>err.log -m x", "codex 2>err.log -m x", "", "codex resume R-9 2>err.log -m x", "codex resume --last 2>err.log -m x");
+    row("claude --add-dir C:\\x\\&& ls -c", "claude --add-dir C:\\x\\&& ls -c", "", "claude --resume R-9 --add-dir C:\\x\\&& ls -c", "claude --continue --add-dir C:\\x\\&& ls -c");
+    row("claude --add-dir C:\\x\\| more --continue", "claude --add-dir C:\\x\\| more", "", "claude --resume R-9 --add-dir C:\\x\\| more", "claude --continue --add-dir C:\\x\\| more");
+    row("claude $(a|b) | tee -c x", "claude $(a|b) | tee -c x", "", "claude --resume R-9 $(a|b) | tee -c x", "claude --continue $(a|b) | tee -c x");
 }
 
 void TestAgentStartLine::theCommandEndsWhereTheShellEndsIt() {

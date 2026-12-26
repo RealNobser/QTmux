@@ -166,7 +166,7 @@ public:
     /// geht mit seinem Schalter, auch in Anführungszeichen (`--resume "x"`), mit `=` und verklebt (`-r<Kennung>`,
     /// `-cd` → `-d`). Alles andere bleibt Zeichen für Zeichen: ein Prompttext, auch wenn er „--continue“ enthält oder
     /// ist, was hinter `--` steht oder hinter dem Ende des Kommandos (`|`, `;`, `&`, Zeilenumbruch; eine Umleitung
-    /// wie `2>&1` beendet es nicht), und was nicht eindeutig ist.
+    /// wie `2>&1`, ein maskierter Operator und ein eingesetztes Kommando `$(…)` beenden es nicht), und was nicht eindeutig ist.
     static QString cleanStartLine(const QString &commandLine);
 
     /// Die Kennung der Unterhaltung, die in der Startzeile selbst steht

@@ -292,6 +292,24 @@ struct LineWord {
     bool glued = false;    // ohne Leerraum an das vorige geschrieben
 };
 
+// `$(…)`, `<(…)`, `>(…)` oder `` `…` `` ab `at`: Stelle des letzten Zeichens, -1 ohne Ende. Was darin steht, sind Wörter
+// eines anderen Kommandos.
+qsizetype substitutionEnd(const QString &s, qsizetype at) {
+    if (s.at(at) == QLatin1Char('`')) return s.indexOf(QLatin1Char('`'), at + 1);
+    if (!QLatin1String("$<>").contains(s.at(at)) || at + 1 >= s.size() || s.at(at + 1) != QLatin1Char('(')) return -1;
+    int depth = 0;
+    QChar open;
+    for (qsizetype i = at + 1; i < s.size(); ++i) {
+        const QChar ch = s.at(i);
+        if (ch == QLatin1Char('\\') && open != QLatin1Char('\'')) ++i;
+        else if (!open.isNull()) { if (ch == open) open = QChar(); }
+        else if (ch == QLatin1Char('"') || ch == QLatin1Char('\'')) open = ch;
+        else if (ch == QLatin1Char('(')) ++depth;
+        else if (ch == QLatin1Char(')') && --depth == 0) return i;
+    }
+    return -1;
+}
+
 QList<LineWord> splitWords(const QString &s, bool escapes) {
     using Kind = LineWord::Kind;
     QList<LineWord> out;
@@ -311,7 +329,26 @@ QList<LineWord> splitWords(const QString &s, bool escapes) {
     for (qsizetype i = 0; i < s.size(); ++i) {
         const QChar ch = s.at(i);
         const QChar next = i + 1 < s.size() ? s.at(i + 1) : QChar();
+        if (open.isNull() || (open == QLatin1Char('"') && (ch == QLatin1Char('$') || ch == QLatin1Char('`')))) {
+            if (const qsizetype end = substitutionEnd(s, i); end >= 0) {
+                w.raw += s.mid(i, end - i + 1);
+                w.text += s.mid(i, end - i + 1);
+                i = end;
+                continue;
+            }
+        }
         if (open.isNull()) {
+            // Ein maskierter Operator gehört zum Wort (`a\&b`), nach `\\` ist er wieder einer. `\ ` bleibt eine Grenze: So
+            // endet auch ein Windows-Pfad. Steht hinter dem ohne Leerzeichen ein einzelner Operator (`C:\x\| more`),
+            // gilt die Lesart der Unix-Shells, also kein Ende; cmd und PowerShell enden dort.
+            if (ch == QLatin1Char('\\') && !next.isNull() && QLatin1String("|;&<>\\").contains(next)) {
+                w.raw += ch;
+                w.raw += next;
+                if (next == QLatin1Char('\\')) w.text += ch;   // `\\server` bleibt, wie es dasteht
+                w.text += next;
+                ++i;
+                continue;
+            }
             if (ch == QLatin1Char(' ') || ch == QLatin1Char('\t')) {
                 flush();
                 glued = false;
@@ -323,7 +360,7 @@ QList<LineWord> splitWords(const QString &s, bool escapes) {
                 if (both || !std::all_of(w.raw.cbegin(), w.raw.cend(), [](QChar c) { return c >= QLatin1Char('0') && c <= QLatin1Char('9'); }))
                     flush();
                 w.raw += ch;
-                while (i + 1 < s.size() && QLatin1String("<>&|").contains(s.at(i + 1))) w.raw += s.at(++i);   // `>>`, `>&`, `>|`
+                while (i + 1 < s.size() && QLatin1String("&|").contains(s.at(i + 1))) w.raw += s.at(++i);   // `>&`, `>|`
                 w.kind = Kind::Redirect;
                 flush();
                 target = true;
