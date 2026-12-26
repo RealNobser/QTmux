@@ -30,6 +30,11 @@ Kann QTmux einen gespeicherten Verlauf nicht lesen, etwa weil ein anderes Progra
 Terminal leer, und QTmux sagt es Ihnen. Der alte Verlauf bleibt erhalten und kommt beim nächsten Start zurück. Dafür
 speichert QTmux nicht, was bis dahin in diesem Terminal stand.
 
+Dasselbe gilt nach einem Start „Ohne Verlauf“: Was ein Terminal in dieser Zeit zeigt, speichert QTmux nicht, wenn für
+dieses Terminal schon ein Verlauf gespeichert ist. Der gespeicherte bleibt, wie er war, und kommt zurück, wenn Sie mit
+„Alles“ starten. In Terminals ohne gespeicherten Verlauf, etwa neu geöffneten, wird er beim Beenden gespeichert. Schließen
+Sie ein Terminal, entfernt QTmux auch dessen gespeicherten Verlauf.
+
 ## Agenten zurückholen
 
 Schalten Sie **Einstellungen › Agenten & MCP › Agenten beim Start wiederherstellen** ein. Vorgabe ist

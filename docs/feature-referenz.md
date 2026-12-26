@@ -775,8 +775,13 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   sonst still den letzten Stand einfrieren und sähe für den Anwender wie Totalverlust aus.
   Tests `tst_windowmodel::restoreModeGatesLayoutHistoryAndPersistence` und
   `unknownRestoreModeFallsBackToFull` (Gegenprobe mit umgedrehter Fallback-Richtung: FAIL).
-  🔑 Modus 1 lässt nur `loadHistoryFor` weg — die Dumps bleiben liegen, ein späteres „Alles"
-  findet sie wieder vor.
+  🔑 Modus 1 ruft statt `loadHistoryFor` nur `skipHistoryFor`: Liegt für den Bereich schon ein Dump, überschreibt ihn
+  dieser Lauf nicht, auch nicht nach dem Umstellen auf „Alles“ im Betrieb (QTMUX-239, `m_historySkipped`). Was der Bereich
+  in diesem Lauf zeigt, wird dafür nicht gespeichert; Bereiche ohne Dump werden es. Ein geschlossener Bereich verliert
+  seinen Dump beim Beenden wie immer. Test: `test_historykept`.
+- **Verlauf ganz oder gar nicht (QTMUX-239):** `saveHistoryFor` schreibt über `QSaveFile`. ⚠️ Ein nur teilweise
+  geschriebener Block (Platte voll) steht allein im Rückgabewert von `write`; ohne die Prüfung ersetzte `commit` den alten
+  Verlauf durch einen halben. Zwischendateien eines harten Endes räumt `pruneHistoryExcept` weg.
 - **Ehrlichkeits-Marker in wiederhergestellten Sessions (`Session::markRestored`):** Nach
   einem Neustart sieht eine `Full`-Session **vollständig lebendig** aus — Titel, Verzeichnis,
   kompletter Verlauf — aber der Prozess dahinter ist **immer** tot (am Neustart gemessen,

@@ -28,6 +28,11 @@ If QTmux can't read a saved history, for example because another program has the
 QTmux tells you. The old history is kept and comes back at the next start. In return, QTmux doesn't save what this terminal
 showed in the meantime.
 
+The same applies after a start “Without history”: QTmux doesn't save what a terminal shows during that time if a history is
+already saved for this terminal. The saved one stays as it was and comes back when you start with “Everything”. In terminals
+without a saved history, such as newly opened ones, it is saved when you quit. If you close a terminal, QTmux also removes
+its saved history.
+
 ## Bringing agents back
 
 Turn on **Settings › Agents & MCP › Restore agents on start**. The default is off, because programs would

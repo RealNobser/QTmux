@@ -25,6 +25,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
+#include <QSaveFile>
 #include <algorithm>   // std::rotate (moveBlock)
 
 namespace qtmux {
@@ -1117,7 +1119,7 @@ void SessionModel::setAgentSessionRef(int row, const QString &sessionRef) {
 }
 
 void SessionModel::saveHistoryFor(int row, int key) const {
-    if (row < 0 || row >= m_sessions.size() || m_historyUnread.contains(key)) return;
+    if (row < 0 || row >= m_sessions.size() || m_historyUnread.contains(key) || m_historySkipped.contains(key)) return;
     QDir().mkpath(historyDir());
     Session *s = m_sessions.at(row);
     // ⚠️ QTMUX-130: Steht der wiederhergestellte Verlauf noch aus (Pane nie vermessen,
@@ -1128,12 +1130,12 @@ void SessionModel::saveHistoryFor(int row, int key) const {
     const QByteArray dump = s && s->screen() ? s->screen()->serializeAnsi() : QByteArray();
     const QString path = historyPath(key);
     if (dump.isEmpty()) { QFile::remove(path); return; }
-    QFile f(path);
-    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        f.write(historydump::header(s->cols()));   // QTMUX-130: Breite festhalten
-        f.write(dump);
-        f.close();
-    }
+    // Ganz oder gar nicht (QTMUX-239): Schlägt ein Schritt fehl, bleibt die alte Datei. Einen nur teilweise geschriebenen
+    // Block meldet Qt allein über den Rückgabewert, `commit` nähme ihn hin.
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly)) return;
+    const QByteArray head = historydump::header(s->cols());   // QTMUX-130: Breite festhalten
+    if (f.write(head) == head.size() && f.write(dump) == dump.size()) f.commit();
 }
 
 void SessionModel::loadHistoryFor(int row, int key) {
@@ -1161,10 +1163,10 @@ void SessionModel::loadHistoryFor(int row, int key) {
     m_sessions.at(row)->markRestored(QFileInfo(path).lastModified());
 }
 
-void SessionModel::markRestored(int row) const {
-    // QML-Zugang für den Modus „ohne Verlauf" (QTMUX-99): Terminal startet leer,
-    // aber die Shell ist genauso frisch — der Marker macht es sichtbar.
+void SessionModel::skipHistoryFor(int row, int key) {
     if (row < 0 || row >= m_sessions.size()) return;
+    const QFileInfo there(historyPath(key));
+    if (there.exists() || there.isSymLink()) m_historySkipped.insert(key);
     m_sessions.at(row)->markRestored();
 }
 
@@ -1236,6 +1238,10 @@ void SessionModel::pruneHistoryExcept(const QList<int> &keys) const {
         const int n = f.left(f.size() - 4).toInt(&ok);   // "<n>.ans" -> n
         if (ok && !keys.contains(n) && !m_historyUnread.contains(n)) QFile::remove(d.filePath(f));
     }
+    // Endete QTmux mitten im Schreiben, bleibt die Zwischendatei von `QSaveFile` liegen: „<n>.ans.XXXXXX“.
+    static const QRegularExpression rest(QStringLiteral("\\A[0-9]+\\.ans\\.[A-Za-z]{6}\\z"));
+    for (const QString &f : d.entryList({QStringLiteral("*.ans.*")}, QDir::Files))
+        if (rest.match(f).hasMatch()) QFile::remove(d.filePath(f));
 }
 
 QVariantMap SessionModel::membershipFor(int sessionId) const
