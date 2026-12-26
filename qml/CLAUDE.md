@@ -94,6 +94,10 @@ Qt 6.11 (Homebrew) lässt ihn durch, darum war der lokale Bau grün und die CI r
 🔑 Die Auswahlen sind EINE Station für Tab, darin wählen die Pfeiltasten. Sie und das Feld schreiben ihren Wert
 (`currentId`, `value`) nie selbst, sie melden ihn; `SegmentedControl` nimmt keinen Fokus. Test: `test_dialogparts`.
 
+🔑 **Jede Zeile in einem Dialog bricht um oder kürzt** (`Layout.fillWidth` mit `wrapMode` oder `elide`; Knöpfe `wrapText`).
+Eine einzige zu breite Zeile schiebt den ganzen Inhalt mit, auch Knöpfe in anderen Zeilen. Rollt er, schneidet
+`DialogBody` den Rand ab, und ein Klick dort trifft nichts. Test: `test_overviewmain_dialogs_wide`.
+
 ## Zähler als Abhängigkeit (QTMUX-83)
 
 🔑 `(window.xRevision, f())` hält eine Bindung nur wach, solange Qt sie nicht übersetzt. Kann der

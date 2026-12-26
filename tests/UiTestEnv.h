@@ -4,6 +4,7 @@
 
 #include <QFont>
 #include <QFontDatabase>
+#include <QFontInfo>
 #include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QQuickWindow>
@@ -22,15 +23,26 @@ inline void applyWideFontIfAsked()
     // Kästen ohne Sperrung: jedes Zeichen etwa so breit wie die Schrift hoch ist, wie im gewöhnlichen Lauf des Runners.
     if (qEnvironmentVariableIsSet("QTMUX_TEST_BOX_FONT")) {
         QFont f = QGuiApplication::font();
-        f.setFamily(QFontDatabase::systemFont(QFontDatabase::FixedFont).family());
-        f.setStretch(166);
+        // Gemessen statt gerechnet: „monospace“ gibt es auf macOS offscreen nicht, und die Dehnung wirkt dort doppelt.
+        // Mit festen 166 % waren die Kästen 17 statt 12 px breit und stellten den Runner nicht nach.
+        for (const char *name : {"Menlo", "DejaVu Sans Mono", "Liberation Mono", "Courier New"})
+            if (QFontDatabase::hasFamily(QLatin1String(name))) { f.setFamily(QLatin1String(name)); break; }
+        const auto perEm = [&f] { QFont p = f; p.setPixelSize(12); return QFontMetricsF(p).horizontalAdvance(QStringLiteral("iiiiiiiiii")) / 120.0; };
+        for (int stretch = 100; stretch <= 200 && perEm() < 0.99; ++stretch) f.setStretch(stretch);
         QGuiApplication::setFont(f);
     }
-    if (!qEnvironmentVariableIsSet("QTMUX_TEST_WIDE_FONT")) return;
-    QFont f = QGuiApplication::font();
-    const int px = qEnvironmentVariableIntValue("QTMUX_TEST_WIDE_FONT");
-    f.setLetterSpacing(QFont::AbsoluteSpacing, px > 1 ? px : 6);
-    QGuiApplication::setFont(f);
+    if (qEnvironmentVariableIsSet("QTMUX_TEST_WIDE_FONT")) {
+        QFont f = QGuiApplication::font();
+        const int px = qEnvironmentVariableIntValue("QTMUX_TEST_WIDE_FONT");
+        f.setLetterSpacing(QFont::AbsoluteSpacing, px > 1 ? px : 6);
+        QGuiApplication::setFont(f);
+    }
+    // Mit welcher Schrift lief der Test? Ob eine Zeile passt, hing schon an 7 px (Linux-Lauf 51874222332).
+    QFont twelve = QGuiApplication::font();
+    twelve.setPixelSize(12);
+    qInfo().noquote() << "Schrift:" << QFontInfo(twelve).family() << "Familien:" << QFontDatabase::families().size()
+                      << "Breite von „Sitzungen, die dazugehören würden“ bei 12 px:"
+                      << QFontMetricsF(twelve).horizontalAdvance(QStringLiteral("Sitzungen, die dazugehören würden"));
 }
 
 /// Gibt es Schriften mit unterschiedlich breiten Zeichen? Ohne sie sagen Breiten nichts.

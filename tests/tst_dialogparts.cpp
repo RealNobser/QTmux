@@ -120,8 +120,6 @@ class TestDialogParts : public QObject {
         d->setProperty("height", height);
         QMetaObject::invokeMethod(d, "open");
         QTRY_VERIFY(d->property("opened").toBool());
-        m_win->requestActivate();
-        QTRY_VERIFY(m_win->isActive());
         QVERIFY(dialogsSettled(d));
         QVERIFY(sceneStill(m_win));
         lock()->setProperty("interval", 60000);   // ab hier entscheidet nicht das Tempo des Rechners
@@ -382,6 +380,7 @@ private slots:
         QFETCH(int, clicks);
         loadHeldDialog(520);
         if (QTest::currentTestFailed()) return;
+        NEEDS_ACTIVE_WINDOW(m_win);   // hier, nicht im Helfer: Ein QSKIP verließe nur ihn
         QObject *d = prop("dlg");
         const QByteArray name = button.toLatin1();
         QQuickItem *b = held(name.constData());
@@ -418,6 +417,7 @@ private slots:
     {
         loadHeldDialog(260);
         if (QTest::currentTestFailed()) return;
+        NEEDS_ACTIVE_WINDOW(m_win);   // hier, nicht im Helfer: Ein QSKIP verließe nur ihn
         QQuickItem *b = held("free"), *f = flick();
         QVERIFY(b && f && f->property("interactive").toBool());
         const auto y = [&] { return f->property("contentY").toDouble(); };

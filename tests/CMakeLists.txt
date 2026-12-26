@@ -765,6 +765,17 @@ add_test(NAME test_overviewmain_recipe_wide COMMAND test_overviewmain ownerRecip
 set_tests_properties(test_overviewmain_recipe_wide PROPERTIES TIMEOUT 120
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_RECIPE=1;QTMUX_TEST_WIDE_FONT=1;QTMUX_TEST_SYSTEM_LOCALE=en_US")
 
+# Die drei Dialoge mit breiten Zeichen: Keine Zeile schiebt den Inhalt über den Rand (rot im Lauf 51874222332).
+# 17, weil erst damit jede geänderte Zeile für sich zu breit wäre. Unter Windows weniger: Dort sind die Zeichen ohne
+# Schriften schon doppelt so breit.
+set(qtmux_dialogs_wide 17)
+if(WIN32)
+    set(qtmux_dialogs_wide 10)
+endif()
+add_test(NAME test_overviewmain_dialogs_wide COMMAND test_overviewmain dialogLinesStayInside setupDialogsInALowWindow)
+set_tests_properties(test_overviewmain_dialogs_wide PROPERTIES TIMEOUT 120
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_WIDE_FONT=${qtmux_dialogs_wide}")
+
 # Die Seitenleiste klappt von selbst ein (QTMUX-204), am echten Main.qml.
 qt_add_executable(test_sidebarmain tst_sidebarmain.cpp)
 target_link_libraries(test_sidebarmain PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)

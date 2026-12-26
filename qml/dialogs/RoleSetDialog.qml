@@ -201,6 +201,7 @@ AppDialog {
             Text {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
+                wrapMode: Text.Wrap
                 text: qsTr("Rollensatz anlegen")
                 color: Theme.textBright
                 font.pixelSize: 15
@@ -283,7 +284,7 @@ AppDialog {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
-                    Text { textFormat: Text.PlainText; text: qsTr("Neues Projekt"); color: Theme.muted; font.pixelSize: 12 }
+                    Text { Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: qsTr("Neues Projekt"); color: Theme.muted; font.pixelSize: 12 }
                     DialogField {
                         id: nameField
                         objectName: "nameField"
@@ -475,6 +476,7 @@ AppDialog {
                 objectName: "busyText"
                 visible: dlg.busy
                 Layout.fillWidth: true
+                wrapMode: Text.Wrap
                 color: Theme.textBright
                 font.pixelSize: 12
                 text: qsTr("Die Sitzungen werden angelegt …")

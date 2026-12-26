@@ -36,6 +36,7 @@
 #include "DialogSettled.h"
 #include "TestShell.h"
 #include "TestSpeaks.h"
+#include "UiTestEnv.h"
 #include "UpdateBridge.h"
 #include "UpdateQuit.h"
 #include "Theme.h"
@@ -83,6 +84,7 @@ Q_IMPORT_QML_PLUGIN(QTmuxPlugin)
         QSKIP("Das Fenster ist aktiv, obwohl der Lauf ein inaktives verlangt; er sagt darüber nichts."); } while (false)
 // Kürzel wirken nur im aktiven Fenster. Macht das System es nicht aktiv (Windows-Runner, Lauf
 // 50962039113), wird der Fall mit diesem Satz übersprungen statt je 5 s zu warten.
+#undef NEEDS_ACTIVE_WINDOW   // die Fassung aus UiTestEnv.h wartet je Fall und nimmt das Fenster als Argument
 #define NEEDS_ACTIVE_WINDOW() \
     do { if (!m_win->isActive()) QSKIP("Das Fenster ist hier nicht aktiv; Tastenkürzel wirken nur im aktiven Fenster."); } while (false)
 
@@ -2636,6 +2638,12 @@ private slots:
                     break;
                 }
             const QPoint p = sceneCenter(b);
+            // Nach dem Rollen noch abgeschnitten: Der Knopf steht seitlich über dem Rand, der Klick träfe nichts.
+            for (QQuickItem *c = b->parentItem(); c; c = c->parentItem())
+                if (c->clip() && !c->mapRectToScene(QRectF(0, 0, c->width(), c->height())).contains(p)) {
+                    qWarning().noquote() << text << "ist abgeschnitten: Mitte" << c->mapFromScene(p) << "in einer Fläche von" << c->width() << "x" << c->height();
+                    return false;
+                }
             if (!QRect({}, m_win->size()).contains(p)) { qWarning().noquote() << text << "liegt außerhalb" << p; return false; }
             // Verliert der Knopf unter dem Druck den Fokus, bricht Qt ihn ab, und der Klick ist weg (so sah der rote
             // Linux-Lauf 51874222332 aus). Kein zweiter Klick: Er verdeckte es. Die Meldung nennt, wer den Fokus nahm.
@@ -3712,11 +3720,13 @@ private slots:
             m_win->resize(was);
         });
         m_win->setMinimumSize(QSize(320, 240));
+        // Ohne echte Schriften ist der Inhalt höher; „genug Platz“ heißt dann mehr.
+        const int tall = qtmux_test::realFonts() ? 900 : 1800, low = 440;
         for (const bool english : {false, true}) {
             app->setProperty("language", english ? QStringLiteral("en") : QStringLiteral("de"));
             if (english) QCoreApplication::installTranslator(&en);
             m_engine->retranslate();
-            for (const int height : {900, 440}) {
+            for (const int height : {tall, low}) {
                 m_win->resize(1000, height);
                 QTRY_COMPARE(m_win->contentItem()->size().toSize(), QSize(1000, height));
                 for (const char *id : {"projectDialog", "familyDialog", "roleSetDialog"}) {
@@ -3740,9 +3750,9 @@ private slots:
                     QQuickItem *area = note->parentItem();
                     while (area && !area->inherits("QQuickFlickable")) area = area->parentItem();
                     QVERIFY2(area, qPrintable(what));
-                    QVERIFY2(area->property("interactive").toBool() == (height == 440), qPrintable(what));
+                    QVERIFY2(area->property("interactive").toBool() == (height == low), qPrintable(what));
                     const QRectF n = note->mapRectToItem(area, QRectF(0, 0, note->width(), note->height()));
-                    QVERIFY2(n.left() >= 0 && n.right() <= area->width(), qPrintable(what));
+                    QVERIFY2(n.left() >= 0 && n.right() <= area->width(), qPrintable(QStringLiteral("%1: %2 bis %3 von %4").arg(what).arg(n.left()).arg(n.right()).arg(area->width())));
                     const auto *row = dlg->property("buttonArea").value<QQuickItem *>();
                     QVERIFY2(row && QRectF(0, 0, 1000, height).contains(row->mapRectToScene(QRectF(0, 0, row->width(), row->height()))), qPrintable(what));
                     QMetaObject::invokeMethod(dlg, "close");
@@ -3750,6 +3760,101 @@ private slots:
                 }
             }
         }
+    }
+    /// Ist eine Zeile breiter als der Dialog, schiebt sie den ganzen Inhalt mit, auch „›“; rollt er, schneidet die
+    /// Fläche den Rand ab, und der Klick dort trifft nichts (Linux-Lauf 51874222332). Darum: Bei rollendem Inhalt ragt
+    /// kein sichtbarer Knopf und keine Zeile der drei Dialoge über die Breite. Scharf ist das erst mit breiten Zeichen
+    /// (ctest: `_dialogs_wide`).
+    void dialogLinesStayInside_data()
+    {
+        QTest::addColumn<QString>("id");
+        QTest::addColumn<bool>("english");
+        for (const char *id : {"projectDialog", "familyDialog", "familyDialog-move", "roleSetDialog", "roleSetDialog-busy"})
+            for (const bool english : {false, true}) QTest::addRow("%s-%s", id, english ? "en" : "de") << QString::fromLatin1(id) << english;
+    }
+    void dialogLinesStayInside()
+    {
+        QFETCH(QString, id);
+        QFETCH(bool, english);
+        const QString state = id.section(QLatin1Char('-'), 1);
+        id = id.section(QLatin1Char('-'), 0, 0);
+        QTemporaryDir place;
+        const QString dir = place.filePath(QStringLiteral("kasse"));
+        QVERIFY(QDir().mkpath(dir));
+        const QSize was = m_win->size(), least = m_win->minimumSize();
+        QTranslator en;
+        QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+        auto *app = m_engine->singletonInstance<qtmux::AppController *>("QTmux", "App");
+        const QVariant language = app->property("language");
+        QObject *dlg = byId(id);
+        QVERIFY(dlg);
+        QQuickItem *content = dlg->property("contentItem").value<QQuickItem *>();
+        QQuickItem *note = itemNamed(content, QStringLiteral("firstSetupNote"));
+        QVERIFY(note);
+        const auto back = qScopeGuard([&] {
+            if (state == QLatin1String("busy")) dlg->setProperty("busy", false);
+            QMetaObject::invokeMethod(dlg, "close");
+            note->setProperty("enforces", false);
+            QCoreApplication::removeTranslator(&en);
+            app->setProperty("language", language);
+            m_engine->retranslate();
+            m_win->setMinimumSize(least);
+            m_win->resize(was);
+        });
+        app->setProperty("language", english ? QStringLiteral("en") : QStringLiteral("de"));
+        if (english) QCoreApplication::installTranslator(&en);
+        m_engine->retranslate();
+        m_win->setMinimumSize(QSize(320, 240));
+        m_win->resize(1000, state == QLatin1String("move") ? 260 : 440);
+        note->setProperty("enforces", true);
+        if (id == QLatin1String("projectDialog")) {
+            // Alles, was der Dialog zeigen kann: blättern, abgelehnte Vorschläge, anderes Verzeichnis.
+            QMetaObject::invokeMethod(dlg, "startFor", Q_ARG(QVariant, dir));
+            const QVariant shown = dlg->property("current");
+            const QString key = (shown.canConvert<QJSValue>() ? shown.value<QJSValue>().toVariant() : shown).toMap().value(QStringLiteral("key")).toString();
+            QVERIFY(!key.isEmpty());
+            dlg->setProperty("onlyDir", QString());
+            dlg->setProperty("showRejected", true);
+            dlg->setProperty("run", QStringList{key, QStringLiteral("zweiter")});
+            dlg->setProperty("rejected", QStringList{dir});
+        } else if (id == QLatin1String("familyDialog")) {
+            const QString said = QStringLiteral("Das Projekt „Kasse“ gehört danach zur Familie „Laden“, und seine Sitzungen sind für sie zu sehen.");
+            QMetaObject::invokeMethod(dlg, "openCreateWith", Q_ARG(QVariant, QVariantList()));
+            if (state == QLatin1String("move")) { dlg->setProperty("projectName", QStringLiteral("Kasse")); dlg->setProperty("mode", state); }
+            else dlg->setProperty("projects", QVariantList{QVariantMap{{"id", "p1"}, {"name", "Kasse"}, {"label", "Kasse (Familie Laden)"}, {"familyId", "x"}}});
+            dlg->setProperty("plan", QVariantMap{{"ok", true}, {"text", said}, {"blocked", said}, {"confirm", "x"}});
+        } else {
+            QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, dir));
+            dlg->setProperty("families", QStringList{QStringLiteral("Laden")});
+        }
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        if (id == QLatin1String("roleSetDialog")) {
+            QTRY_VERIFY(!dlg->property("plan").isNull() && !dlg->property("busy").toBool());
+            if (state == QLatin1String("busy")) dlg->setProperty("busy", true);
+        }
+        QVERIFY(sceneStill(m_win) && dialogsSettled(dlg));
+        QQuickItem *body = itemNamed(content, QStringLiteral("body"));
+        QVERIFY(body && body->property("interactive").toBool());   // sonst schnitte niemand etwas ab
+
+        QList<QQuickItem *> all;
+        allItems(content, all);
+        QStringList wide;
+        int texts = 0, buttons = 0;
+        for (QQuickItem *i : all) {
+            const bool text = i->inherits("QQuickText"), button = i->inherits("QQuickAbstractButton");
+            if (!i->isVisible() || i->width() <= 0 || (!text && !button)) continue;
+            if (text && i->property("text").toString().size() < 2) continue;   // Häkchen und Pfeile zählen über ihren Knopf
+            ++(text ? texts : buttons);
+            // Ohne Umbruch und Kürzung malt ein Text über seine eigene Breite hinaus.
+            const bool cut = text && i->property("elide").toInt() != int(Qt::ElideNone);
+            const qreal painted = text && !cut ? qMax(i->width(), i->property("contentWidth").toReal()) : i->width();
+            const QRectF r = i->mapRectToItem(content, QRectF(0, 0, painted, i->height()));
+            if (r.left() < -0.5 || r.right() > content->width() + 0.5)
+                wide << QStringLiteral("%1 „%2“: %3 bis %4").arg(text ? QStringLiteral("Zeile") : QStringLiteral("Knopf"),
+                                                                i->property("text").toString().left(40)).arg(r.left()).arg(r.right());
+        }
+        QVERIFY(texts > 3 && buttons > 1);
+        QVERIFY2(wide.isEmpty(), qPrintable(QStringLiteral("Breite %1: ").arg(content->width()) + wide.join(QStringLiteral("; "))));
     }
     void olderDialogsKeepTheKeyboard_data()
     {
@@ -6147,11 +6252,7 @@ int main(int argc, char **argv)
     // Unter macOS wirkt der Zeiger offscreen auf keinen Knopf und keinen Menüeintrag, unter Linux schon. Überall
     // gleich, sonst zeigt nur die CI, was dabei schiefgeht.
     if (!qEnvironmentVariableIsSet("QT_QUICK_CONTROLS_HOVER_ENABLED")) qputenv("QT_QUICK_CONTROLS_HOVER_ENABLED", "1");
-    if (qEnvironmentVariableIsSet("QTMUX_TEST_WIDE_FONT")) {   // breite Zeichen wie auf einem Rechner ohne Schriften
-        QFont f = QGuiApplication::font();
-        f.setLetterSpacing(QFont::AbsoluteSpacing, 6.0);
-        QGuiApplication::setFont(f);
-    }
+    qtmux_test::applyWideFontIfAsked();   // breite Zeichen wie auf einem Rechner ohne Schriften
     // Die Sprache des Rechners nachstellen, auf dem die CI läuft.
     if (const QString l = qEnvironmentVariable("QTMUX_TEST_SYSTEM_LOCALE"); !l.isEmpty()) QLocale::setDefault(QLocale(l));
     TestOverviewMain t;

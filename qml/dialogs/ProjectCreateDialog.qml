@@ -469,6 +469,7 @@ AppDialog {
                 Text {
                     textFormat: Text.PlainText
                     Layout.fillWidth: true
+                    wrapMode: Text.Wrap
                     text: dlg.counterText
                     color: Theme.muted
                     font.pixelSize: 12
@@ -629,7 +630,7 @@ AppDialog {
                 visible: dlg.current !== null
                 Layout.fillWidth: true
                 spacing: 4
-                Text { textFormat: Text.PlainText; text: qsTr("Sitzungen, die dazugehören würden"); color: Theme.muted; font.pixelSize: 12 }
+                Text { Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: qsTr("Sitzungen, die dazugehören würden"); color: Theme.muted; font.pixelSize: 12 }
                 Text {
                     textFormat: Text.PlainText
                     visible: dlg.current !== null && dlg.current.sessions.length === 0
@@ -705,7 +706,7 @@ AppDialog {
                 visible: dlg.showRejected && dlg.rejected.length > 0
                 Layout.fillWidth: true
                 spacing: 4
-                Text { textFormat: Text.PlainText; text: qsTr("Nicht mehr vorgeschlagen"); color: Theme.muted; font.pixelSize: 12 }
+                Text { Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: qsTr("Nicht mehr vorgeschlagen"); color: Theme.muted; font.pixelSize: 12 }
                 ListView {
                     id: rejectedList
                     objectName: "rejectedList"
@@ -733,7 +734,8 @@ AppDialog {
                         }
                         UpdateButton {
                             objectName: "unrejectButton"
-                            role: "Secondary"; implicitHeight: 28
+                            role: "Secondary"; singleHeight: 28; wrapText: true
+                            Layout.maximumWidth: rejRow.width / 2
                             text: qsTr("Wieder vorschlagen")
                             onClicked: dlg.unreject(rejRow.modelData)
                         }
@@ -746,7 +748,9 @@ AppDialog {
                 objectName: "otherDirButton"
                 visible: dlg.showRejected
                 role: "Secondary"
-                implicitHeight: 28
+                singleHeight: 28
+                wrapText: true
+                Layout.maximumWidth: dlg.availableWidth
                 text: qsTr("Anderes Verzeichnis …")
                 onClicked: dlg.chooseFolderRequested()
             }

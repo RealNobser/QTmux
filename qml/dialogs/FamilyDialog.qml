@@ -163,7 +163,7 @@ AppDialog {
                 visible: !dlg.moving
                 Layout.fillWidth: true
                 spacing: 4
-                Label { text: qsTr("Name der Familie"); color: Theme.muted; font.pixelSize: 12 }
+                Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Name der Familie"); color: Theme.muted; font.pixelSize: 12 }
                 DialogField {
                     id: nameField
                     objectName: "familyName"

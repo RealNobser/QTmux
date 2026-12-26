@@ -262,7 +262,9 @@ private slots:
         QByteArray firstJson;
         for (const AgentModelSource source : {AgentModelSource::Chosen, AgentModelSource::Switched}) {
             model.setAgentModel(row, name, source);
-            const QVariantMap config = model.sessionConfig(row);
+            QVariantMap config = model.sessionConfig(row);
+            // Wird an der laufenden Shell gemessen; kurz nach dem Start steht dort noch der Ordner des Testprogramms.
+            config[QStringLiteral("workingDir")] = QStringLiteral("/");
             QCOMPARE(config.value(QStringLiteral("agentModel")).toString(), name);
             const auto fromSession = sessionFromConfig(config);
             QVERIFY(fromSession);
