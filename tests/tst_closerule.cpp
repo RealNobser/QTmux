@@ -6,6 +6,7 @@
 #include "PtyBackend.h"
 #include "SerialBackend.h"
 #include "Session.h"
+#include "VtScreen.h"
 
 #include <QDirIterator>
 #include <QFile>
@@ -85,6 +86,15 @@ QStringList notAllowed(const QList<Found> &found)
 
 } // namespace
 
+// Eine Verbindung, die nichts tut.
+class StillBackend : public ITerminalBackend {
+public:
+    bool start(int, int) override { setState(BackendState::Running); return true; }
+    void write(const QByteArray &) override {}
+    void resize(int, int) override {}
+    void terminate() override {}
+};
+
 class TestCloseRule : public QObject {
     Q_OBJECT
 
@@ -159,6 +169,67 @@ private slots:
         QCOMPARE(workOf(s.closeFacts()), Work::Ended);
     }
 
+    // Eine Sitzung über SSH, seriell oder mit einem Plugin ist als Verbindung offen, ohne dass sich ein Vordergrund messen ließe.
+    void aConnectionIsBusy_data()
+    {
+        QTest::addColumn<int>("type");
+        QTest::addColumn<Work>("work");
+        QTest::newRow("SSH") << int(Session::Type::Ssh) << Work::Busy;
+        QTest::newRow("seriell") << int(Session::Type::Serial) << Work::Busy;
+        QTest::newRow("Plugin") << int(Session::Type::App) << Work::Busy;
+        QTest::newRow("Gegenprobe: Shell") << int(Session::Type::Shell) << Work::Unknown;
+    }
+    void aConnectionIsBusy()
+    {
+        QFETCH(int, type);
+        QFETCH(Work, work);
+        Session s;
+        s.attachBackend(new StillBackend, Session::Type(type), 80, 24);
+        s.start(80, 24);
+        QCOMPARE(s.closeFacts().connection, work == Work::Busy);
+        QCOMPARE(workOf(s.closeFacts()), work);
+    }
+
+    // Eine Shell mit eigener Aufgabe ist kein wartender Prompt, auch wenn sie selbst im Vordergrund steht.
+    void aShellWithATaskIsBusy_data()
+    {
+        QTest::addColumn<QString>("args");
+        QTest::addColumn<bool>("plain");
+        QTest::newRow("ohne") << QString() << true;
+        QTest::newRow("-l") << QStringLiteral(" -l") << true;
+        QTest::newRow("--login") << QStringLiteral(" --login") << true;
+        QTest::newRow("--command=") << QStringLiteral(" --command=\"sleep 30\"") << false;
+        QTest::newRow("--command mit Leerzeichen") << QStringLiteral(" --command \"sleep 30\"") << false;
+        QTest::newRow("--init-command=") << QStringLiteral(" --init-command=bauen") << false;
+        QTest::newRow("-c") << QStringLiteral(" -c \"sleep 30\"") << false;
+    }
+    void aShellWithATaskIsBusy()
+    {
+#ifdef Q_OS_WIN
+        QSKIP("Unter Windows ist der Vordergrund nicht feststellbar.");
+#else
+        QFETCH(QString, args);
+        QFETCH(bool, plain);
+        QTemporaryDir dir;
+        // Heißt `fish` und wartet: So hängt die Antwort allein an der Startzeile, und niemand braucht eine echte fish.
+        QFile fish(dir.filePath(QStringLiteral("fish")));
+        QVERIFY(fish.open(QIODevice::WriteOnly));
+        fish.write("#!/bin/sh\nread x\n");
+        fish.close();
+        QVERIFY(fish.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        auto *pty = new PtyBackend;
+        pty->setProgram(fish.fileName() + args);
+        Session s;
+        s.attachBackend(pty, Session::Type::Shell, 80, 24);
+        s.start(80, 24);
+        QCOMPARE(s.state(), BackendState::Running);
+        QCOMPARE(pty->startedPlainShell(), plain);
+        const Work want = plain ? Work::Idle : Work::Busy;
+        QTRY_COMPARE(workOf(s.closeFacts()), want);
+        QCOMPARE(mustAsk(Ask::WhenRunning, {s.closeFacts()}), !plain);
+#endif
+    }
+
     // An einer echten Shell: Was steht im Vordergrund?
     void aLocalShellIsMeasured()
     {
@@ -193,6 +264,20 @@ private slots:
         QVERIFY(becomes(shell, Work::Busy, QStringLiteral("sleep")));
         shell.write(QByteArray(1, 3));
         QVERIFY(becomes(shell, Work::Idle));
+        // Grenzen, wie das Handbuch sie nennt: Angehaltenes und eine Schleife in der Shell selbst zählen nicht …
+        shell.write("sleep 30\r");
+        QVERIFY(becomes(shell, Work::Busy, QStringLiteral("sleep")));
+        shell.write(QByteArray(1, 26));
+        QVERIFY(becomes(shell, Work::Idle));
+        shell.write("while :; do read x; done\r");
+        QTest::qWait(200);
+        QCOMPARE(workOf(shell.closeFacts()), Work::Idle);
+        // … die Schleife doch, sobald die Shell den Beginn eines Kommandos meldet (OSC 133).
+        shell.screen()->inputWrite("\x1b]133;C\x07");
+        QCOMPARE(workOf(shell.closeFacts()), Work::Busy);
+        shell.screen()->inputWrite("\x1b]133;D;0\x07");
+        QCOMPARE(workOf(shell.closeFacts()), Work::Idle);
+        shell.write(QByteArray(1, 3));
         // Ein Skript heißt im Vordergrund selbst `sh` und ist doch kein wartender Prompt.
         shell.write("sh " + script.fileName().toUtf8() + "\r");
         QVERIFY(becomes(shell, Work::Busy));

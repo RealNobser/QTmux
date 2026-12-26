@@ -94,10 +94,11 @@ Choose how often QTmux asks under **Settings › General › Ask before closing*
 - **Always** is the default.
 - **Only if something is running** asks for an agent, a running program, an open connection and an open
   task, and when QTmux cannot tell. On Windows that is always the case. A program started in the background
-  (`command &`) does not count as running.
+  (`command &`) does not count as running, nor does one suspended with Ctrl+Z or, without
+  [shell integration](terminal.md#shell-integration), a loop in the shell itself.
 - **Never** closes at once.
 
-When an agent closes a session over MCP, QTmux does not ask.
+If the program has already ended, or an agent closes a session over MCP, QTmux does not ask.
 
 ## Switching between windows
 

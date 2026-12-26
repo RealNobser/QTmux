@@ -100,10 +100,11 @@ bool PtyBackend::start(int cols, int rows) {
     if (m_loginShell && args.isEmpty())
         argv0 = QStringLiteral("-") + QFileInfo(program).fileName();
 
-    // Ein Wort ohne `-` ist ein Skript, ein kurzer Schalter mit `c` ein Kommando.
+    // Ein Wort ohne `-` ist ein Skript oder der Wert eines Schalters, ein kurzer Schalter mit `c` ein Kommando.
+    // Ein langer mit `=` kann eines tragen (`fish --command=…`): im Zweifel keine reine Shell.
     m_plainShell = isShellProcessName(QFileInfo(program).fileName())
                    && std::none_of(args.cbegin(), args.cend(), [](const QString &a) {
-                          return !a.startsWith(QLatin1Char('-')) || (!a.startsWith(QLatin1String("--")) && a.contains(QLatin1Char('c')));
+                          return !a.startsWith(QLatin1Char('-')) || a.contains(a.startsWith(QLatin1String("--")) ? QLatin1Char('=') : QLatin1Char('c'));
                       });
 
     m_cols = cols;

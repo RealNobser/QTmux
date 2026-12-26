@@ -99,10 +99,11 @@ Wie oft QTmux fragt, wählen Sie unter **Einstellungen › Allgemein › Vor dem
 - **Immer** ist die Vorgabe.
 - **Nur wenn etwas läuft** fragt bei einem Agenten, einem laufenden Programm, einer offenen Verbindung und
   einem offenen Auftrag, und wenn QTmux es nicht feststellen kann. Unter Windows ist das immer so. Ein im
-  Hintergrund gestartetes Programm (`befehl &`) zählt nicht als laufend.
+  Hintergrund gestartetes Programm (`befehl &`) zählt nicht als laufend, ebenso wenig ein mit Strg+Z
+  angehaltenes und, ohne [Shell-Integration](terminal.md#shell-integration), eine Schleife in der Shell selbst.
 - **Nie** schließt sofort.
 
-Schließt ein Agent über MCP eine Session, fragt QTmux nicht.
+Ist das Programm schon beendet oder schließt ein Agent über MCP eine Session, fragt QTmux nicht.
 
 ## Zwischen Fenstern wechseln
 

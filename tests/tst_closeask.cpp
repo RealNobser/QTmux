@@ -637,6 +637,76 @@ private slots:
         QTRY_COMPARE(m_sessions->count(), 2);
     }
 
+    // Bekommt die Sitzung bei offener Rückfrage eine Rolle oder einen Auftrag, muss der Mensch das erst sehen.
+    void aNewRoleOrTaskStopsTheAnswer_data()
+    {
+        QTest::addColumn<bool>("task");
+        QTest::newRow("Rolle") << false;
+        QTest::newRow("Auftrag") << true;
+    }
+    void aNewRoleOrTaskStopsTheAnswer()
+    {
+        using namespace hierarchy;
+        QFETCH(bool, task);
+        start(true, 0);
+        twoWindows();
+        idle();
+        HierarchyStore *store = HierarchyStore::instance();
+        const auto tidy = qScopeGuard([&] { store->removeProject(QStringLiteral("p")); });
+        QVERIFY(store->upsertProject({.id = QStringLiteral("p"), .name = QStringLiteral("Wetter")}));
+        Session *lead = m_sessions->sessions().first(), *worker = session(js(QStringLiteral("findLeaf(activePaneId).leaf.sessionId")).toInt());
+        QVERIFY(worker && worker != lead);
+        QVERIFY(store->setMembership({lead->uid(), {NodeKind::Project, QStringLiteral("p")}, Role::Coordinator}));
+        const auto join = [&] { return store->setMembership({worker->uid(), {NodeKind::Project, QStringLiteral("p")}, Role::Worker}); };
+        // Beim Auftrag läuft schon etwas: Sonst hielte schon der Wechsel von „frei“ auf „beschäftigt“ die Antwort an.
+        if (task) { QVERIFY(join()); worker->setPresenceProbeForTest(Foreground::Other, false); }
+        go(QStringLiteral("menu-pane"));
+        QVERIFY(opened());
+        QVERIFY(dialogsSettled(m_ask));
+        QCOMPARE(listed(), QList<int>{worker->id()});
+        if (task) QVERIFY(TaskBookStore::instance()->assign(store->hierarchy(), roleaccess::Caller::session(lead->uid()), worker->uid(), QStringLiteral("Messwerte"), {}).ok);
+        else QVERIFY(join());
+        QMetaObject::invokeMethod(m_ask, "confirm");
+        QVERIFY(asking());
+        QCOMPARE(m_sessions->count(), 3);
+        QVERIFY(part("closeAskMessage")->isVisible());
+        const QString now = texts("closeAskDetail").join(u'|');
+        QVERIFY2(now.contains(task ? QStringLiteral("Offener Auftrag: ") : QStringLiteral("Rolle: Worker in Wetter")), qPrintable(now));
+        agree();
+        QTRY_COMPARE(m_sessions->count(), 2);
+    }
+    // „Nur wenn etwas läuft“: Ein offener Auftrag zählt, auch wenn die Shell am Prompt wartet.
+    void anOpenTaskCounts_data()
+    {
+        QTest::addColumn<bool>("task");
+        QTest::newRow("mit Auftrag") << true;
+        QTest::newRow("nur die Rolle") << false;
+    }
+    void anOpenTaskCounts()
+    {
+        using namespace hierarchy;
+        QFETCH(bool, task);
+        start(true, 1);
+        twoWindows();
+        idle();
+        HierarchyStore *store = HierarchyStore::instance();
+        const auto tidy = qScopeGuard([&] { store->removeProject(QStringLiteral("p")); });
+        QVERIFY(store->upsertProject({.id = QStringLiteral("p"), .name = QStringLiteral("Wetter")}));
+        Session *lead = m_sessions->sessions().first(), *worker = session(js(QStringLiteral("findLeaf(activePaneId).leaf.sessionId")).toInt());
+        QVERIFY(worker && worker != lead);
+        QVERIFY(store->setMembership({lead->uid(), {NodeKind::Project, QStringLiteral("p")}, Role::Coordinator}));
+        QVERIFY(store->setMembership({worker->uid(), {NodeKind::Project, QStringLiteral("p")}, Role::Worker}));
+        if (task) QVERIFY(TaskBookStore::instance()->assign(store->hierarchy(), roleaccess::Caller::session(lead->uid()), worker->uid(), QStringLiteral("Messwerte"), {}).ok);
+        go(QStringLiteral("menu-pane"));
+        if (task) {
+            QVERIFY(opened());
+            QCOMPARE(m_sessions->count(), 3);
+        } else {
+            QTRY_COMPARE(m_sessions->count(), 2);
+            QVERIFY(!asking());
+        }
+    }
+
     // --- Was dasteht ---
     void itSaysWhatIsLost()
     {

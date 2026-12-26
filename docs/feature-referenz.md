@@ -637,7 +637,8 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Aufrufen. `window/confirmClose`: 0 immer (Vorgabe, auch bei unbekanntem Wert), 1 nur wenn etwas läuft,
   2 nie. Was „läuft“ heißt, entscheidet Gui-frei `closerule` (`src/core/CloseRule.h`) aus
   `Session::closeFacts`: Agent, offene Verbindung, offener Auftrag oder ein anderes Programm im
-  Vordergrund des PTY als die gestartete Shell. Hintergrundjobs zählen nicht; ist der Vordergrund nicht
+  Vordergrund des PTY als die gestartete Shell. Hintergrundjobs, mit Strg+Z Angehaltenes und
+  eine Schleife in der Shell ohne OSC-133-Marken zählen nicht; ist der Vordergrund nicht
   feststellbar (Windows), wird gefragt. `CloseAskDialog` merkt sich Kennungen, keine Zeilen, und liest
   vor dem Schließen neu: Hat sich Wesentliches geändert, bleibt er offen und zeigt den neuen Stand.
   Beim letzten Fenster fragt nur einer: die Beenden-Rückfrage, wenn sie an ist, sonst dieser Dialog.

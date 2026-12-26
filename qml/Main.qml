@@ -784,7 +784,7 @@ ApplicationWindow {
 
     // --- Schließen durch den Menschen (QTMUX-221) --------------------------
     // 🔑 JEDER Weg des Menschen, der eine Sitzung schließt, geht über `askClose`; MCP ruft `closeWindowRow`
-    // und `closePane` wie bisher direkt. Ein Wächter (tst_closeask.cpp) meldet jede Stelle in qml/, die
+    // und `closePane` wie bisher direkt. Ein Wächter (tst_closerule.cpp) meldet jede Stelle in qml/, die
     // daran vorbeigeht. Gemerkt werden Kennungen, nie Zeilen: Bis zur Antwort kann sich alles verschieben.
     function askCloseWindow(windowId) { askClose(windowId, -1) }
     function askClosePane(paneId) {     // ein Pane des vorderen Fensters
