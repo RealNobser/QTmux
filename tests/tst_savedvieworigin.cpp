@@ -211,7 +211,8 @@ private slots:
         const QString here = newId();
         const QList<SessionEntry> sessions{agent("a", "ref-1", "claude --model opus"), agent("b", {}, "claude --resume ref-2"), agent("c", {}, "claude"),
                                            agent("d", {}, "claude --resume=\"ref-4\""),
-                                           agent("e", {}, "claude --continue"), agent("f", {}, "claude --resume \"ref-6\"")};
+                                           agent("e", {}, "claude --continue"), agent("f", {}, "claude --resume \"ref-6\""),
+                                           agent("g", {}, "claude \"--resume\" ref-7"), agent("h", "ref-8", "claude --model x \"ref-8\"")};
         PlanInput in;
         in.installation = here;
         const Plan own = planRestore(viewOf(sessions, here), in);
@@ -222,15 +223,22 @@ private slots:
             const Plan p = planRestore(viewOf(sessions, origin), in);
             QVERIFY(p.foreign);
             QCOMPARE(p.notes, (QList<Note>{{"a", 0, Reason::ConversationElsewhere, "ref-1"}, {"b", 1, Reason::ConversationElsewhere, "ref-2"},
-                                          {"d", 3, Reason::ConversationInLine, "ref-4"}, {"e", 4, Reason::ConversationElsewhere, {}},
-                                          {"f", 5, Reason::ConversationUnknown, {}}}));
+                                          {"d", 3, Reason::ConversationElsewhere, "ref-4"}, {"e", 4, Reason::ConversationElsewhere, {}},
+                                          {"f", 5, Reason::ConversationElsewhere, "ref-6"}, {"g", 6, Reason::ConversationInLine, "ref-7"},
+                                          {"h", 7, Reason::ConversationElsewhere, "ref-8"}}));
             for (const PlannedWindow &w : p.windows) {
                 QVERIFY(w.panes[0].startAgent);
                 QCOMPARE(w.panes[0].session.agentSessionRef, QString());
             }
             QCOMPARE(p.windows[0].panes[0].session.agentCommand, QStringLiteral("claude --model opus"));
-            QCOMPARE(p.windows[1].panes[0].session.agentCommand, QStringLiteral("claude"));
+            for (int i : {1, 3, 5}) QCOMPARE(p.windows[i].panes[0].session.agentCommand, QStringLiteral("claude"));
+            QCOMPARE(p.windows[7].panes[0].session.agentCommand, QStringLiteral("claude --model x"));    // Rest einer älteren Fassung
         }
+        // Der Rest einer älteren Fassung geht auch aus dem Programm.
+        SessionEntry program = agent("p", "ref-8", {});
+        program.program = "claude 'ref-8' --model x";
+        QCOMPARE(planRestore(viewOf({program}, newId()), in).windows[0].panes[0].session.program, QStringLiteral("claude --model x"));
+
         // Ohne eigene Kennung lässt es sich nicht sagen: Dann gilt sie als fremd.
         QVERIFY(isForeign(viewOf({}, here), {}) && isForeign(viewOf({}, {}), {}));
 

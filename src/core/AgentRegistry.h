@@ -162,9 +162,11 @@ public:
 
     /// Die Startzeile ohne die Argumente, die nur eine Unterhaltung auswählen
     /// (`AgentInfo::sessionFlags`, `sessionValueFlags`). Unverändert zurück, wenn kein
-    /// Agent erkannt wird oder er keine solchen Argumente belegt hat. Argumente
-    /// innerhalb von Anführungszeichen bleiben stehen (ein Prompttext darf „--continue“
-    /// enthalten).
+    /// Agent erkannt wird oder er keine solchen Argumente belegt hat. Ein Wert
+    /// geht mit seinem Schalter, auch in Anführungszeichen (`--resume "x"`), mit `=` und verklebt (`-r<Kennung>`,
+    /// `-cd` → `-d`). Alles andere bleibt Zeichen für Zeichen: ein Prompttext, auch wenn er „--continue“ enthält oder
+    /// ist, was hinter `--` steht oder hinter dem Ende des Kommandos (`|`, `;`, `&`, Zeilenumbruch; eine Umleitung
+    /// wie `2>&1`, ein maskierter Operator und ein eingesetztes Kommando `$(…)` beenden es nicht), und was nicht eindeutig ist.
     static QString cleanStartLine(const QString &commandLine);
 
     /// Die Kennung der Unterhaltung, die in der Startzeile selbst steht
@@ -172,8 +174,13 @@ public:
     /// jede Meldung des Agenten, wenn sie beim Start mitgegeben wurde.
     static QString sessionRefInLine(const QString &commandLine);
 
+    /// Fassungen vor 1.14.0 machten aus `claude --resume "<Kennung>"` die Zeile `claude "<Kennung>"` und bewahrten sie
+    /// so auf (QTMUX-224). Nimmt diesen Rest heraus: nur ein Wort in Anführungszeichen, das genau die Kennung derselben
+    /// Sitzung ist und nicht hinter einem Schalter steht, der einen Wert haben könnte.
+    static QString withoutLeftOverRef(const QString &commandLine, const QString &ref);
+
     /// Öffnet diese Zeile ein früheres Gespräch? Anders als `cleanStartLine` und `sessionRefInLine` gilt das für jeden
-    /// Agenten und auch für Wörter in Anführungszeichen, denn die Shell reicht sie ohne diese weiter. Ein Prompttext
+    /// Agenten und auch für Schalter in Anführungszeichen (`"--resume" x`), denn die Shell reicht sie ohne diese weiter. Ein Prompttext
     /// in Anführungszeichen ist EIN Wort und wählt nichts. Das Ergebnis ist für einen Hinweis gedacht: Ein bekanntes
     /// Wort zählt überall in der Zeile, und „beginnt neu“ steht nur da, wo jedes Wort bekannt ist.
     static LineConversation conversationInLine(const QString &commandLine);

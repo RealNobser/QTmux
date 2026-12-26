@@ -15,6 +15,15 @@ private slots:
     void cleanRemovesSessionSelection();
     void cleanKeepsQuotedTextAndForeignLines();
     void refIsReadFromTheLine();
+    void valuesInQuotesGoWithTheirFlag_data();
+    void valuesInQuotesGoWithTheirFlag();
+    void everythingElseStaysAsWritten_data();
+    void everythingElseStaysAsWritten();
+    void theCommandEndsWhereTheShellEndsIt_data();
+    void theCommandEndsWhereTheShellEndsIt();
+    void promptsSurviveTheRestart();
+    void leftOverOfAnOlderVersionGoes();
+    void agentsWithoutCleaningKeepTheirLine();
     void onlySafeRefsReachAStartLine();
     void startWithGivenId();
     void resumeNeverCollidesWithTypedSelection();
@@ -61,6 +70,226 @@ void TestAgentStartLine::cleanKeepsQuotedTextAndForeignLines() {
     QCOMPARE(clean("codex resume --last"), QStringLiteral("codex resume --last"));
     QCOMPARE(clean("agy --continue"), QStringLiteral("agy --continue"));
     QCOMPARE(clean(""), QString());
+}
+
+// QTMUX-224: Was die Zeile an Auswahl trägt, geht samt Wert, in jeder Schreibweise. Danach entscheidet der Modus.
+void TestAgentStartLine::valuesInQuotesGoWithTheirFlag_data() {
+    QTest::addColumn<QString>("line");
+    QTest::addColumn<QString>("rest");     // hinter „claude“
+    QTest::addColumn<QString>("ref");
+    const auto row = [](const char *line, const char *rest, const char *ref) {
+        QTest::newRow(line) << QString::fromUtf8(line) << QString::fromUtf8(rest) << QString::fromUtf8(ref);
+    };
+    row("claude --resume \"U-1\"", "", "U-1");
+    row("claude --resume 'U-1'", "", "U-1");
+    row("claude -r \"U-1\" --model x", " --model x", "U-1");
+    row("claude --session-id \"U-1\" --model x", " --model x", "U-1");
+    row("claude --session-id='U-1'", "", "U-1");
+    row("claude --resume=\"U-1\" --model x", " --model x", "U-1");
+    row("claude --resume \"ein  Name\" --model x", " --model x", "");
+    row("claude --resume='ein Name'", "", "");
+    row("claude --resume \"\"", "", "");
+    row("claude --resume \"sag \\\"hallo\\\" dazu\" --model x", " --model x", "");
+    row("claude --resume ein\\ Name --model x", " --model x", "");
+    row("claude -rU-1 --model x", " --model x", "U-1");
+    row("claude -r\"U-1\"", "", "U-1");
+    row("claude -crU-1", "", "U-1");
+    row("claude -cr 'U-1' --model x", " --model x", "U-1");
+    row("claude -cd", " -d", "");
+    row("claude -cp \"hallo  du\"", " -p \"hallo  du\"", "");
+    row("claude --resume \"--model\" x", " \"--model\" x", "");      // die Shell gibt einen Schalter weiter, keinen Wert
+    row("claude --add-dir \"C:\\x\\\" --resume \"U-1\"", " --add-dir \"C:\\x\\\"", "U-1");
+    row("claude --resume && ls", " && ls", "");
+    row("claude \"hallo\" --resume \"U-1\"", " \"hallo\"", "U-1");
+    row("claude --resume\t\"U-1\"\t--model x", " --model x", "U-1");
+    // Ein eingesetztes Kommando ist ein Teil seines Wortes.
+    row("claude --resume \"$(cat \"mein name\")\" --model x", " --model x", "");
+    row("claude --resume $(cat a | tail -1) --model x", " --model x", "");
+    row("claude \"$(cat \"a b\") --continue\" --resume \"U-1\"", " \"$(cat \"a b\") --continue\"", "U-1");
+    row("claude \"$(echo ')' \\) \")\" --continue)\" --resume \"U-1\"", " \"$(echo ')' \\) \")\" --continue)\"", "U-1");
+    row("claude \"kostet $(5\" --resume \"U-1\"", " \"kostet $(5\"", "U-1");
+    row("claude 'a $(' --resume \"U-1\" ')'", " 'a $(' ')'", "U-1");      // in einfachen Anführungszeichen nur Text
+    row("claude $(echo \\) | cat) --resume \"U-1\"", " $(echo \\) | cat)", "U-1");
+    row("claude $(echo ')' | cat) --resume \"U-1\"", " $(echo ')' | cat)", "U-1");
+    row("claude $(a $(b) | c) --resume \"U-1\"", " $(a $(b) | c)", "U-1");
+    row("claude --resume < a.txt \"U-1\"", " < a.txt", "U-1");
+    row("claude < a.txt --resume \"U-1\" --model x", " < a.txt --model x", "U-1");
+    // Was der Agent nicht bekommt, bleibt: Umleitungen, das nächste Kommando.
+    row("claude --resume \"U-1\"; ls", " ; ls", "U-1");
+    row("claude --resume \"U-1\">a.log", " >a.log", "U-1");
+    row("claude --resume >a.log \"U-1\"", " >a.log", "U-1");
+    row("claude --resume=\"U-1\"&& ls -c", " && ls -c", "U-1");
+}
+
+void TestAgentStartLine::valuesInQuotesGoWithTheirFlag() {
+    QFETCH(QString, line);
+    QFETCH(QString, rest);
+    QFETCH(QString, ref);
+    const auto expected = [&](const char *args) { return QStringLiteral("claude") + QLatin1String(args) + rest; };
+    QCOMPARE(AgentRegistry::cleanStartLine(line), expected(""));
+    QCOMPARE(AgentRegistry::cleanStartLine(expected("")), expected(""));
+    QCOMPARE(AgentRegistry::sessionRefInLine(line), ref);
+    const auto command = [&](ResumeMode m, const char *r) {
+        return AgentRegistry::restorePlan(line, m, QString::fromUtf8(r), QStringLiteral("NEW-1"), false, false).command;
+    };
+    QCOMPARE(command(ResumeMode::Reported, "REF-1"), expected(" --resume REF-1"));
+    QCOMPARE(command(ResumeMode::Reported, ""), expected(" --session-id NEW-1"));
+    QCOMPARE(command(ResumeMode::Last, "REF-1"), expected(" --continue"));
+    QCOMPARE(command(ResumeMode::Pick, "REF-1"), expected(" --resume"));
+    QCOMPARE(command(ResumeMode::None, "REF-1"), expected(""));
+}
+
+// Kein Wert eines solchen Schalters, oder nicht eindeutig: bleibt stehen, Zeichen für Zeichen.
+void TestAgentStartLine::everythingElseStaysAsWritten_data() {
+    QTest::addColumn<QString>("line");
+    for (const char *line : {"claude \"bitte  --resume U-1   erklären\"", "claude '--continue'", "claude \"--resume\" U-1", "claude -- --resume U-1",
+                             "claude \"sag \\\"x\\\" --continue\"", "claude -p \"a\" | tee -c x", "claude ; claude --continue",
+                             "claude --resume \"U-1", "claude -cr \"U-1", "claude don't --continue", "claude -dc", "claude -cxyz",
+                             "claude --resumed U-1", "claude -", "claude \"sag \\\"nimm --resume U-1\\\"\"", "claude --resume=\"U-1", "claude -c1", "claude >a.log -- --continue", "claude \n --continue", "claude & x --continue"})
+        QTest::newRow(line) << QString::fromUtf8(line);
+}
+
+void TestAgentStartLine::everythingElseStaysAsWritten() {
+    QFETCH(QString, line);
+    QCOMPARE(AgentRegistry::cleanStartLine(line), line);
+    QCOMPARE(AgentRegistry::sessionRefInLine(line), QString());
+}
+
+// Zeilen ohne Anführungszeichen, mit fester Erwartung. „Wie vorher“: Die Fassung vor QTMUX-224 lieferte dasselbe
+// (2026-12-26 nebeneinander gemessen).
+void TestAgentStartLine::theCommandEndsWhereTheShellEndsIt_data() {
+    QTest::addColumn<QString>("line");
+    QTest::addColumn<QString>("clean");
+    QTest::addColumn<QString>("ref");
+    QTest::addColumn<QString>("reported");   // Kennung R-9
+    QTest::addColumn<QString>("last");
+    const auto row = [](const char *line, const char *clean, const char *ref, const char *reported, const char *last) {
+        QTest::newRow(line) << QString::fromUtf8(line) << QString::fromUtf8(clean) << QString::fromUtf8(ref) << QString::fromUtf8(reported) << QString::fromUtf8(last);
+    };
+    // Wie vorher:
+    row("claude", "claude", "", "claude --resume R-9", "claude --continue");
+    row("claude --model x", "claude --model x", "", "claude --resume R-9 --model x", "claude --continue --model x");
+    row("claude --resume U-1", "claude", "U-1", "claude --resume R-9", "claude --continue");
+    row("claude --model x --resume U-1 -d", "claude --model x -d", "U-1", "claude --resume R-9 --model x -d", "claude --continue --model x -d");
+    row("claude --continue --model x", "claude --model x", "", "claude --resume R-9 --model x", "claude --continue --model x");
+    row("claude --fork-session --resume U-1", "claude", "U-1", "claude --resume R-9", "claude --continue");
+    row("claude --resume --model x", "claude --model x", "", "claude --resume R-9 --model x", "claude --continue --model x");
+    row("claude --resume=U-1 -d", "claude -d", "U-1", "claude --resume R-9 -d", "claude --continue -d");
+    row("env A=1 claude --continue -d", "env A=1 claude -d", "", "env A=1 claude --resume R-9 -d", "env A=1 claude --continue -d");
+    row("sudo claude --resume U-1", "sudo claude", "U-1", "sudo claude --resume R-9", "sudo claude --continue");
+    row("claude 2>err.log --resume U-1", "claude 2>err.log", "U-1", "claude --resume R-9 2>err.log", "claude --continue 2>err.log");
+    row("claude 2>err.log --continue", "claude 2>err.log", "", "claude --resume R-9 2>err.log", "claude --continue 2>err.log");
+    row("claude --resume U-1 2>err.log", "claude 2>err.log", "U-1", "claude --resume R-9 2>err.log", "claude --continue 2>err.log");
+    row("claude --continue > a.log", "claude > a.log", "", "claude --resume R-9 > a.log", "claude --continue > a.log");
+    row("claude > a.log --continue", "claude > a.log", "", "claude --resume R-9 > a.log", "claude --continue > a.log");
+    row("claude > a.log --resume U-1", "claude > a.log", "U-1", "claude --resume R-9 > a.log", "claude --continue > a.log");
+    row("claude 2>&1 --resume U-1", "claude 2>&1", "U-1", "claude --resume R-9 2>&1", "claude --continue 2>&1");
+    row("claude --resume U-1 2>&1", "claude 2>&1", "U-1", "claude --resume R-9 2>&1", "claude --continue 2>&1");
+    row("claude &>a.log --continue", "claude &>a.log", "", "claude --resume R-9 &>a.log", "claude --continue &>a.log");
+    row("claude >& a.log --continue", "claude >& a.log", "", "claude --resume R-9 >& a.log", "claude --continue >& a.log");
+    row("claude >>a.log --resume U-1 <b.txt", "claude >>a.log <b.txt", "U-1", "claude --resume R-9 >>a.log <b.txt", "claude --continue >>a.log <b.txt");
+    row("claude --resume U-1 | tee a.log", "claude | tee a.log", "U-1", "claude --resume R-9 | tee a.log", "claude --continue | tee a.log");
+    row("claude --continue && ls", "claude && ls", "", "claude --resume R-9 && ls", "claude --continue && ls");
+    row("claude --resume U-1 ; ls -l", "claude ; ls -l", "U-1", "claude --resume R-9 ; ls -l", "claude --continue ; ls -l");
+    row("claude --continue & ls", "claude & ls", "", "claude --resume R-9 & ls", "claude --continue & ls");
+    row("claude --continue -- x", "claude -- x", "", "claude --resume R-9 -- x", "claude --continue -- x");
+    row("claude --resume U-1 -- x", "claude -- x", "U-1", "claude --resume R-9 -- x", "claude --continue -- x");
+    row("codex", "codex", "", "codex resume R-9", "codex resume --last");
+    row("codex -m x", "codex -m x", "", "codex resume R-9 -m x", "codex resume --last -m x");
+    row("codex exec x", "codex exec x", "", "codex exec x", "codex exec x");
+    // Maskierte Zeichen und Umleitungen vor der Auswahl beenden nichts, auch das wie vorher:
+    row("claude https://x.test/a\\?b=1\\&c=2 --resume U-1", "claude https://x.test/a\\?b=1\\&c=2", "U-1", "claude --resume R-9 https://x.test/a\\?b=1\\&c=2", "claude --continue https://x.test/a\\?b=1\\&c=2");
+    row("claude -p a\\|b --session-id U-1", "claude -p a\\|b", "U-1", "claude --resume R-9 -p a\\|b", "claude --continue -p a\\|b");
+    row("claude a\\;b --continue", "claude a\\;b", "", "claude --resume R-9 a\\;b", "claude --continue a\\;b");
+    row("claude a\\>b --resume U-1", "claude a\\>b", "U-1", "claude --resume R-9 a\\>b", "claude --continue a\\>b");
+    row("claude a\\<b --resume U-1", "claude a\\<b", "U-1", "claude --resume R-9 a\\<b", "claude --continue a\\<b");
+    row("claude a\\\\\\&b --resume U-1", "claude a\\\\\\&b", "U-1", "claude --resume R-9 a\\\\\\&b", "claude --continue a\\\\\\&b");
+    row("claude --add-dir C:\\x\\ --resume U-1", "claude --add-dir C:\\x\\", "U-1", "claude --resume R-9 --add-dir C:\\x\\", "claude --continue --add-dir C:\\x\\");
+    row("claude --add-dir \\\\server\\x --resume U-1", "claude --add-dir \\\\server\\x", "U-1", "claude --resume R-9 --add-dir \\\\server\\x", "claude --continue --add-dir \\\\server\\x");
+    row("claude < a.txt --resume U-1", "claude < a.txt", "U-1", "claude --resume R-9 < a.txt", "claude --continue < a.txt");
+    row("claude $(git diff | head) --continue", "claude $(git diff | head)", "", "claude --resume R-9 $(git diff | head)", "claude --continue $(git diff | head)");
+    row("claude $(a $(b|c) d) --resume U-1", "claude $(a $(b|c) d)", "U-1", "claude --resume R-9 $(a $(b|c) d)", "claude --continue $(a $(b|c) d)");
+    row("claude `a|b` --resume U-1", "claude `a|b`", "U-1", "claude --resume R-9 `a|b`", "claude --continue `a|b`");
+    row("claude <(a|b) --resume U-1", "claude <(a|b)", "U-1", "claude --resume R-9 <(a|b)", "claude --continue <(a|b)");
+    row("claude --resume U-1 --add-dir C:\\x\\&& ls", "claude --add-dir C:\\x\\&& ls", "U-1", "claude --resume R-9 --add-dir C:\\x\\&& ls", "claude --continue --add-dir C:\\x\\&& ls");
+    row("claude a\\\\& b --resume U-1", "claude a\\\\& b --resume U-1", "", "claude --resume R-9 a\\\\& b --resume U-1", "claude --continue a\\\\& b --resume U-1");
+    row("claude && git rebase --continue", "claude && git rebase --continue", "", "claude --resume R-9 && git rebase --continue", "claude --continue && git rebase --continue");
+    row("claude | tool --resume x", "claude | tool --resume x", "", "claude --resume R-9 | tool --resume x", "claude --continue | tool --resume x");
+    row("claude 2>&1 | tee -c x", "claude 2>&1 | tee -c x", "", "claude --resume R-9 2>&1 | tee -c x", "claude --continue 2>&1 | tee -c x");
+    row("claude ; claude --continue", "claude ; claude --continue", "", "claude --resume R-9 ; claude --continue", "claude --continue ; claude --continue");
+    row("claude -- --resume U-1", "claude -- --resume U-1", "", "claude --resume R-9 -- --resume U-1", "claude --continue -- --resume U-1");
+    row("claude --resume U-1; ls", "claude ; ls", "U-1", "claude --resume R-9 ; ls", "claude --continue ; ls");
+    row("claude --resume 2>err.log", "claude 2>err.log", "", "claude --resume R-9 2>err.log", "claude --continue 2>err.log");
+    row("claude --resume U-1>a.log", "claude >a.log", "U-1", "claude --resume R-9 >a.log", "claude --continue >a.log");
+    row("claude -rU-1", "claude", "U-1", "claude --resume R-9", "claude --continue");
+    row("codex | tee x", "codex | tee x", "", "codex resume R-9 | tee x", "codex resume --last | tee x");
+    row("codex 2>err.log", "codex 2>err.log", "", "codex resume R-9 2>err.log", "codex resume --last 2>err.log");
+    row("codex 2>err.log -m x", "codex 2>err.log -m x", "", "codex resume R-9 2>err.log -m x", "codex resume --last 2>err.log -m x");
+    row("claude --add-dir C:\\x\\&& ls -c", "claude --add-dir C:\\x\\&& ls -c", "", "claude --resume R-9 --add-dir C:\\x\\&& ls -c", "claude --continue --add-dir C:\\x\\&& ls -c");
+    row("claude --add-dir C:\\x\\| more --continue", "claude --add-dir C:\\x\\| more", "", "claude --resume R-9 --add-dir C:\\x\\| more", "claude --continue --add-dir C:\\x\\| more");
+    row("claude $(a|b) | tee -c x", "claude $(a|b) | tee -c x", "", "claude --resume R-9 $(a|b) | tee -c x", "claude --continue $(a|b) | tee -c x");
+}
+
+void TestAgentStartLine::theCommandEndsWhereTheShellEndsIt() {
+    QFETCH(QString, line);
+    QFETCH(QString, clean);
+    QFETCH(QString, ref);
+    QFETCH(QString, reported);
+    QFETCH(QString, last);
+    const auto command = [&](ResumeMode m) { return AgentRegistry::restorePlan(line, m, QStringLiteral("R-9"), QString(), false, false).command; };
+    QCOMPARE(AgentRegistry::cleanStartLine(line), clean);
+    QCOMPARE(AgentRegistry::sessionRefInLine(line), ref);
+    QCOMPARE(command(ResumeMode::Reported), reported);
+    QCOMPARE(command(ResumeMode::Last), last);
+}
+
+void TestAgentStartLine::promptsSurviveTheRestart() {
+    // Der Prompttext enthält den Schalter des Modus: Fortgesetzt wird trotzdem, und der Text bleibt, wie er ist.
+    const QString prompt = QStringLiteral("\"nimm  --resume   U-1  und --continue\"");
+    const RestorePlan p = AgentRegistry::restorePlan(QStringLiteral("claude --resume 'ALT' ") + prompt, ResumeMode::Reported,
+                                                     QStringLiteral("REF-1"), QString(), false, false);
+    QCOMPARE(p.command, QStringLiteral("claude --resume REF-1 ") + prompt);
+    QCOMPARE(p.fallback, QStringLiteral("claude --session-id REF-1 ") + prompt);
+    QCOMPARE(AgentRegistry::resumeCommand(QStringLiteral("claude ") + prompt, ResumeMode::Last), QStringLiteral("claude --continue ") + prompt);
+    // Steht das Argument schon da, kommt es nicht ein zweites Mal hinein.
+    QCOMPARE(AgentRegistry::resumeCommand(QStringLiteral("agy --x --continue"), ResumeMode::Last), QStringLiteral("agy --x --continue"));
+    QCOMPARE(AgentRegistry::resumeCommand(QStringLiteral("env A=1 codex -m \"a  b\""), ResumeMode::Last),
+             QStringLiteral("env A=1 codex resume --last -m \"a  b\""));
+}
+
+// Ältere Fassungen bewahrten `claude --resume "<Kennung>"` als `claude "<Kennung>"` auf.
+void TestAgentStartLine::leftOverOfAnOlderVersionGoes() {
+    const auto command = [](const char *line, const char *ref = "U-1") {
+        return AgentRegistry::restorePlan(QString::fromUtf8(line), ResumeMode::Reported, QString::fromUtf8(ref), QString(), false, false).command;
+    };
+    QCOMPARE(command("claude \"U-1\""), QStringLiteral("claude --resume U-1"));
+    QCOMPARE(command("claude --verbose 'U-1' --model x"), QStringLiteral("claude --resume U-1 --verbose --model x"));
+    QCOMPARE(command("claude --model=x \"U-1\""), QStringLiteral("claude --resume U-1 --model=x"));
+    // Alles andere kann ein Prompttext oder der Wert eines Schalters sein.
+    QCOMPARE(command("claude \"U-1\"", "U-2"), QStringLiteral("claude --resume U-2 \"U-1\""));
+    QCOMPARE(command("claude \"U-1 \""), QStringLiteral("claude --resume U-1 \"U-1 \""));
+    QCOMPARE(command("claude U-1"), QStringLiteral("claude --resume U-1 U-1"));
+    QCOMPARE(command("claude --model x | grep \"U-1\""), QStringLiteral("claude --resume U-1 --model x | grep \"U-1\""));
+    QCOMPARE(command("claude -- \"U-1\""), QStringLiteral("claude --resume U-1 -- \"U-1\""));
+    QCOMPARE(command("claude --name \"U-1\""), QStringLiteral("claude --resume U-1 --name \"U-1\""));
+    QCOMPARE(command("codex \"U-1\""), QStringLiteral("codex \"U-1\""));
+    QCOMPARE(AgentRegistry::withoutLeftOverRef(QStringLiteral("claude \"\""), QString()), QStringLiteral("claude \"\""));
+}
+
+// Ohne eigene Auswahl-Schalter in der Registry bleibt die Zeile, auch mit Anführungszeichen; der Modus setzt nur ein.
+void TestAgentStartLine::agentsWithoutCleaningKeepTheirLine() {
+    for (const AgentInfo &a : AgentRegistry::all()) {
+        const QString line = a.command + QStringLiteral(" --x \"a  b\"");
+        QCOMPARE(AgentRegistry::cleanStartLine(line), line);
+        for (const ResumeMode m : {ResumeMode::Last, ResumeMode::Pick, ResumeMode::Reported}) {
+            const QString cmd = AgentRegistry::resumeCommand(line, m, QStringLiteral("U-1"));
+            QVERIFY2(cmd.endsWith(QStringLiteral(" --x \"a  b\"")), qPrintable(cmd));
+        }
+        if (!a.sessionValueFlags.isEmpty()) continue;
+        const QString chosen = a.command + QStringLiteral(" --resume \"U-1\"");
+        QCOMPARE(AgentRegistry::cleanStartLine(chosen), chosen);
+        QCOMPARE(AgentRegistry::sessionRefInLine(chosen), QString());
+    }
 }
 
 // Die Kennung kommt von außen und wird beim nächsten Start in eine Shell geschrieben.

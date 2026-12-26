@@ -1,5 +1,8 @@
 #include "AgentRegistry.h"
 
+#include <QSet>
+#include <algorithm>
+
 namespace qtmux {
 
 bool AgentInfo::matches(const QString &base) const {
@@ -278,65 +281,248 @@ QString AgentRegistry::startContextFor(const QString &agentId, const QString &br
 
 namespace {
 
-// Ein Token der Startzeile mit der Auskunft, ob es innerhalb von Anführungszeichen liegt.
-// Geteilt wird wie überall in dieser Datei an Leerzeichen; die Anführungszeichen werden
-// nur MITGEZÄHLT, damit ein Prompttext wie "bitte --continue erklären" unberührt bleibt.
-struct LineToken {
-    QString text;
-    bool quoted = false;   // beginnt in oder gehört zu einem Abschnitt in Anführungszeichen
+// Ein Wort der Startzeile, wie die Shell es weitergibt. An dieser EINEN Zerlegung hängen `cleanStartLine`,
+// `sessionRefInLine` und `conversationInLine` (QTMUX-224).
+struct LineWord {
+    enum class Kind { Word, Redirect, End };   // Umleitung samt Ziel · hier endet das Kommando: | ; & Zeilenumbruch
+    QString raw;           // wie geschrieben, samt Anführungszeichen
+    QString text;          // was beim Programm ankommt
+    Kind kind = Kind::Word;
+    bool open = false;     // das Anführungszeichen wird nicht geschlossen; das Wort reicht bis zum Zeilenende
+    bool glued = false;    // ohne Leerraum an das vorige geschrieben
 };
 
-QList<LineToken> tokenize(const QString &line) {
-    QList<LineToken> out;
-    QChar open;   // offenes Anführungszeichen, sonst Null
-    for (const QString &t : line.trimmed().split(QChar(' '), Qt::SkipEmptyParts)) {
-        LineToken tok{t, !open.isNull()};
-        for (const QChar c : t) {
-            if (open.isNull()) {
-                if (c == QLatin1Char('"') || c == QLatin1Char('\'')) { open = c; tok.quoted = true; }
-            } else if (c == open) {
-                open = QChar();
+// `$(…)`, `<(…)`, `>(…)` oder `` `…` `` ab `at`: Stelle des letzten Zeichens, -1 ohne Ende. Was darin steht, sind Wörter
+// eines anderen Kommandos.
+qsizetype substitutionEnd(const QString &s, qsizetype at) {
+    if (s.at(at) == QLatin1Char('`')) return s.indexOf(QLatin1Char('`'), at + 1);
+    if (!QLatin1String("$<>").contains(s.at(at)) || at + 1 >= s.size() || s.at(at + 1) != QLatin1Char('(')) return -1;
+    int depth = 0;
+    QChar open;
+    for (qsizetype i = at + 1; i < s.size(); ++i) {
+        const QChar ch = s.at(i);
+        if (ch == QLatin1Char('\\') && open != QLatin1Char('\'')) ++i;
+        else if (!open.isNull()) { if (ch == open) open = QChar(); }
+        else if (ch == QLatin1Char('"') || ch == QLatin1Char('\'')) open = ch;
+        else if (ch == QLatin1Char('(')) ++depth;
+        else if (ch == QLatin1Char(')') && --depth == 0) return i;
+    }
+    return -1;
+}
+
+QList<LineWord> splitWords(const QString &s, bool escapes) {
+    using Kind = LineWord::Kind;
+    QList<LineWord> out;
+    LineWord w;
+    QChar open;
+    bool glued = false;
+    bool target = false;   // das nächste Wort ist das Ziel einer Umleitung
+    const auto flush = [&] {
+        if (w.raw.isEmpty()) return;
+        w.glued = glued;
+        if (target && w.kind == Kind::Word) w.kind = Kind::Redirect;
+        target = false;
+        out << w;
+        w = {};
+        glued = true;
+    };
+    for (qsizetype i = 0; i < s.size(); ++i) {
+        const QChar ch = s.at(i);
+        const QChar next = i + 1 < s.size() ? s.at(i + 1) : QChar();
+        if (open.isNull() || (open == QLatin1Char('"') && (ch == QLatin1Char('$') || ch == QLatin1Char('`')))) {
+            if (const qsizetype end = substitutionEnd(s, i); end >= 0) {
+                w.raw += s.mid(i, end - i + 1);
+                w.text += s.mid(i, end - i + 1);
+                i = end;
+                continue;
             }
         }
-        out.append(tok);
+        if (open.isNull()) {
+            // Ein maskierter Operator gehört zum Wort (`a\&b`), nach `\\` ist er wieder einer. `\ ` bleibt eine Grenze: So
+            // endet auch ein Windows-Pfad. Steht hinter dem ohne Leerzeichen ein einzelner Operator (`C:\x\| more`),
+            // gilt die Lesart der Unix-Shells, also kein Ende; cmd und PowerShell enden dort.
+            if (ch == QLatin1Char('\\') && !next.isNull() && QLatin1String("|;&<>\\").contains(next)) {
+                w.raw += ch;
+                w.raw += next;
+                if (next == QLatin1Char('\\')) w.text += ch;   // `\\server` bleibt, wie es dasteht
+                w.text += next;
+                ++i;
+                continue;
+            }
+            if (ch == QLatin1Char(' ') || ch == QLatin1Char('\t')) {
+                flush();
+                glued = false;
+                continue;
+            }
+            const bool both = ch == QLatin1Char('&') && next == QLatin1Char('>');   // `&>`
+            if (both || ch == QLatin1Char('<') || ch == QLatin1Char('>')) {
+                // Eine Zahl direkt davor gehört dazu (`2>`), sonst endet das Wort hier.
+                if (both || !std::all_of(w.raw.cbegin(), w.raw.cend(), [](QChar c) { return c >= QLatin1Char('0') && c <= QLatin1Char('9'); }))
+                    flush();
+                w.raw += ch;
+                while (i + 1 < s.size() && QLatin1String("&|").contains(s.at(i + 1))) w.raw += s.at(++i);   // `>&`, `>|`
+                w.kind = Kind::Redirect;
+                flush();
+                target = true;
+                continue;
+            }
+            if (QLatin1String("|;&\n\r").contains(ch)) {
+                flush();
+                w.raw = w.text = ch;
+                w.kind = Kind::End;
+                flush();
+                continue;
+            }
+        }
+        w.raw += ch;
+        if (open.isNull()) {
+            if (ch == QLatin1Char('"') || ch == QLatin1Char('\'')) { open = ch; continue; }
+        } else if (ch == open) {
+            open = QChar();
+            continue;
+        } else if (escapes && open == QLatin1Char('"') && ch == QLatin1Char('\\')
+                   && (next == QLatin1Char('"') || next == QLatin1Char('\\'))) {
+            w.raw += next;
+            w.text += next;
+            ++i;
+            continue;
+        }
+        w.text += ch;
     }
+    w.open = !open.isNull();
+    flush();
     return out;
 }
 
-// Entfernt die Auswahl-Argumente des Agenten aus den Tokens hinter dem Kommando.
-// `firstRef` (optional) bekommt den ersten Wert eines `sessionIdFlags`-Arguments.
-QStringList withoutSessionArgs(const AgentInfo &a, const QString &line, int cmdIdx,
-                               QString *firstRef = nullptr) {
-    const QList<LineToken> toks = tokenize(line);
-    QStringList out;
-    for (int i = 0; i < toks.size(); ++i) {
-        const LineToken &t = toks.at(i);
-        if (i <= cmdIdx || t.quoted) { out << t.text; continue; }
-        if (a.sessionFlags.contains(t.text)) continue;
-        bool dropped = false;
-        for (const QString &f : a.sessionValueFlags) {
-            if (t.text == f) {
-                // Der Wert ist das nächste Token, sofern es keines der eigenen Flags ist.
-                // (`--resume` kennt auch die Form ohne Wert.)
-                if (i + 1 < toks.size() && !toks.at(i + 1).quoted
-                    && !toks.at(i + 1).text.startsWith(QLatin1Char('-'))) {
-                    if (firstRef && firstRef->isEmpty() && a.sessionIdFlags.contains(f))
-                        *firstRef = toks.at(i + 1).text;
-                    ++i;
-                }
-                dropped = true;
-                break;
-            }
-            if (t.text.startsWith(f + QLatin1Char('='))) {
-                if (firstRef && firstRef->isEmpty() && a.sessionIdFlags.contains(f))
-                    *firstRef = t.text.mid(f.size() + 1);
-                dropped = true;
-                break;
-            }
-        }
-        if (!dropped) out << t.text;
+// Ende des Kommando-Tokens (`detect` zählt an Leerzeichen).
+qsizetype commandEnd(const QString &line, int cmdIdx) {
+    qsizetype at = 0;
+    for (int i = 0;; ++i) {
+        while (at < line.size() && line.at(at) == QLatin1Char(' ')) ++at;
+        while (at < line.size() && line.at(at) != QLatin1Char(' ')) ++at;
+        if (i == cmdIdx || at >= line.size()) return at;
     }
-    return out;
+}
+
+// Was hinter dem Kommando steht, und welche Wörter davon der Agent als Schalter liest. Diese Grenze gilt überall: beim
+// Bereinigen, beim Einsetzen und bei der Frage, ob die Zeile ein Gespräch wählt.
+struct AgentArgs {
+    QString head;            // bis einschließlich Kommando
+    QList<LineWord> all;
+    QList<int> own;          // Stellen in `all`: ohne Umleitungen, bis `--` oder bis das Kommando endet
+    const LineWord &at(qsizetype i) const { return all.at(own.at(i)); }
+    qsizetype size() const { return own.size(); }
+
+    AgentArgs(const QString &line, int cmdIdx) {
+        const qsizetype end = commandEnd(line, cmdIdx);
+        head = line.left(end);
+        // `\"` in Anführungszeichen gilt als Zeichen; geht die Zeile so nicht auf, ist es das Ende eines
+        // Windows-Pfads ("C:\x\").
+        all = splitWords(line.mid(end), true);
+        if (!all.isEmpty() && all.last().open)
+            if (const QList<LineWord> plain = splitWords(line.mid(end), false); !plain.last().open) all = plain;
+        for (int i = 0; i < all.size(); ++i) {
+            const LineWord &w = all.at(i);
+            if (w.kind == LineWord::Kind::End || w.raw == QLatin1String("--")) break;
+            if (w.kind == LineWord::Kind::Word) own << i;
+        }
+    }
+    // Die Zeile ohne die Wörter aus `gone` (Stellen in `own`). Alle anderen bleiben Zeichen für Zeichen.
+    QString without(const QSet<int> &gone) const {
+        QString out = head.split(QChar(' '), Qt::SkipEmptyParts).join(QChar(' '));
+        bool cut = true;
+        for (int i = 0; i < all.size(); ++i) {
+            const qsizetype k = own.indexOf(i);
+            if (k >= 0 && gone.contains(int(k))) { cut = true; continue; }
+            if (cut || !all.at(i).glued) out += QLatin1Char(' ');
+            out += all.at(i).raw;
+            cut = false;
+        }
+        return out;
+    }
+};
+
+struct Selection {
+    QStringList flags;      // ohne Wert
+    QStringList withValue;  // das nächste Wort, „flag=wert“ oder verklebt
+    QStringList withRef;    // davon: der Wert ist die Kennung
+};
+
+struct SelectionHit {
+    bool found = false;
+    int last = 0;      // letztes Wort, das dazugehört
+    QString rest;      // was vom Wort bleibt (`-cd` → `-d`)
+    QString ref;       // Wert eines Schalters aus `withRef`, ungeprüft
+};
+
+// Wählt das Wort `i` ein Gespräch? `raw`: Der Schalter muss ohne Anführungszeichen dastehen, und ein offenes
+// Anführungszeichen ist kein Treffer. So wird bereinigt; für einen Hinweis zählt das Wort selbst.
+SelectionHit selectionAt(const Selection &sel, const AgentArgs &args, int i, bool raw) {
+    const LineWord &w = args.at(i);
+    const QString &t = raw ? w.raw : w.text;
+    SelectionHit hit;
+    hit.last = i;
+    if (raw && w.open) return hit;
+
+    const auto takeValue = [&](const QString &flag, qsizetype glued) {   // glued: ab hier steht der Wert im Wort, sonst -1
+        QString value;
+        if (glued >= 0) {
+            value = w.text.mid(glued);
+        } else if (i + 1 < args.size() && !args.at(i + 1).text.startsWith(QLatin1Char('-'))) {
+            if (raw && args.at(i + 1).open) { hit.found = false; return; }
+            value = args.at(i + 1).text;
+            hit.last = i + 1;
+        }
+        // `\ ` außerhalb von Anführungszeichen: Der Wert geht im nächsten Wort weiter.
+        if (glued >= 0 || hit.last > i)
+            while (args.at(hit.last).raw.endsWith(QLatin1Char('\\')) && hit.last + 1 < args.size()) ++hit.last;
+        hit.found = true;
+        if (sel.withRef.contains(flag)) hit.ref = value;
+    };
+
+    if (sel.flags.contains(t)) {
+        hit.found = true;
+        return hit;
+    }
+    for (const QString &f : sel.withValue) {
+        if (t == f) { takeValue(f, -1); return hit; }
+        if (f.startsWith(QLatin1Char('-')) && t.startsWith(f + QLatin1Char('='))) { takeValue(f, f.size() + 1); return hit; }
+    }
+    // Kurzschalter verklebt: mit dem Wert (`-r<Kennung>`) oder miteinander (`-cd`, `-cr<Kennung>`).
+    if (t.size() < 3 || t.at(0) != QLatin1Char('-') || t.at(1) == QLatin1Char('-')) return hit;
+    for (qsizetype at = 1; at < t.size(); ++at) {
+        const QString flag = QLatin1Char('-') + t.mid(at, 1);
+        if (sel.flags.contains(flag)) { hit.found = true; continue; }
+        if (sel.withValue.contains(flag)) { takeValue(flag, at + 1 < t.size() ? at + 1 : -1); return hit; }
+        // Ein einzelner fremder Buchstabe am Ende ist ein eigener Schalter. Mehr ist nicht eindeutig.
+        if (hit.found && at + 1 == t.size() && t.at(at).isLetter()) hit.rest = flag;
+        else if (raw) hit.found = false;
+        break;
+    }
+    return hit;
+}
+
+// Die Zeile ohne die Auswahl-Argumente des Agenten. `firstRef` (optional) bekommt den ersten Wert eines
+// `sessionIdFlags`-Arguments.
+QString withoutSessionArgs(const AgentInfo &a, const QString &line, int cmdIdx, QString *firstRef = nullptr) {
+    const Selection sel{a.sessionFlags, a.sessionValueFlags, a.sessionIdFlags};
+    AgentArgs args(line, cmdIdx);
+    QSet<int> gone;
+    for (int i = 0; i < args.size(); ++i) {
+        const SelectionHit hit = selectionAt(sel, args, i, true);
+        if (!hit.found) continue;
+        if (firstRef && firstRef->isEmpty()) *firstRef = hit.ref;
+        if (hit.rest.isEmpty()) gone << i;
+        else args.all[args.own.at(i)].raw = hit.rest;
+        while (i < hit.last) gone << ++i;
+    }
+    return args.without(gone);
+}
+
+// Fügt Argumente hinter dem Kommando ein; der Rest der Zeile bleibt, wie er ist.
+QString withArgs(const QString &line, int cmdIdx, const QString &args) {
+    const qsizetype at = commandEnd(line, cmdIdx);
+    return line.left(at) + QLatin1Char(' ') + args + line.mid(at);
 }
 
 bool hasCleaning(const AgentInfo &a) {
@@ -349,7 +535,7 @@ QString AgentRegistry::cleanStartLine(const QString &commandLine) {
     int idx = -1;
     const AgentInfo *a = detect(commandLine, &idx);
     if (!a || idx < 0 || !hasCleaning(*a)) return commandLine;
-    return withoutSessionArgs(*a, commandLine, idx).join(QChar(' '));
+    return withoutSessionArgs(*a, commandLine.trimmed(), idx);
 }
 
 namespace {
@@ -378,71 +564,38 @@ LineConversation AgentRegistry::conversationInLine(const QString &commandLine) {
     const AgentInfo *a = detect(commandLine, &idx);
     if (!a || idx < 0) return {};
 
-    // Wörter hinter dem Kommando, wie die Shell sie weitergibt: ein Abschnitt in Anführungszeichen gehört zu EINEM Wort.
-    QStringList words;
-    QString word;
-    QChar open;
-    bool started = false;
-    const QString rest = commandLine.trimmed().split(QChar(' '), Qt::SkipEmptyParts).mid(idx + 1).join(QChar(' '));
-    for (const QChar ch : rest) {
-        if (open.isNull() && ch.isSpace()) {
-            if (started) words << word;
-            word.clear();
-            started = false;
-            continue;
-        }
-        started = true;
-        if (open.isNull() && (ch == QLatin1Char('"') || ch == QLatin1Char('\''))) open = ch;
-        else if (ch == open) open = QChar();
-        else word += ch;
-    }
-    if (started) words << word;
-
-    QStringList known = a->sessionFlags + a->sessionValueFlags + a->conversationWords;
+    const AgentArgs args(commandLine.trimmed(), idx);
+    Selection sel{a->sessionFlags, a->sessionValueFlags + a->conversationWords, a->sessionIdFlags};
     for (const QString &t : {a->resumeLastArgs, a->resumePickArgs, a->resumeIdArgs})
-        if (!t.isEmpty()) known << t.section(QChar(' '), 0, 0);
-    // Welche Wörter tragen die Kennung hinter sich?
-    QStringList withRef = a->sessionIdFlags;
-    if (!a->resumeIdArgs.isEmpty()) withRef << a->resumeIdArgs.section(QChar(' '), 0, 0);
+        if (const QString first = t.section(QChar(' '), 0, 0); !first.isEmpty() && !sel.flags.contains(first)) sel.withValue << first;
+    if (!a->resumeIdArgs.isEmpty()) sel.withRef << a->resumeIdArgs.section(QChar(' '), 0, 0);
 
-    for (int i = 0; i < words.size(); ++i) {
-        for (const QString &k : std::as_const(known)) {
-            const bool same = words.at(i) == k;
-            if (!same && !(k.startsWith(QLatin1Char('-')) && words.at(i).startsWith(k + QLatin1Char('=')))) continue;
-            const QString value = same ? words.value(i + 1) : words.at(i).mid(k.size() + 1);
-            const bool isRef = withRef.contains(k) && !value.startsWith(QLatin1Char('-')) && isSafeSessionRef(value);
-            return {Kind::Chosen, isRef ? value : QString()};
-        }
-        // Kurzschalter verklebt: mit dem Wert (`-r<Kennung>`) oder miteinander (`-cd`, `-cr<Kennung>`).
-        const QString &w = words.at(i);
-        if (!w.startsWith(QLatin1Char('-')) || w.startsWith(QLatin1String("--"))) continue;
-        bool chosen = false;
-        for (qsizetype at = 1; at < w.size(); ++at) {
-            const QString flag = QLatin1Char('-') + w.mid(at, 1);
-            if (!known.contains(flag)) break;
-            chosen = true;
-            if (a->sessionFlags.contains(flag)) continue;       // ohne Wert, dahinter kann der nächste stehen
-            const QString value = at + 1 < w.size() ? w.mid(at + 1) : words.value(i + 1);
-            if (withRef.contains(flag) && isSafeSessionRef(value) && !value.startsWith(QLatin1Char('-'))) return {Kind::Chosen, value};
-            break;
-        }
-        if (chosen) return {Kind::Chosen, {}};
+    bool chosen = false;
+    for (int i = 0; i < args.size(); ++i) {
+        const SelectionHit hit = selectionAt(sel, args, i, false);
+        if (hit.found && !hit.ref.startsWith(QLatin1Char('-')) && isSafeSessionRef(hit.ref)) return {Kind::Chosen, hit.ref};
+        chosen = chosen || hit.found;
     }
+    if (chosen) return {Kind::Chosen, {}};
 
-    // Neu beginnt er sicher nur, wenn jedes Wort bekannt ist. Vor dem Kommando steht dann nichts (`env`, `sudo`).
-    if (idx > 0) return {};
+    // Neu beginnt er sicher nur, wenn jedes Wort bekannt ist. Vor dem Kommando steht dann nichts (`env`, `sudo`), und
+    // dahinter weder eine Umleitung noch ein zweites Kommando.
+    if (idx > 0 || args.size() != args.all.size()) return {};
     const auto plainValue = [](const QString &v) {
         if (v.isEmpty() || v.startsWith(QLatin1Char('-'))) return false;
         for (const QChar ch : v)            // nichts, woraus die Shell etwas anderes machte
             if (!ch.isLetterOrNumber() && !QLatin1String(" ._:/\\=@+,~-[]").contains(ch)) return false;
         return true;
     };
-    for (int i = 0; i < words.size(); ++i) {
-        if (a->plainFlags.contains(words.at(i))) continue;
-        const QString flag = words.at(i).section(QLatin1Char('='), 0, 0);
+    for (int i = 0; i < args.size(); ++i) {
+        if (args.at(i).open) return {};
+        const QString &word = args.at(i).text;
+        if (a->plainFlags.contains(word)) continue;
+        const QString flag = word.section(QLatin1Char('='), 0, 0);
         if (!a->plainValueFlags.contains(flag)) return {};
-        const bool attached = flag.size() < words.at(i).size();
-        if (!plainValue(attached ? words.at(i).mid(flag.size() + 1) : words.value(++i))) return {};
+        const bool attached = flag.size() < word.size();
+        if (!attached && ++i >= args.size()) return {};
+        if (args.at(i).open || !plainValue(attached ? word.mid(flag.size() + 1) : args.at(i).text)) return {};
     }
     return {Kind::None, {}};
 }
@@ -452,8 +605,26 @@ QString AgentRegistry::sessionRefInLine(const QString &commandLine) {
     const AgentInfo *a = detect(commandLine, &idx);
     if (!a || idx < 0 || a->sessionIdFlags.isEmpty()) return {};
     QString ref;
-    withoutSessionArgs(*a, commandLine, idx, &ref);
+    withoutSessionArgs(*a, commandLine.trimmed(), idx, &ref);
     return isSafeSessionRef(ref) ? ref : QString();
+}
+
+QString AgentRegistry::withoutLeftOverRef(const QString &commandLine, const QString &ref) {
+    int idx = -1;
+    const AgentInfo *a = detect(commandLine, &idx);
+    if (!a || idx < 0 || a->sessionIdFlags.isEmpty() || !isSafeSessionRef(ref)) return commandLine;
+    const AgentArgs args(commandLine.trimmed(), idx);
+    QSet<int> gone;
+    QString before;
+    for (int i = 0; i < args.size(); ++i) {
+        const QString &raw = args.at(i).raw;
+        const bool quoted = raw == QLatin1Char('"') + ref + QLatin1Char('"') || raw == QLatin1Char('\'') + ref + QLatin1Char('\'');
+        // Hinter einem Schalter, der einen Wert haben könnte, ist es dessen Wert.
+        const bool value = before.startsWith(QLatin1Char('-')) && !before.contains(QLatin1Char('=')) && !a->plainFlags.contains(before);
+        if (quoted && !value) gone << i;
+        before = raw;
+    }
+    return gone.isEmpty() ? commandLine : args.without(gone);
 }
 
 bool AgentRegistry::supportsStartId(const QString &commandLine) {
@@ -465,7 +636,7 @@ RestorePlan AgentRegistry::restorePlan(const QString &storedLine, ResumeMode mod
                                        const QString &rawRef, const QString &newRef,
                                        bool transition, bool aloneInDir) {
     RestorePlan p;
-    const QString clean = cleanStartLine(storedLine.trimmed());
+    const QString clean = withoutLeftOverRef(cleanStartLine(storedLine.trimmed()), rawRef.trimmed());
     if (clean.isEmpty() || !detect(clean)) return p;
     const QString ref = isSafeSessionRef(rawRef.trimmed()) ? rawRef.trimmed() : QString();
     const bool canGiveId = supportsStartId(clean) && isSafeSessionRef(newRef);
@@ -543,10 +714,7 @@ QString AgentRegistry::startCommandWithId(const QString &commandLine,
         return clean;
     QString tmpl = a->startIdArgs.trimmed();
     tmpl.replace(QLatin1String("{id}"), ref);
-    QStringList tokens = clean.trimmed().split(QChar(' '), Qt::SkipEmptyParts);
-    const QStringList add = tmpl.split(QChar(' '), Qt::SkipEmptyParts);
-    for (int k = 0; k < add.size(); ++k) tokens.insert(idx + 1 + k, add.at(k));
-    return tokens.join(QChar(' '));
+    return withArgs(clean.trimmed(), idx, tmpl);
 }
 
 QString AgentRegistry::resumeCommand(const QString &rawLine, ResumeMode mode,
@@ -571,24 +739,26 @@ QString AgentRegistry::resumeCommand(const QString &rawLine, ResumeMode mode,
         tmpl.replace(QLatin1String("{id}"), ref);
     }
 
-    QStringList tokens = commandLine.trimmed().split(QChar(' '), Qt::SkipEmptyParts);
+    const QString line = commandLine.trimmed();
+    const AgentArgs args(line, idx);
     const QStringList add = tmpl.split(QChar(' '), Qt::SkipEmptyParts);
     if (add.isEmpty()) return commandLine;
     // Idempotenz: steht das Argument schon da, nicht noch einmal einfügen — sonst
-    // sammelt sich über mehrere Neustarts `--continue --continue …` an.
-    if (tokens.contains(add.first())) return commandLine;
+    // sammelt sich über mehrere Neustarts `--continue --continue …` an. Ein Prompttext, der es enthält,
+    // zählt nicht, ebenso wenig der Schalter eines anderen Programms (`claude && git rebase --continue`).
+    for (int i = 0; i < args.size(); ++i)
+        if (args.at(i).raw == add.first()) return commandLine;
 
     // Ist die Vorlage ein UNTERKOMMANDO (erstes Zeichen kein '-', z. B. codex' `resume
     // --last`), darf die Zeile nicht schon ein eigenes Unterkommando tragen: aus
     // `codex exec "…"` würde sonst `codex resume --last exec "…"` — eine kaputte Zeile.
     // Bei Flag-Vorlagen (`--continue`) ist das Einfügen dagegen immer gültig, deshalb
     // hängt die Prüfung an der Form der Vorlage, nicht am Agenten.
-    if (!add.first().startsWith(QLatin1Char('-')) && idx + 1 < tokens.size()
-        && !tokens.at(idx + 1).startsWith(QLatin1Char('-')))
+    if (!add.first().startsWith(QLatin1Char('-')) && args.size() > 0
+        && !args.at(0).raw.startsWith(QLatin1Char('-')))
         return commandLine;
 
-    for (int k = 0; k < add.size(); ++k) tokens.insert(idx + 1 + k, add.at(k));
-    return tokens.join(QChar(' '));
+    return withArgs(line, idx, tmpl);
 }
 
 } // namespace qtmux
