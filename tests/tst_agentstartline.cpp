@@ -212,6 +212,13 @@ void TestAgentStartLine::theCommandEndsWhereTheShellEndsIt_data() {
     row("claude `a|b` --resume U-1", "claude `a|b`", "U-1", "claude --resume R-9 `a|b`", "claude --continue `a|b`");
     row("claude <(a|b) --resume U-1", "claude <(a|b)", "U-1", "claude --resume R-9 <(a|b)", "claude --continue <(a|b)");
     row("claude --resume U-1 --add-dir C:\\x\\&& ls", "claude --add-dir C:\\x\\&& ls", "U-1", "claude --resume R-9 --add-dir C:\\x\\&& ls", "claude --continue --add-dir C:\\x\\&& ls");
+    row("claude 2>>a.log --resume U-1", "claude 2>>a.log", "U-1", "claude --resume R-9 2>>a.log", "claude --continue 2>>a.log");
+    row("claude <<EOF --resume U-1", "claude <<EOF", "U-1", "claude --resume R-9 <<EOF", "claude --continue <<EOF");
+    row("claude <<<wort --resume U-1", "claude <<<wort", "U-1", "claude --resume R-9 <<<wort", "claude --continue <<<wort");
+    row("claude 2> >(tee a|b) --resume U-1", "claude 2> >(tee a|b)", "U-1", "claude --resume R-9 2> >(tee a|b)", "claude --continue 2> >(tee a|b)");
+    row("claude $(sed 's/\\' a|b) --resume U-1", "claude $(sed 's/\\' a|b)", "U-1", "claude --resume R-9 $(sed 's/\\' a|b)", "claude --continue $(sed 's/\\' a|b)");
+    row("claude --add-dir C:\\x\\| more --continue", "claude --add-dir C:\\x\\| more", "", "claude --resume R-9 --add-dir C:\\x\\| more", "claude --continue --add-dir C:\\x\\| more");
+    // Anders als vorher:
     row("claude a\\\\& b --resume U-1", "claude a\\\\& b --resume U-1", "", "claude --resume R-9 a\\\\& b --resume U-1", "claude --continue a\\\\& b --resume U-1");
     row("claude && git rebase --continue", "claude && git rebase --continue", "", "claude --resume R-9 && git rebase --continue", "claude --continue && git rebase --continue");
     row("claude | tool --resume x", "claude | tool --resume x", "", "claude --resume R-9 | tool --resume x", "claude --continue | tool --resume x");
@@ -226,7 +233,6 @@ void TestAgentStartLine::theCommandEndsWhereTheShellEndsIt_data() {
     row("codex 2>err.log", "codex 2>err.log", "", "codex resume R-9 2>err.log", "codex resume --last 2>err.log");
     row("codex 2>err.log -m x", "codex 2>err.log -m x", "", "codex resume R-9 2>err.log -m x", "codex resume --last 2>err.log -m x");
     row("claude --add-dir C:\\x\\&& ls -c", "claude --add-dir C:\\x\\&& ls -c", "", "claude --resume R-9 --add-dir C:\\x\\&& ls -c", "claude --continue --add-dir C:\\x\\&& ls -c");
-    row("claude --add-dir C:\\x\\| more --continue", "claude --add-dir C:\\x\\| more", "", "claude --resume R-9 --add-dir C:\\x\\| more", "claude --continue --add-dir C:\\x\\| more");
     row("claude $(a|b) | tee -c x", "claude $(a|b) | tee -c x", "", "claude --resume R-9 $(a|b) | tee -c x", "claude --continue $(a|b) | tee -c x");
 }
 
