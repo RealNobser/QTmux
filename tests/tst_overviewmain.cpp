@@ -59,6 +59,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
 #include <QQmlError>
+#include <QQmlExpression>
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickStyle>
@@ -5845,6 +5846,50 @@ private slots:
         QCOMPARE(look(1400), wide);
     }
 
+    // Der Knopf „Übersicht“ (QTMUX-226): Er folgt ihr auf jedem Weg, auf und zu, und schaltet sie selbst um.
+    void theOverviewButtonFollowsEveryWay()
+    {
+        NEEDS_ACTIVE_WINDOW();
+        QVERIFY(!overviewOpen());
+        auto *btn = child("tbOverview");
+        QVERIFY(btn && btn->isVisible());
+        call("focusActivePane");
+        QTRY_VERIFY(terminalHasFocus());
+        const auto is = [&](bool open) { return overviewOpen() == open && btn->property("active").toBool() == open; };
+        const auto click = [&] { QTest::mouseClick(m_win, Qt::LeftButton, {}, btn->mapToScene(QPointF(btn->width() / 2, btn->height() / 2)).toPoint()); };
+        const auto trigger = [&] { QVERIFY(QMetaObject::invokeMethod(byId(QStringLiteral("actOverview")), "trigger")); };   // Kürzel und Menü
+        const auto palette = [&](const QString &text) {
+            QQmlExpression run(qmlContext(m_win), m_win, QStringLiteral("(function(t) { const c = paletteCommands().find(e => e.title === t); if (!c) return false; c.run(); return true })(\"%1\")").arg(text));
+            QVERIFY(run.evaluate().toBool());
+        };
+        const auto esc = [&] { sendKey(Qt::Key_Escape); };
+        const auto keyboard = [&] {
+            btn->forceActiveFocus(Qt::TabFocusReason);
+            QTRY_COMPARE(m_win->activeFocusItem(), btn);
+            sendKey(Qt::Key_Return);
+        };
+        const QList<std::function<void()>> opens{click, trigger, [&] { palette(QStringLiteral("Übersicht")); }, keyboard};
+        const QList<std::function<void()>> closes{click, trigger, [&] { palette(QStringLiteral("Übersicht schließen")); }, esc, keyboard};
+        for (int o = 0; o < opens.size(); ++o)
+            for (int c = 0; c < closes.size(); ++c) {
+                opens.at(o)();
+                QTRY_VERIFY2(is(true), qPrintable(QStringLiteral("auf %1").arg(o)));
+                if (c == 3) { call("focusOverview"); QTRY_VERIFY(isInside(m_win->activeFocusItem(), overviewItem())); }
+                closes.at(c)();
+                QTRY_VERIFY2(is(false), qPrintable(QStringLiteral("auf %1, zu %2").arg(o).arg(c)));
+                QTRY_VERIFY2(terminalHasFocus(), qPrintable(QStringLiteral("auf %1, zu %2").arg(o).arg(c)));
+            }
+        // Der Tooltip nennt das eingestellte Kürzel, auch nach einer Änderung.
+        auto *keys = qtmux::HotkeyRegistry::instance();
+        const QString id = QStringLiteral("actOverview"), before = keys->sequence(id);
+        const auto back = qScopeGuard([&] { keys->reset(id); });
+        auto *app = m_engine->singletonInstance<qtmux::AppController *>("QTmux", "App");
+        for (const QString &k : {before, QStringLiteral("Ctrl+Alt+J")}) {
+            keys->setBinding(id, k);
+            QTRY_COMPARE(btn->property("tip").toString(), QStringLiteral("Übersicht öffnen (%1)").arg(app->shortcutText(k)));
+        }
+    }
+
     // Bildreihe der Kopfleiste für die Abnahme, nur mit QTMUX_HEADER_SHOT_DIR: vier Breiten, beide Sprachen, beide
     // Designs, je ruhig und voll, dazu Mehr-Menü und aufgeklapptes Suchfeld. Den Update-Hinweis zeigt das Bildziel qtmux-bilder.
     void headerPictures()
@@ -5881,6 +5926,9 @@ private slots:
                                 .arg(width).arg(QLatin1String(english ? "en" : "de"), QLatin1String(dark ? "dunkel" : "hell"), QLatin1String(what))));
                         };
                         shoot("");
+                        openOverview();
+                        shoot("-uebersicht");
+                        closeOverview();
                         if (width > 720) continue;
                         QVERIFY(QMetaObject::invokeMethod(menu, "toggle", Q_ARG(QVariant, false)));
                         QTRY_VERIFY(menu->property("opened").toBool());

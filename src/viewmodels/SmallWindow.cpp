@@ -16,7 +16,7 @@ const char *const kFields[] = {"sessions", "ownerWaits", "waiting", "errors", "s
                                "summary", "grid", "mcp", "vault", "broadcast", "design"};
 const char *const kForms[] = {"absent", "full", "short", "icon", "menu", "summed"};
 const char *const kButtons[] = {"ssh", "serial", "connections", "vault", "closeSession", "splitH",
-                                "splitV", "broadcast", "design", "mcp", "about"};
+                                "splitV", "broadcast", "overview", "design", "mcp", "about"};
 const char *const kHintForms[] = {"none", "full", "short", "icon"};
 const char *const kDots[] = {"none", "accent", "warn"};
 static_assert(std::size(kFields) == size_t(kFieldCount));
@@ -158,6 +158,7 @@ QVariantMap HeaderBarPlan::compute(int previousStep) const
     HeaderState s;
     s.mcp = r.mcp();
     s.vaultOpen = r.flag("vaultOpen");
+    s.overviewOpen = r.flag("overviewOpen");
     s.broadcast = r.flag("broadcast");
     s.statusBarHidden = r.flag("statusBarHidden");
     s.hint = r.flag("hint");

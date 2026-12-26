@@ -125,6 +125,7 @@ HeaderPlan headerAt(int step, const HeaderState &s, const HeaderMetrics &m)
     const bool info = step < InfoGone;
     const bool vault = step < (s.vaultOpen ? ActiveGone : QuietGone);
     const bool broadcast = step < (s.broadcast ? ActiveGone : QuietGone);
+    const bool overview = step < (s.overviewOpen ? ActiveGone : QuietGone);
     const bool mcp = step < (lan ? ActiveGone : QuietGone);
     for (Button b : {Button::Ssh, Button::Serial, Button::Connections}) set(b, connections);
     set(Button::Vault, vault);
@@ -132,13 +133,14 @@ HeaderPlan headerAt(int step, const HeaderState &s, const HeaderMetrics &m)
     set(Button::SplitH, split);
     set(Button::SplitV, split);
     set(Button::Broadcast, broadcast);
+    set(Button::Overview, overview);
     set(Button::Design, info);
     set(Button::About, info);
     set(Button::Mcp, mcp);
     p.more = p.inBar.contains(false);
     p.dot = lan && !mcp ? MoreDot::Warn
-          : (s.vaultOpen && !vault) || (s.broadcast && !broadcast) ? MoreDot::Accent
-                                                                   : MoreDot::None;
+          : (s.vaultOpen && !vault) || (s.broadcast && !broadcast) || (s.overviewOpen && !overview)
+                ? MoreDot::Accent : MoreDot::None;
     p.mcpLabel = mcp && lan && s.statusBarHidden;
 
     // Neue Sitzung, Pfeil, Einstellungen, Suche; jede Gruppe bringt ihre Trennlinie mit.

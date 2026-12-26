@@ -143,7 +143,7 @@ private slots:
         QTest::ignoreMessage(QtWarningMsg, "SmallWindow: Eingang \"hintClosable\" fehlt");
         QTest::ignoreMessage(QtWarningMsg, "SmallWindow: Eingang \"hintClosabel\" unbekannt");
         const auto o = make("HeaderBarPlan { available: 900; input: ({ mcp: \"off\", vaultOpen: false, broadcast: false,"
-                            " statusBarHidden: false, hint: false, hintClosabel: true }) }");
+                            " overviewOpen: false, statusBarHidden: false, hint: false, hintClosabel: true }) }");
         QVERIFY(o);
         QTest::ignoreMessage(QtWarningMsg, "SmallWindow: Breite \"mcp.short\" fehlt");
         const auto s = make(R"(StatusBarPlan { available: 5000
@@ -155,7 +155,7 @@ private slots:
         QTest::ignoreMessage(QtWarningMsg, "SmallWindow: Eingang \"hint\" ist kein Ja/Nein-Wert");
         QTest::ignoreMessage(QtWarningMsg, "SmallWindow: Eingang \"hintTextFull\" ist keine Zahl");
         const auto t = make("HeaderBarPlan { available: 900; input: ({ mcp: \"off\", vaultOpen: false, broadcast: false,"
-                            " statusBarHidden: false, hint: \"ja\", hintClosable: true, hintTextFull: undefined, hintTextShort: 4.5 }) }");
+                            " overviewOpen: false, statusBarHidden: false, hint: \"ja\", hintClosable: true, hintTextFull: undefined, hintTextShort: 4.5 }) }");
         QVERIFY(t);
         QTest::ignoreMessage(QtWarningMsg, "SmallWindow: Eingang \"waiting\" ist keine Zahl");
         QTest::ignoreMessage(QtWarningMsg, "SmallWindow: Breite \"mcp.short\" ist keine Zahl");
@@ -168,15 +168,15 @@ private slots:
 
     void headerBarEqualsTheCore()
     {
-        const auto o = make(R"(HeaderBarPlan { input: ({ mcp: "lan", vaultOpen: true, broadcast: false, statusBarHidden: true,
+        const auto o = make(R"(HeaderBarPlan { input: ({ mcp: "lan", vaultOpen: true, broadcast: false, overviewOpen: true, statusBarHidden: true,
             hint: true, hintClosable: true, hintTextFull: 134, hintTextShort: 42, mcpLan: 70 }) })");
         QVERIFY(o);
         HeaderState s;
-        s.mcp = McpState::Lan; s.vaultOpen = true; s.statusBarHidden = true; s.hint = true; s.hintClosable = true;
+        s.mcp = McpState::Lan; s.vaultOpen = true; s.overviewOpen = true; s.statusBarHidden = true; s.hint = true; s.hintClosable = true;
         HeaderMetrics m;
         m.hintTextFull = 134; m.hintTextShort = 42; m.mcpLan = 70;
         const QStringList names{"ssh", "serial", "connections", "vault", "closeSession", "splitH", "splitV",
-                                "broadcast", "design", "mcp", "about"};
+                                "broadcast", "overview", "design", "mcp", "about"};
         int previous = -1;
         for (int i = 0; i <= 200; ++i) {
             const int w = i <= 100 ? 1200 - 10 * i : 200 + 10 * (i - 100);

@@ -60,7 +60,7 @@ Sie gehen diesem README und den Tafeln vor:
 | 3 Braucht UTF-8 einen Platz? | Nicht in der Leiste. Es steht im Mehr-Menü und im Tooltip von Spalten × Zeilen. |
 | 4 Ein Mehr-Menü oder zwei? | Zwei, je am rechten Rand. Das untere ist immer da und zeigt immer alle Anzeigen. Das obere erscheint erst, wenn ein Knopf weicht. Den Punkt trägt nur das obere, denn unten steht nie etwas Wichtiges allein im Menü. |
 | 5 Doppelte Anzeigen? | Unten steht der Zustand, oben die Handlung. Solange Vault, Broadcast oder MCP im Netz aktiv sind, bleiben sie unten sichtbar. Im Ruhezustand dürfen sie unten weichen. Hell/Dunkel und Über weichen oben zuerst. |
-| 6 Was weicht dem Update-Hinweis? | Hell/Dunkel, Über, die drei Verbindungsknöpfe und das Suchfeld, das zum Knopf wird. Der Hinweis bleibt ab 720 Punkten immer ganz stehen und kürzt sich erst darunter. |
+| 6 Was weicht dem Update-Hinweis? | Hell/Dunkel, Über, die drei Verbindungsknöpfe, das Suchfeld, das zum Knopf wird, und Teilen. Der Hinweis bleibt ab 720 Punkten immer ganz stehen und kürzt sich erst darunter. |
 | 7 Klappt sich die Seitenleiste ein? | Ja, wenn dem Terminal sonst weniger als 600 Punkte blieben. Sie kommt von selbst zurück. Hat der Mensch sie im breiten Fenster eingeklappt, bleibt sie zu. |
 | 8 „wartet“ und „Fehler“ an der Kachel? | Ja. Dort, wo sonst der grüne Punkt sitzt, steht dann dasselbe Zeichen wie in der Statusleiste. |
 | 9 „Projekt erkannt“, eingeklappt? | Als Knopf mit Ordner und gestricheltem Rand oben in der schmalen Leiste, an derselben Stelle wie das Band. |
@@ -72,8 +72,8 @@ Sie gehen diesem README und den Tafeln vor:
 | Seitenleiste | eingeklappt, 52 | 240 | 240 |
 | Statusleiste, ruhig | nur der Name des Farbschemas fehlt | alles | alles |
 | Statusleiste, voll | Zeichen und Zahl; ausgeschrieben bleiben „wartet“ und „Fehler“ | Meldungen, Vault und Broadcast ausgeschrieben, „LAN“ kurz; Zahl der Sitzungen, Spalten × Zeilen und Design im Menü | nur der Name des Farbschemas fehlt |
-| Kopfleiste, ruhig | Suchfeld kurz; Hell/Dunkel und Über im Menü | alles | alles |
-| Kopfleiste, voll | Suche als Knopf; dazu SSH, Seriell und Verbindungen im Menü; Update-Hinweis ganz | alles | alles |
+| Kopfleiste, ruhig | SSH, Seriell, Verbindungen, Hell/Dunkel und Über im Menü | alles | alles |
+| Kopfleiste, voll | Suche als Knopf; dazu SSH, Seriell, Verbindungen und Teilen im Menü; Update-Hinweis ganz | alles | alles |
 
 Das sind Beispiele. Umgeschaltet wird nach Platz, nicht nach diesen Breiten.
 
@@ -142,23 +142,24 @@ Gleiche Regel, auch mit 24 Punkten Spielraum beim Zurückkehren. Das Suchfeld sc
 
 | Stufe | „verfügbar“ DE | „available“ EN | „wird geladen“ DE | „fehlgeschlagen“ DE | ohne Hinweis |
 |---|---|---|---|---|---|
-| alle Knöpfe, Suchfeld ab 180 | 1000 | 994 | 999 | 1020 | 795 |
-| Hell/Dunkel und Über ins Menü | 961 | 955 | 960 | 981 | 756 |
-| Suchfeld kurz, 130 bis 180 | 911 | 905 | 910 | 931 | 706 |
-| Verbindungsknöpfe ins Menü | 794 | 788 | 793 | 814 | 589 |
-| Suchfeld wird Knopf | 700 | 694 | 699 | 720 | 495 |
-| Teilen ins Menü | 606 | 600 | 605 | 626 | 401 |
-| Update-Hinweis kurz | 514 | 514 | 487 | 514 | – |
+| alle Knöpfe, Suchfeld ab 180 | 1039 | 1033 | 1038 | 1059 | 834 |
+| Hell/Dunkel und Über ins Menü | 1000 | 994 | 999 | 1020 | 795 |
+| Suchfeld kurz, 130 bis 180 | 950 | 944 | 949 | 970 | 745 |
+| Verbindungsknöpfe ins Menü | 833 | 827 | 832 | 853 | 628 |
+| Suchfeld wird Knopf | 739 | 733 | 738 | 759 | 534 |
+| Teilen ins Menü | 645 | 639 | 644 | 665 | 440 |
+| Update-Hinweis kurz | 553 | 553 | 526 | 553 | – |
 | Ruhendes ins Menü | – | – | – | – | – |
-| Update-Hinweis wird Zeichen | 437 | 437 | 437 | 437 | – |
-| Schließen ins Menü | 382 | 382 | 382 | 382 | 346 |
+| Update-Hinweis wird Zeichen | 476 | 476 | 476 | 476 | – |
+| Schließen ins Menü | 421 | 421 | 421 | 421 | 385 |
 | Aktives ins Menü, mit Punkt | 233 | 233 | 233 | 233 | 197 |
 
-- „Ruhendes“ sind Vault zu, Broadcast aus und MCP nur lokal oder aus. Aktives weicht als Letztes, und dann trägt der Mehr-Knopf einen Punkt.
+- „Ruhendes“ sind Vault zu, Broadcast aus, Übersicht geschlossen und MCP nur lokal oder aus. Aktives weicht als Letztes, und dann trägt der Mehr-Knopf einen Punkt.
 - Ein Strich heißt: Die Stufe spart in diesem Fall nichts.
+- **Nachtrag QTMUX-226:** Der Knopf „Übersicht“ kam nach dem Entwurf dazu, rechts neben der Suche. „Voll besetzt“ heißt: Die Übersicht ist offen. Er macht jede Stufe, in der er steht, 39 Punkte breiter (36 und 3 Abstand); die Zahlen oben sind nachgerechnet.
 - Bis 720 Punkte bleibt der Update-Hinweis ganz stehen. Sein Schließkreuz entfällt erst, wenn er zum Zeichen wird.
 - Der Suchknopf öffnet auf Klick, Enter oder das Suchkürzel ein Feld von 340 Punkten an derselben Stelle über den Nachbarn. Es schließt mit Esc, Auswahl oder verlorenem Fokus.
-- Eingeschaltete Knöpfe (Vault, Broadcast, MCP) tragen einen Strich 14 × 2 unter dem Zeichen, damit der Zustand nicht nur an der Farbe hängt.
+- Eingeschaltete Knöpfe (Vault, Broadcast, Übersicht, MCP) tragen einen Strich 14 × 2 unter dem Zeichen, damit der Zustand nicht nur an der Farbe hängt.
 - **Statusleiste ausgeblendet:** Ist MCP aus dem Netz erreichbar, steht „LAN“ am MCP-Knopf. Wartet, Fehler und Stillstand stehen dann an der Kachel. In dieser Lage weicht der MCP-Knopf wie jeder aktive erst zuletzt.
 
 ## Mehr-Menüs

@@ -1348,6 +1348,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   entscheidet `headerPlan` in `core/BarPlan.h`, angebunden über `HeaderBarPlan`; `HeaderBar.qml` misst nur die Texte des
   Update-Hinweises und „LAN“. Name, Kürzel, Zustand, Sperre und Handlung eines Knopfs stehen einmal in der Leiste
   (`buttonName`, `buttonShortcut`, `buttonState`, `buttonEnabled`, `act`), Leiste und Menü nehmen sie dort.
+  Der Knopf „Übersicht“ (QTMUX-226) löst `actOverview` aus und zeigt `overviewVisible`, er hat keinen eigenen Zustand.
   🔑 Das Suchfeld ist in jeder Stufe dasselbe Objekt und liegt NEBEN der Knopfreihe: Wird es zum Knopf, klappt es über den
   Nachbarn auf, solange es die Tastatur hat.
   🔑 `IconToolButton.keepsFocus`: Unter Windows und Linux nimmt ein Knopf beim Klick den Fokus, dem Terminal also die

@@ -77,7 +77,7 @@ protected:
     QVariantMap compute(int previousStep) const override;
 };
 
-/// Kopfleiste. `input`: mcp („off“ | „local“ | „lan“), vaultOpen, broadcast, statusBarHidden, hint
+/// Kopfleiste. `input`: mcp („off“ | „local“ | „lan“), vaultOpen, broadcast, overviewOpen, statusBarHidden, hint
 /// (Update-Hinweis da), hintClosable, hintTextFull, hintTextShort (gemessen); dazu freiwillig jedes
 /// Maß aus `barplan::HeaderMetrics` unter seinem Namen.
 /// `plan`: step, need, shows {ssh, serial, connections, vault, closeSession, splitH, splitV,

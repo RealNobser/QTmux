@@ -2795,6 +2795,7 @@ ApplicationWindow {
         onCloseRequested: window.closeCurrent()
         onSplitRequested: (orientation) => window.splitPane(orientation)
         onBroadcastToggleRequested: window.broadcastInput = !window.broadcastInput
+        onOverviewToggleRequested: actOverview.trigger()
         onThemeToggleRequested: Theme.toggle()
         onMcpToggleRequested: mcp.listening ? mcp.stop() : mcp.start()
         onSettingsRequested: prefs.open()

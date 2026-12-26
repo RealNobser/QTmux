@@ -102,7 +102,8 @@ BarMenu {
     GroupLine { above: ["ssh", "vault", "closeSession", "splitH"]; below: ["broadcast", "mcp"] }
     Entry { key: "broadcast"; iconName: "broadcast-input" }
     Entry { key: "mcp"; iconName: "broadcast" }
-    GroupLine { above: ["ssh", "vault", "closeSession", "splitH", "broadcast", "mcp"]; below: ["design"] }
+    GroupLine { above: ["ssh", "vault", "closeSession", "splitH", "broadcast", "mcp"]; below: ["overview", "design"] }
+    Entry { key: "overview"; iconName: "eye" }
     Entry { key: "design"; iconName: Theme.dark ? "sun" : "moon" }
     Entry { key: "about"; iconName: "info" }
 }
