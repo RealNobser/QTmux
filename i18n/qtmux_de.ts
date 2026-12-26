@@ -10879,22 +10879,22 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation>Die Sicht ließ sich nicht löschen: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewPaths.cpp" line="153"/>
+        <location filename="../src/core/SavedViewPaths.cpp" line="164"/>
         <source>Der Ordner ist zu lang (%1 Zeichen, erlaubt sind %2).</source>
         <translation>Der Ordner ist zu lang (%1 Zeichen, erlaubt sind %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewPaths.cpp" line="156"/>
+        <location filename="../src/core/SavedViewPaths.cpp" line="167"/>
         <source>Der Ordner enthält einen Zeilenumbruch oder ein anderes Steuer-, Format- oder Richtungszeichen.</source>
         <translation>Der Ordner enthält einen Zeilenumbruch oder ein anderes Steuer-, Format- oder Richtungszeichen.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewPaths.cpp" line="159"/>
+        <location filename="../src/core/SavedViewPaths.cpp" line="170"/>
         <source>Geben Sie beide Ordner vollständig an, etwa „%1“.</source>
         <translation>Geben Sie beide Ordner vollständig an, etwa „%1“.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewPaths.cpp" line="165"/>
+        <location filename="../src/core/SavedViewPaths.cpp" line="176"/>
         <source>Für „%1“ stehen zwei neue Ordner da.</source>
         <translation>Für „%1“ stehen zwei neue Ordner da.</translation>
     </message>

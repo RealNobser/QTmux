@@ -2393,9 +2393,12 @@ ruft ihn auf, und das Speichern und Wiederherstellen beim Neustart ist unveränd
   58 von 60 Runden verschiedene Kennungen). `publishNew` nimmt `link(2)` bzw. `MoveFileExW` ohne Ersetzen; auf einem Dateisystem
   ohne harte Verweise (etwa FAT) meldet es unter Unix einen Fehler. Eine fremde Sicht (`Plan::foreign`, auch wenn die eigene Kennung
   fehlt) setzt kein Gespräch fort: Der Agent beginnt neu und wird genannt. Bleibt die Auswahl in der Zeile
-  (`--resume="…"`, `codex resume …`), sagt der Plan auch das (`ConversationInLine`). Ob eine Zeile so etwas enthält, weiß die
-  Registry (`AgentRegistry::conversationInLine`): „beginnt neu“ sagt sie nur für Agenten mit `conversationWordsComplete`
-  (Claude Code, Codex). Bei allen anderen erkennt sie nur die eigenen Vorlagen, sonst steht `ConversationUnknown` im Plan. `Plan::effects` listet Programme, Startzeilen und Netzpfade.
+  (`--resume="…"`, `-r<Kennung>` in einem Stück, `codex resume …`), sagt der Plan auch das (`ConversationInLine`). Ob eine Zeile so etwas enthält, weiß die
+  Registry (`AgentRegistry::conversationInLine`): „beginnt neu“ sagt sie nur, wenn jedes Wort
+  bekannt ist, also für das Kommando allein oder mit Schaltern aus `plainFlags`/`plainValueFlags`. Alles andere (unbekannter
+  Schalter, freier Text, `env` davor, ein Skript) ergibt `ConversationUnknown`, und die Zeile bleibt, wie sie ist. Ein Schalter
+  einer späteren Fassung ist damit von selbst „nicht bekannt“.
+  `Plan::effects` listet Programme, Startzeilen und Netzpfade.
   Eine DATEI ohne Kennung der Installation lehnt das Format ab.
 - **Einstellungen** (`core/SavedViewSettings`): Unterschiede zu den hiesigen, je Schlüssel mit Typ und Wertebereich geprüft;
   was nicht passt, wird genannt. Der Import (`SettingsIo`) prüft beides nicht. `storedSetting` macht aus einem gespeicherten

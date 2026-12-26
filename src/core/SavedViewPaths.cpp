@@ -6,6 +6,7 @@
 #include <QCoreApplication>
 #include <QHash>
 #include <QSet>
+#include <QUrl>
 
 // Übersetzung: Kontext ausdrücklich, Grund in Hierarchy.cpp.
 namespace qtmux::savedview {
@@ -91,6 +92,16 @@ bool mentions(const QString &line, const Parts &folder)
         QString escaped = spellings.first();
         spellings << escaped.replace(QStringLiteral(" "), QStringLiteral("\\ "));   // wie in einer Shell geschrieben
     }
+    const QString encoded = QString::fromLatin1(QUrl::toPercentEncoding(spellings.first(), "/:"));
+    if (!spellings.contains(encoded)) spellings << encoded;                               // wie in `file:///home/anna/a%20b`
+    // Steht der Pfad in einer Datei-URL? Vor `C:/` steht dort ein Schrägstrich mehr.
+    const auto afterFileUrl = [&](qsizetype at) {
+        const QStringView before = QStringView(text).first(at);
+        for (const QLatin1String start : {QLatin1String("file://"), QLatin1String("file://localhost"), QLatin1String("file:/")})
+            if (before.endsWith(start, Qt::CaseInsensitive)
+                || (folder.root != kSlash && before.endsWith(QString(start + kSlash), Qt::CaseInsensitive))) return true;
+        return false;
+    };
     for (const QString &wanted : std::as_const(spellings)) {
         for (qsizetype at = text.indexOf(wanted, 0, cs); at >= 0; at = text.indexOf(wanted, at + 1, cs)) {
             const qsizetype after = at + wanted.size();
@@ -99,7 +110,7 @@ bool mentions(const QString &line, const Parts &folder)
             qsizetype start = at;
             while (start > 0 && !endsToken(text.at(start - 1))) --start;
             const QStringView before = QStringView(text).mid(start, at - start);
-            if (before.isEmpty() || (before.startsWith(u'-') && !before.contains(kSlash))) return true;
+            if (before.isEmpty() || (before.startsWith(u'-') && !before.contains(kSlash)) || afterFileUrl(at)) return true;
         }
     }
     return false;

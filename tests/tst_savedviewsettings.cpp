@@ -203,6 +203,15 @@ private slots:
             ++found;
         }
         QCOMPARE(found, 9);
+
+        // Das Design steht nicht in Main.qml: Vorgabe ist der erste Wert der Aufzählung.
+        const auto textOf = [](const char *file) {
+            QFile h(QStringLiteral(QTMUX_SOURCE_DIR) + QLatin1String(file));
+            return h.open(QIODevice::ReadOnly) ? QString::fromUtf8(h.readAll()) : QString();
+        };
+        QVERIFY(textOf("/src/viewmodels/Theme.cpp").contains("\"ui/themeMode\"), static_cast<int>(System)"));
+        QVERIFY(QRegularExpression("enum (?:class )?Mode \\{\\s*System\\b(?!\\s*=\\s*[1-9])").match(textOf("/src/viewmodels/Theme.h")).hasMatch());
+        QVERIFY(compareSettings(viewOf({{"ui/themeMode", 0}}), {}, m_rules, true).differences.isEmpty());
     }
 };
 

@@ -10854,22 +10854,22 @@ Click: stop MCP server · Right-click: settings</translation>
         <translation>The view could not be deleted: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewPaths.cpp" line="153"/>
+        <location filename="../src/core/SavedViewPaths.cpp" line="164"/>
         <source>Der Ordner ist zu lang (%1 Zeichen, erlaubt sind %2).</source>
         <translation>The folder is too long (%1 characters, %2 allowed).</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewPaths.cpp" line="156"/>
+        <location filename="../src/core/SavedViewPaths.cpp" line="167"/>
         <source>Der Ordner enthält einen Zeilenumbruch oder ein anderes Steuer-, Format- oder Richtungszeichen.</source>
         <translation>The folder contains a line break or another control, format or direction character.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewPaths.cpp" line="159"/>
+        <location filename="../src/core/SavedViewPaths.cpp" line="170"/>
         <source>Geben Sie beide Ordner vollständig an, etwa „%1“.</source>
         <translation>Enter both folders in full, for example “%1”.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewPaths.cpp" line="165"/>
+        <location filename="../src/core/SavedViewPaths.cpp" line="176"/>
         <source>Für „%1“ stehen zwei neue Ordner da.</source>
         <translation>Two new folders are given for “%1”.</translation>
     </message>

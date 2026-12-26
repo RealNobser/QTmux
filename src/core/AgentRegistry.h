@@ -43,12 +43,13 @@ struct AgentInfo {
     // annimmt und sie danach wirklich trägt (gemessen 2026-12-19, Hook und Dateiname).
     QString startIdArgs;
     // Nur zum ERKENNEN, ob eine Startzeile ein früheres Gespräch öffnet (`conversationInLine`), nie zum
-    // Einfügen oder Bereinigen: weitere Wörter dafür, Schalter wie Unterkommandos. Die Vorlagen und die
-    // Auswahl-Argumente oben zählen ohnehin.
+    // Einfügen oder Bereinigen. `conversationWords`: weitere Wörter dafür, Schalter wie Unterkommandos; die
+    // Vorlagen und die Auswahl-Argumente oben zählen ohnehin. `plainFlags` und `plainValueFlags` (mit Wert):
+    // Schalter, die mit der Wahl des Gesprächs nichts zu tun haben, an der Hilfe des Programms abgelesen.
+    // Was in keiner Liste steht, gilt als „nicht bekannt“, auch ein Schalter einer späteren Fassung.
     QStringList conversationWords;
-    // Kennt QTmux ALLE Wege dieses Agenten, ein früheres Gespräch zu öffnen? Nur dann heißt „kein
-    // solches Wort in der Zeile“ auch „er beginnt neu“.
-    bool conversationWordsComplete = false;
+    QStringList plainFlags;
+    QStringList plainValueFlags;
 
     // --- Mausrad in der Vollbild-Oberfläche des Agenten ---------------------
     // Tastenfolge, mit der DIESER Agent seinen eigenen Verlauf scrollt. LEER heißt:
@@ -120,9 +121,9 @@ struct RestorePlan {
 /// Öffnet eine Startzeile, so wie sie dasteht, ein früheres Gespräch (QTMUX-210)?
 struct LineConversation {
     enum class Kind {
-        None,     // nein, der Agent beginnt neu
-        Chosen,   // ja
-        Unknown   // QTmux weiß es bei diesem Programm nicht
+        None,     // nein, der Agent beginnt neu: das Kommando allein oder nur mit Schaltern aus `plainFlags`/`plainValueFlags`
+        Chosen,   // ja, ein bekanntes Wort dafür steht darin
+        Unknown   // alles andere: unbekannter Schalter, freier Text, etwas vor dem Kommando, kein bekannter Agent
     };
     Kind kind = Kind::Unknown;
     QString ref;  // Kennung, falls die Zeile eine nennt; leer bei „jüngstes“ und bei der Auswahl beim Start
@@ -173,7 +174,8 @@ public:
 
     /// Öffnet diese Zeile ein früheres Gespräch? Anders als `cleanStartLine` und `sessionRefInLine` gilt das für jeden
     /// Agenten und auch für Wörter in Anführungszeichen, denn die Shell reicht sie ohne diese weiter. Ein Prompttext
-    /// in Anführungszeichen ist EIN Wort und zählt nicht. Im Zweifel ja: Das Ergebnis ist für einen Hinweis gedacht.
+    /// in Anführungszeichen ist EIN Wort und wählt nichts. Das Ergebnis ist für einen Hinweis gedacht: Ein bekanntes
+    /// Wort zählt überall in der Zeile, und „beginnt neu“ steht nur da, wo jedes Wort bekannt ist.
     static LineConversation conversationInLine(const QString &commandLine);
 
     /// Frischer Start mit vorgegebener Kennung: fügt `AgentInfo::startIdArgs` hinter dem

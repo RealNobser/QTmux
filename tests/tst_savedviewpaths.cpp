@@ -132,6 +132,13 @@ private slots:
         QTest::newRow("other user") << "ls /home/annabell" << "/home/anna" << false;
         QTest::newRow("elsewhere") << "ls /mnt/home/anna" << "/home/anna" << false;
         QTest::newRow("windows") << "\"c:\\users\\anna\\t.exe\" -x" << "C:\\Users\\Anna" << true;
+        QTest::newRow("file url") << "open file:///home/anna/x" << "/home/anna" << true;
+        QTest::newRow("file url, host") << "open \"FILE://localhost/home/anna/x\"" << "/home/anna" << true;
+        QTest::newRow("file url, encoded") << "open file:///home/anna/a%20b/%C3%BC" << "/home/anna/a b" << true;
+        QTest::newRow("file url, windows") << "start file:///C:/Users/Anna/x" << "C:\\Users\\Anna" << true;
+        QTest::newRow("file url, other user") << "open file:///home/annabell" << "/home/anna" << false;
+        QTest::newRow("file url, elsewhere") << "open file:///mnt/home/anna" << "/home/anna" << false;
+        QTest::newRow("web") << "open https://x.example/home/anna" << "/home/anna" << false;
         QTest::newRow("name only") << "claude" << "/home/anna" << false;
     }
     void mentions()

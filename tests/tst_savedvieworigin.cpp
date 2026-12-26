@@ -105,7 +105,8 @@ private slots:
         if (QFile probe(closed + "/probe"); probe.open(QIODevice::WriteOnly)) QSKIP("Dieser Benutzer darf überall schreiben (root).");
         QVERIFY(!installationId(closed + "/installation-id").ok());
         QVERIFY(QFile::link(dir.filePath("nirgends"), dir.filePath("verweis")));
-        QVERIFY(!installationId(dir.filePath("verweis")).ok());
+        const InstallationId dangling = installationId(dir.filePath("verweis"));
+        QVERIFY(!dangling.ok() && dangling.message.contains("lesen"));     // er gilt als vorhanden, nicht als „noch nichts da“
         QVERIFY(!QFileInfo::exists(dir.filePath("nirgends")));
 #endif
     }
@@ -222,7 +223,7 @@ private slots:
             QVERIFY(p.foreign);
             QCOMPARE(p.notes, (QList<Note>{{"a", 0, Reason::ConversationElsewhere, "ref-1"}, {"b", 1, Reason::ConversationElsewhere, "ref-2"},
                                           {"d", 3, Reason::ConversationInLine, "ref-4"}, {"e", 4, Reason::ConversationElsewhere, {}},
-                                          {"f", 5, Reason::ConversationElsewhere, {}}}));
+                                          {"f", 5, Reason::ConversationUnknown, {}}}));
             for (const PlannedWindow &w : p.windows) {
                 QVERIFY(w.panes[0].startAgent);
                 QCOMPARE(w.panes[0].session.agentSessionRef, QString());
@@ -249,15 +250,17 @@ private slots:
         SessionEntry both = agent("b", {}, "claude");
         both.program = "codex resume ref-8";
         const QList<SessionEntry> sessions{agent("a", {}, "codex resume ref-1"), agent("l", {}, "codex resume --last"), program, agent("n", {}, "codex --model x"),
-                                           agent("r", "ref-5", "codex"), agent("g", "ref-6", "gemini --resume"), both, agent("o", {}, "./start.sh")};
+                                           agent("r", "ref-5", "codex"), agent("g", "ref-6", "gemini --resume"), both, agent("o", {}, "./start.sh"),
+                                           agent("h", {}, "claude attach ref-9"), agent("w", {}, "claude --cloud ref-9"), agent("z", {}, "claude --model x")};
         PlanInput in;
         in.installation = here;
         QCOMPARE(planRestore(viewOf(sessions, here), in).notes, QList<Note>());
         const Plan p = planRestore(viewOf(sessions, newId()), in);
         QCOMPARE(p.notes, (QList<Note>{{"a", 0, Reason::ConversationInLine, "ref-1"}, {"l", 1, Reason::ConversationInLine, {}},
-                                      {"p", 2, Reason::ConversationInLine, {}}, {"r", 4, Reason::ConversationElsewhere, "ref-5"},
+                                      {"p", 2, Reason::ConversationInLine, {}}, {"n", 3, Reason::ConversationUnknown, {}}, {"r", 4, Reason::ConversationElsewhere, "ref-5"},
                                       {"g", 5, Reason::ConversationUnknown, "ref-6"}, {"b", 6, Reason::ConversationInLine, {}},
-                                      {"o", 7, Reason::ConversationUnknown, {}}}));
+                                      {"o", 7, Reason::ConversationUnknown, {}}, {"h", 8, Reason::ConversationInLine, {}},
+                                      {"w", 9, Reason::ConversationInLine, {}}}));
         QCOMPARE(p.windows[0].panes[0].session.agentCommand, QStringLiteral("codex resume ref-1"));      // bleibt, wie sie ist
         for (const PlannedWindow &w : p.windows) QCOMPARE(w.panes[0].session.agentSessionRef, QString());
     }
@@ -270,6 +273,17 @@ private slots:
         in.installation = here;
         in.running = {{"x", "codex", "ref-2"}};
         const Plan p = planRestore(viewOf({agent("a", {}, "codex resume ref-1"), agent("b", {}, "codex resume ref-1"), agent("c", {}, "codex resume ref-2")}, here), in);
+        QCOMPARE(p.notes, (QList<Note>{{"b", 1, Reason::ConversationTwice, "a"}, {"c", 2, Reason::ConversationRunning, "x"}}));
+    }
+
+    // `-r<Kennung>` in einem Stück wirkt wie `-r <Kennung>`.
+    void aGluedFlagCountsAgainstDoubleStarts()
+    {
+        const QString here = newId();
+        PlanInput in;
+        in.installation = here;
+        in.running = {{"x", "claude", "ref-2"}};
+        const Plan p = planRestore(viewOf({agent("a", {}, "claude -rref-1"), agent("b", {}, "claude -r ref-1"), agent("c", {}, "claude -rref-2")}, here), in);
         QCOMPARE(p.notes, (QList<Note>{{"b", 1, Reason::ConversationTwice, "a"}, {"c", 2, Reason::ConversationRunning, "x"}}));
     }
 

@@ -314,7 +314,7 @@ void TestAgent::conversationInLine_data() {
     QTest::addColumn<QString>("ref");
     const auto row = [](const char *line, K kind, const char *ref = "") { QTest::newRow(line) << line << int(kind) << ref; };
     row("codex", K::None);
-    row("codex --model x", K::None);
+    row("codex --model x", K::Unknown);
     row("codex resume ref-1", K::Chosen, "ref-1");
     row("/opt/x/codex resume ref-1 --model x", K::Chosen, "ref-1");
     row("env A=1 codex resume --last", K::Chosen);
@@ -323,24 +323,54 @@ void TestAgent::conversationInLine_data() {
     row("codex --model x resume \"ref-1\"", K::Chosen, "ref-1");
     row("codex  \"resume\"  ref-1", K::Chosen, "ref-1");
     row("codex fork ref-1", K::Chosen);
-    row("codex \"please resume ref-1\"", K::None);
-    row("codex 'say \"resume ref-1\" now'", K::None);
+    row("codex \"please resume ref-1\"", K::Unknown);
+    row("claude \"please --resume ref-1\"", K::Unknown);
+    row("claude 'say \"--resume ref-1\" now'", K::Unknown);
     row("codex resume $(x)", K::Chosen);
     row("claude --model opus", K::None);
     row("claude -c", K::Chosen);
+    row("claude -r3f2a0b1c-0000-4000-8000-000000000001", K::Chosen, "3f2a0b1c-0000-4000-8000-000000000001");
+    row("claude --model x '-rref-1'", K::Chosen, "ref-1");
+    row("claude -cd", K::Chosen);
+    row("claude -crref-1", K::Chosen, "ref-1");
+    row("claude -cr ref-1", K::Chosen, "ref-1");
+    row("claude -dc", K::Unknown);
     row("claude --resume=ref-1", K::Chosen, "ref-1");
     row("claude \"--resume\" ref-1", K::Chosen, "ref-1");
     row("claude --resume --model x", K::Chosen);
     row("claude --from-pr 12", K::Chosen);
     row("claude --teleport", K::Chosen);
-    row("claude --continued", K::None);
+    row("claude --cloud ref-1", K::Chosen);
+    row("claude --cloud=ref-1", K::Chosen);
+    row("claude attach ref-1", K::Chosen);
+    row("claude --model x attach ref-1", K::Chosen);
+    row("claude --bg --resume ref-1", K::Chosen, "ref-1");
+    row("claude -p --continue", K::Chosen);
+    row("claude remote-control -c", K::Chosen);
+    row("claude agents", K::Chosen);
+    row("claude respawn --all", K::Chosen);
+    row("claude --continued", K::Unknown);
+    row("claude", K::None);
+    row("claude --model=opus --permission-mode plan --verbose", K::None);
+    row("claude --model \"claude-x[1m]\" --add-dir '/home/anna/zwei Wörter'", K::None);
+    row("claude --model opus hallo", K::Unknown);
+    row("claude --model", K::Unknown);
+    row("claude --model=", K::Unknown);
+    row("claude --model --verbose", K::Unknown);
+    row("claude --model $(x)", K::Unknown);
+    row("claude --model \"a`x`\"", K::Unknown);
+    row("claude --verbose=1", K::Unknown);
+    row("claude --kommt-spaeter", K::Unknown);
+    row("claude neues-kommando ref-1", K::Unknown);
+    row("env A=1 claude", K::Unknown);
     row("agy --conversation ref-1", K::Chosen, "ref-1");
     row("agy --conversation=ref-1", K::Chosen, "ref-1");
     row("agy -c", K::Unknown);
     row("opencode --session ref-1", K::Chosen, "ref-1");
     row("hermes --continue", K::Chosen);
     row("gemini --resume", K::Unknown);
-    row("gemini", K::Unknown);
+    row("gemini", K::None);
+    row("/opt/x/gemini", K::None);
     row("vim resume", K::Unknown);
     row("", K::Unknown);
 }
@@ -353,11 +383,10 @@ void TestAgent::conversationInLine() {
     QCOMPARE(c.ref, ref);
 }
 
-// Jeder Eintrag der Registry: Was QTmux selbst einfügt, erkennt es auch wieder. „Beginnt neu“ sagt es nur für Agenten,
-// deren Wege es vollständig kennt; ein neuer Eintrag ohne diese Angabe ist also „nicht bekannt“, nie still „neu“.
+// Jeder Eintrag der Registry: Was QTmux selbst einfügt, erkennt es auch wieder. Das Kommando allein beginnt neu, davon
+// geht auch das Wiederherstellen aus; mit einem Wort, das niemand eingetragen hat, ist es „nicht bekannt“.
 void TestAgent::everyAgentSaysWhetherItContinues() {
     using K = LineConversation::Kind;
-    QStringList complete;
     for (const AgentInfo &a : AgentRegistry::all()) {
         for (const ResumeMode m : {ResumeMode::Last, ResumeMode::Pick, ResumeMode::Reported}) {
             if (!AgentRegistry::supportsResumeMode(a, m)) continue;
@@ -365,10 +394,13 @@ void TestAgent::everyAgentSaysWhetherItContinues() {
             QVERIFY2(c.kind == K::Chosen, qPrintable(a.id));
             QCOMPARE(c.ref, m == ResumeMode::Reported ? QStringLiteral("ref-1") : QString());
         }
-        QCOMPARE(AgentRegistry::conversationInLine(a.command + " --x").kind, a.conversationWordsComplete ? K::None : K::Unknown);
-        if (a.conversationWordsComplete) complete << a.id;
+        QCOMPARE(AgentRegistry::conversationInLine(a.command).kind, K::None);
+        QCOMPARE(AgentRegistry::conversationInLine(a.command + " --x").kind, K::Unknown);
+        QCOMPARE(AgentRegistry::conversationInLine(a.command + " x").kind, K::Unknown);
+        // Kein Schalter steht in beiden Listen, sonst entschiede die Reihenfolge.
+        for (const QString &f : a.plainFlags + a.plainValueFlags)
+            QVERIFY2(AgentRegistry::conversationInLine(a.command + ' ' + f + " x").kind != K::Chosen, qPrintable(f));
     }
-    QCOMPARE(complete, (QStringList{"claude", "codex"}));
 }
 
 QTEST_MAIN(TestAgent)
