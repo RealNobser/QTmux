@@ -68,18 +68,27 @@ Dialog {
             if (row[i].visible) out.push(Math.round(row[i].x), Math.round(row[i].y), Math.round(row[i].width))
         return out.join()
     }
-    onButtonLinesChanged: if (dlg.visible) settle()
+    onButtonLinesChanged: if (dlg.visible) lock(true)
     readonly property string inLanguage: qsTr("Abbrechen")   // ändert sich genau mit der Sprache
     onInLanguageChanged: if (dlg.visible) settle()
     readonly property Timer settleLock: Timer {
         interval: Math.max(500, Application.styleHints.mouseDoubleClickInterval + 100)
     }
-    function settle() {
+    function settle() { lock(false) }
+    // `rowOnly`: Nur die Knopfreihe hat sich verschoben, der Inhalt ist derselbe.
+    function lock(rowOnly) {
         // Der Knopf mit Fokus könnte einer der gesperrten sein (siehe `restFocus`).
         const f = focusRest.Window.activeFocusItem
         const button = dlg.visible && f && typeof f.clicked === "function" && f.checkable !== undefined && holds(f)
         if (!button) { settleLock.restart(); return }
         const reason = f.visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason
+        // 🔑 Verliert ein Knopf den Fokus, während er gedrückt ist, bricht Qt den Druck ab, und der Klick ist weg.
+        // Ein Knopf außerhalb der Reihe, der frei bleibt, behält ihn darum. Ändert sich der Inhalt, bricht der
+        // Druck weiter ab: Das Loslassen träfe sonst etwas, das der Mensch noch nicht gesehen hat.
+        if (rowOnly && f.pressed === true && !within(f, dlg.buttonArea)) {
+            settleLock.restart()
+            if (f.enabled && f.visible) return
+        }
         restFocus()
         settleLock.restart()
         const to = f.enabled && f.visible ? f : dlg.focusTarget
@@ -88,10 +97,11 @@ Dialog {
     // Meldung aus mehreren Sätzen: leere fallen weg, derselbe steht einmal da (der Grund des Kerns kann
     // schon der Satz des Dialogs sein).
     function sentences(list) { return list.filter((s, i) => s && s.length > 0 && list.indexOf(s) === i).join(" ") }
-    function holds(item) {
-        for (let p = item; p; p = p.parent) if (p === dlg.contentItem) return true
+    function within(item, area) {
+        for (let p = item; p; p = p.parent) if (p === area) return true
         return false
     }
+    function holds(item) { return within(item, dlg.contentItem) }
     onAboutToShow: settle()
     // 🔑 Ein Knopf, der mit Fokus gesperrt oder unsichtbar wird, behält in Qt seine Eigenschaft `focus`
     // und nimmt sich den Fokus, sobald er wieder frei ist: im nächsten Durchgang entschiede dann Enter

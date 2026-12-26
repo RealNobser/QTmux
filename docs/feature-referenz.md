@@ -1858,7 +1858,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 - **Niedriges oder schmales Fenster:** Der Inhalt aller Rollen-Dialoge rollt (`qml/Ui/DialogBody.qml`), die
   Knopfzeile bleibt stehen; Meldungen haben darüber eine eigene Fläche, damit man sie sieht, bevor der
   nächste Klick wirkt. Reicht deren Platz nicht, rollen Bild auf und Bild ab sie. Passen die Knöpfe nicht nebeneinander, stehen sie untereinander. Was den
-  Tastaturfokus bekommt, rollt in Sicht, auch in den Listen; diese legen dafür alle Zeilen an.
+  Tastaturfokus bekommt, rollt in Sicht, auch in den Listen; diese legen dafür alle Zeilen an. Ein Knopf, den die Maus
+  drückt, rollt nicht: Er rückte sonst unter dem Zeiger weg, und der Klick ginge verloren.
 - **Fokus nach einem Dialog** (`rescueFocus` in `qml/Main.qml`): Endet hinter einem offenen Dialog die Sitzung,
   die den Fokus zurückbekäme, fiele er auf den bloßen Fensterinhalt, und Tasten gingen ins Leere. Die Regel
   hängt am Hauptfenster (`onActiveFocusItemChanged`), gilt also für jeden Dialog darin, auch für neue.

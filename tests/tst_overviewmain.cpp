@@ -2637,8 +2637,19 @@ private slots:
                 }
             const QPoint p = sceneCenter(b);
             if (!QRect({}, m_win->size()).contains(p)) { qWarning().noquote() << text << "liegt außerhalb" << p; return false; }
-            QTest::mouseClick(m_win, Qt::LeftButton, {}, p);
-            return true;
+            // Verliert der Knopf unter dem Druck den Fokus, bricht Qt ihn ab, und der Klick ist weg (so sah der rote
+            // Linux-Lauf 51874222332 aus). Kein zweiter Klick: Er verdeckte es. Die Meldung nennt, wer den Fokus nahm.
+            QStringList path;
+            const auto name = [](QQuickItem *i) { return i ? QString::fromLatin1(i->metaObject()->className()) + QLatin1Char('/') + i->objectName() : QStringLiteral("niemand"); };
+            const auto follow = connect(m_win, &QQuickWindow::activeFocusItemChanged, m_win, [&] { path << name(m_win->activeFocusItem()); });
+            const QPointer<QQuickItem> held(b);
+            const bool isButton = b->inherits("QQuickAbstractButton");
+            QTest::mousePress(m_win, Qt::LeftButton, {}, p);
+            const bool broken = isButton && (!held || !held->property("pressed").toBool());
+            QTest::mouseRelease(m_win, Qt::LeftButton, {}, p);
+            disconnect(follow);
+            if (broken) qWarning().noquote() << "Der Druck auf" << text << "wurde abgebrochen. Fokus nacheinander:" << path.join(QStringLiteral(" → "));
+            return !broken;
         };
         const auto open = [](QObject *d) { return QTest::qWaitFor([d] { return d->property("opened").toBool(); }, 3000); };
         const auto gone = [](QObject *d) { return QTest::qWaitFor([d] { return !d->property("visible").toBool(); }, 3000); };
@@ -3678,6 +3689,67 @@ private slots:
             if (!QTest::qWaitFor([&] { return !dlg->property("visible").toBool(); })) bad << id + QStringLiteral(": schließt nicht");
         }
         QVERIFY2(bad.isEmpty(), qPrintable(bad.join(QStringLiteral("; "))));
+    }
+    /// Die drei Dialoge mit dem Hinweis „Rechte werden durchgesetzt“, in beiden Sprachen, in normaler Höhe und so
+    /// niedrig, dass der Inhalt rollt (unter der Mindesthöhe, wie auf einem kleinen Bildschirm). Der Hinweis passt in
+    /// die Breite, die Knopfreihe bleibt im Bild. QTMUX_DIALOG_SHOT_DIR=<Ordner> schreibt die zwölf Bilder dazu.
+    void setupDialogsInALowWindow()
+    {
+        const QString shots = qEnvironmentVariable("QTMUX_DIALOG_SHOT_DIR");
+        QTemporaryDir place;
+        const QString dir = place.filePath(QStringLiteral("kasse"));
+        QVERIFY(QDir().mkpath(dir));
+        const QSize was = m_win->size(), least = m_win->minimumSize();
+        QTranslator en;
+        QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)));
+        auto *app = m_engine->singletonInstance<qtmux::AppController *>("QTmux", "App");
+        const QVariant language = app->property("language");
+        const auto back = qScopeGuard([&] {
+            QCoreApplication::removeTranslator(&en);
+            app->setProperty("language", language);
+            m_engine->retranslate();
+            m_win->setMinimumSize(least);
+            m_win->resize(was);
+        });
+        m_win->setMinimumSize(QSize(320, 240));
+        for (const bool english : {false, true}) {
+            app->setProperty("language", english ? QStringLiteral("en") : QStringLiteral("de"));
+            if (english) QCoreApplication::installTranslator(&en);
+            m_engine->retranslate();
+            for (const int height : {900, 440}) {
+                m_win->resize(1000, height);
+                QTRY_COMPARE(m_win->contentItem()->size().toSize(), QSize(1000, height));
+                for (const char *id : {"projectDialog", "familyDialog", "roleSetDialog"}) {
+                    const QString what = QStringLiteral("%1-%2-%3").arg(QLatin1String(id), english ? QStringLiteral("en") : QStringLiteral("de")).arg(height);
+                    QObject *dlg = byId(QLatin1String(id));
+                    QVERIFY(dlg);
+                    // Vor dem Öffnen, wie beim ersten Aufbau.
+                    QQuickItem *note = itemNamed(dlg->property("contentItem").value<QQuickItem *>(), QStringLiteral("firstSetupNote"));
+                    QVERIFY2(note, qPrintable(what));
+                    note->setProperty("enforces", true);
+                    const auto calm = qScopeGuard([&] { note->setProperty("enforces", false); });
+                    if (qstrcmp(id, "projectDialog") == 0) QMetaObject::invokeMethod(dlg, "startFor", Q_ARG(QVariant, dir));
+                    else if (qstrcmp(id, "familyDialog") == 0) QMetaObject::invokeMethod(dlg, "openCreateWith", Q_ARG(QVariant, QVariantList()));
+                    else QMetaObject::invokeMethod(dlg, "start", Q_ARG(QVariant, dir));
+                    const auto shut = qScopeGuard([&] { QMetaObject::invokeMethod(dlg, "close"); });
+                    QTRY_VERIFY2(dlg->property("opened").toBool(), qPrintable(what));
+                    QTRY_VERIFY2(note->isVisible(), qPrintable(what));
+                    QVERIFY2(sceneStill(m_win) && dialogsSettled(dlg), qPrintable(what));
+                    if (!shots.isEmpty()) QVERIFY(m_win->grabWindow().save(shots + QLatin1Char('/') + what + QStringLiteral(".png")));
+
+                    QQuickItem *area = note->parentItem();
+                    while (area && !area->inherits("QQuickFlickable")) area = area->parentItem();
+                    QVERIFY2(area, qPrintable(what));
+                    QVERIFY2(area->property("interactive").toBool() == (height == 440), qPrintable(what));
+                    const QRectF n = note->mapRectToItem(area, QRectF(0, 0, note->width(), note->height()));
+                    QVERIFY2(n.left() >= 0 && n.right() <= area->width(), qPrintable(what));
+                    const auto *row = dlg->property("buttonArea").value<QQuickItem *>();
+                    QVERIFY2(row && QRectF(0, 0, 1000, height).contains(row->mapRectToScene(QRectF(0, 0, row->width(), row->height()))), qPrintable(what));
+                    QMetaObject::invokeMethod(dlg, "close");
+                    QTRY_VERIFY2(!dlg->property("visible").toBool(), qPrintable(what));
+                }
+            }
+        }
     }
     void olderDialogsKeepTheKeyboard_data()
     {

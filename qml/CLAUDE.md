@@ -68,6 +68,9 @@ Qt 6.11 (Homebrew) lässt ihn durch, darum war der lokale Bau grün und die CI r
   gezeigten (`watchOffer`).
 - `buttonArea: buttonRow` setzen: Ändern sich Lage oder Breite eines Knopfs IN der Reihe, beginnt die Sperrzeit.
   Wandert die ganze Reihe mit einem wachsenden Dialog, zählt das nicht (Begründung in `AppDialog.qml`).
+- 🔑 Verliert ein gedrückter Knopf den Fokus, bricht Qt den Druck ab, auch wenn der Fokus sofort zurückkommt. Rückt nur
+  die Knopfreihe, behält ihn darum ein freier Knopf außerhalb der Reihe. Ändert sich der Inhalt, soll der Druck abbrechen.
+- `DialogBody` rollt in Sicht, was den Fokus bekommt, aber keinen Knopf, den die Maus drückt.
 - Während der Sperrzeit lässt `AppDialog` ein eigenes Enter nur zu einem freien Knopf oder einer Liste mit Fokusring
   durch; führt Enter gerade nichts Unwiderrufliches aus, `enterIsSafe` setzen.
 - Einem Feld, in dem der Mensch tippt, nimmt der Dialog den Fokus nicht.

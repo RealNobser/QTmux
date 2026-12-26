@@ -61,9 +61,11 @@ Item {
         onActivated: body.page(1)
     }
 
-    // Was den Tastaturfokus bekommt, rollt in Sicht.
+    // Was den Tastaturfokus bekommt, rollt in Sicht. Ein Knopf unter der Maus nicht: Er rückte beim Drücken unter dem
+    // Zeiger weg, und der Klick ginge verloren. (`pressed` ist an Knöpfen ein Wahrheitswert, an Feldern ein Signal.)
     function reveal(item) {
         if (!item || !flick.interactive) return
+        if (typeof item.pressed === "boolean" && item.focusReason === Qt.MouseFocusReason) return
         let inside = false
         for (let p = item; p; p = p.parent) if (p === column) { inside = true; break }
         if (!inside) return

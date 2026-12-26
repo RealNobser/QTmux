@@ -9,12 +9,17 @@
 //   4. die Auswahlen mehr als eine Station für Tab sind, die Pfeiltasten nicht wählen oder `currentId`
 //      selbst geschrieben wird;
 //   5. Namen als Formatierung gedeutet werden;
-//   6. eine Liste ohne zweite Zeile anders hoch ist als vorher.
+//   6. eine Liste ohne zweite Zeile anders hoch ist als vorher;
+//   7. ein Klick verloren geht, weil unter dem Druck die Knopfreihe rückt oder der Inhalt rollt, oder einer
+//      wirkt, obwohl der Knopf gesperrt wurde oder der Inhalt gewechselt hat.
+#include "DialogSettled.h"
+#include "SceneStill.h"
 #include "UiTestEnv.h"
 
 #include <QGuiApplication>
 #include <QClipboard>
 #include <QQmlApplicationEngine>
+#include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSettings>
@@ -28,9 +33,17 @@
 
 Q_IMPORT_QML_PLUGIN(QTmuxPlugin)
 
+/// Steht für `Updates` aus main.cpp: UpdateButton fragt dort nach Icons, hier gibt es keine.
+class NoIcons : public QObject {
+    Q_OBJECT
+public:
+    Q_INVOKABLE QUrl iconSource(const QString &) const { return {}; }
+};
+
 class TestDialogParts : public QObject {
     Q_OBJECT
     QTemporaryDir m_settings;
+    NoIcons m_icons;
     std::unique_ptr<QQmlApplicationEngine> m_engine;
     QQuickWindow *m_win = nullptr;
 
@@ -52,6 +65,76 @@ class TestDialogParts : public QObject {
         QVERIFY(i);
         QTest::mouseClick(m_win, Qt::LeftButton, {}, i->mapToScene(QPointF(i->width() / 2, i->height() / 2)).toPoint());
     }
+
+    /// Ein Dialog mit rollendem Inhalt und Knopfreihe, eigene Szene. `height` ist die Höhe des Dialogs.
+    void loadHeldDialog(int height)
+    {
+        m_engine = std::make_unique<QQmlApplicationEngine>();
+        m_engine->rootContext()->setContextProperty(QStringLiteral("Updates"), &m_icons);
+        m_engine->loadData(R"qml(
+            import QtQuick
+            import QtQuick.Controls.Basic
+            import QtQuick.Layouts
+            import QTmux
+            ApplicationWindow {
+                id: win
+                width: 500; height: 600; visible: true
+                property int free: 0
+                property int locked: 0
+                property int inRow: 0
+                property string rowText: "Gut"
+                property alias dlg: d
+                property alias body: b
+                AppDialog {
+                    id: d
+                    property string content: "eins"
+                    shownState: content
+                    width: 400
+                    header: null
+                    buttonArea: row
+                    contentItem: ColumnLayout {
+                        DialogBody {
+                            id: b
+                            spacing: 8
+                            Item { implicitHeight: 60 }
+                            UpdateButton { objectName: "free"; text: "Frei"; onClicked: ++win.free }
+                            UpdateButton { objectName: "locked"; text: "Gesperrt"; enabled: !d.settling; onClicked: ++win.locked }
+                            Item { implicitHeight: 200 }
+                            DialogField { objectName: "field"; Layout.fillWidth: true }
+                            Item { implicitHeight: 200 }
+                            UpdateButton { objectName: "last"; text: "Unten" }
+                        }
+                        RowLayout {
+                            id: row
+                            UpdateButton { text: win.rowText }
+                            UpdateButton { objectName: "inRow"; text: "Abbrechen"; onClicked: ++win.inRow }
+                        }
+                    }
+                }
+            }
+        )qml");
+        QVERIFY(!m_engine->rootObjects().isEmpty());
+        m_win = qobject_cast<QQuickWindow *>(m_engine->rootObjects().constFirst());
+        QVERIFY(m_win);
+        QObject *d = prop("dlg");
+        d->setProperty("height", height);
+        QMetaObject::invokeMethod(d, "open");
+        QTRY_VERIFY(d->property("opened").toBool());
+        m_win->requestActivate();
+        QTRY_VERIFY(m_win->isActive());
+        QVERIFY(dialogsSettled(d));
+        QVERIFY(sceneStill(m_win));
+        lock()->setProperty("interval", 60000);   // ab hier entscheidet nicht das Tempo des Rechners
+    }
+    QObject *lock() const { return prop("dlg")->property("settleLock").value<QObject *>(); }
+    QQuickItem *held(const char *n) const { return named(m_win->contentItem()->parentItem() ? m_win->contentItem()->parentItem() : m_win->contentItem(), QString::fromLatin1(n)); }
+    QQuickItem *flick() const
+    {
+        QQuickItem *i = held("free");
+        while (i && !i->inherits("QQuickFlickable")) i = i->parentItem();
+        return i;
+    }
+    static QPoint centre(QQuickItem *i) { return i->mapToScene(QPointF(i->width() / 2, i->height() / 2)).toPoint(); }
 
 private slots:
     void initTestCase()
@@ -275,6 +358,108 @@ private slots:
             if (f.isValid()) { ++texts; QCOMPARE(f.toInt(), int(Qt::PlainText)); }
         }
         QCOMPARE(texts, 2);
+    }
+
+    /// Was unter dem Druck geschieht, und ob der Klick danach zählt.
+    void aHeldButton_data()
+    {
+        QTest::addColumn<QString>("button");
+        QTest::addColumn<QString>("change");
+        QTest::addColumn<int>("clicks");
+        QTest::newRow("nothing happens") << "free" << "" << 1;
+        QTest::newRow("the row moves, the button stays free") << "free" << "row" << 1;
+        QTest::newRow("the row moves and locks the button") << "locked" << "row" << 0;
+        QTest::newRow("the row moves with the button in it") << "inRow" << "row" << 0;
+        QTest::newRow("the content changes") << "free" << "content" << 0;
+        QTest::newRow("the content changes, then the row") << "free" << "content row" << 0;
+        QTest::newRow("the row moves, then the content") << "free" << "row content" << 0;
+        QTest::newRow("the content changes and locks the button") << "locked" << "content" << 0;
+    }
+    void aHeldButton()
+    {
+        QFETCH(QString, button);
+        QFETCH(QString, change);
+        QFETCH(int, clicks);
+        loadHeldDialog(520);
+        if (QTest::currentTestFailed()) return;
+        QObject *d = prop("dlg");
+        const QByteArray name = button.toLatin1();
+        QQuickItem *b = held(name.constData());
+        QVERIFY(b && b->isEnabled());
+        const QPoint at = centre(b);
+        QTest::mousePress(m_win, Qt::LeftButton, {}, at);
+        QVERIFY(b->property("pressed").toBool());
+        QVERIFY(!d->property("settling").toBool());
+        for (const QString &c : change.split(QLatin1Char(' '), Qt::SkipEmptyParts)) {
+            const QString was = d->property("buttonLines").toString();
+            if (c == QLatin1String("row")) {
+                m_win->setProperty("rowText", QStringLiteral("Ein viel längerer Text"));
+                QTRY_VERIFY(d->property("buttonLines").toString() != was);
+            } else {
+                d->setProperty("content", QStringLiteral("zwei"));
+            }
+            QVERIFY(d->property("settling").toBool());   // die Sperrzeit beginnt in jedem Fall
+        }
+        QTest::mouseRelease(m_win, Qt::LeftButton, {}, at);
+        QCOMPARE(m_win->property(name.constData()).toInt(), clicks);
+        if (button != QLatin1String("locked")) return;
+
+        // Der gesperrte Knopf hat den Fokus abgelegt und nimmt ihn nicht zurück, sobald er wieder frei ist.
+        QVERIFY(!b->isEnabled() && !b->hasFocus());
+        lock()->setProperty("running", false);
+        QTRY_VERIFY(b->isEnabled());
+        QVERIFY(!b->hasActiveFocus());
+        for (const Qt::Key k : {Qt::Key_Return, Qt::Key_Space}) QTest::keyClick(m_win, k);
+        QCOMPARE(m_win->property("locked").toInt(), 0);
+    }
+
+    /// Ein halb hinausgerollter Knopf: Die Maus trifft ihn dort, wo er steht; Tab und Kürzel rollen ihn in Sicht.
+    void aHalfHiddenButton()
+    {
+        loadHeldDialog(260);
+        if (QTest::currentTestFailed()) return;
+        QQuickItem *b = held("free"), *f = flick();
+        QVERIFY(b && f && f->property("interactive").toBool());
+        const auto y = [&] { return f->property("contentY").toDouble(); };
+        // Oben schaut nur das untere Drittel heraus.
+        const double top = b->mapToItem(f, QPointF()).y() + y();
+        const double hidden = top + b->height() * 2 / 3;
+        const auto hide = [&] {
+            f->setProperty("contentY", hidden);
+            return sceneStill(m_win) && qAbs(y() - hidden) < 0.5;
+        };
+        QVERIFY(hide());
+        const QPoint at = b->mapToScene(QPointF(b->width() / 2, b->height() * 5 / 6)).toPoint();
+        QTest::mousePress(m_win, Qt::LeftButton, {}, at);
+        QVERIFY(b->hasActiveFocus());
+        QVERIFY(sceneStill(m_win));
+        QCOMPARE(y(), hidden);
+        QTest::mouseMove(m_win, at + QPoint(1, 0));   // so ruhig hält keine Hand
+        QTest::mouseRelease(m_win, Qt::LeftButton, {}, at + QPoint(1, 0));
+        QCOMPARE(m_win->property("free").toInt(), 1);
+
+        for (const Qt::FocusReason why : {Qt::TabFocusReason, Qt::BacktabFocusReason, Qt::ShortcutFocusReason, Qt::OtherFocusReason}) {
+            held("last")->forceActiveFocus(Qt::OtherFocusReason);
+            QVERIFY(sceneStill(m_win));
+            QVERIFY(hide());
+            b->forceActiveFocus(why);
+            QTRY_VERIFY2(y() <= top, qPrintable(QString::number(int(why))));
+        }
+        // Mit der echten Taste, vom Knopf darunter zurück.
+        held("locked")->forceActiveFocus(Qt::OtherFocusReason);
+        QVERIFY(sceneStill(m_win));
+        QVERIFY(hide());
+        QTest::keyClick(m_win, Qt::Key_Tab, Qt::ShiftModifier);
+        QVERIFY(b->hasActiveFocus());
+        QTRY_VERIFY(y() <= top);
+
+        // Ein Feld rollt auch nach einem Mausklick ganz in Sicht: Dort wird gleich getippt.
+        QQuickItem *e = held("field");
+        const double eTop = e->mapToItem(f, QPointF()).y() + y();
+        f->setProperty("contentY", eTop + e->height() / 2);
+        QVERIFY(sceneStill(m_win));
+        QTest::mouseClick(m_win, Qt::LeftButton, {}, e->mapToScene(QPointF(e->width() / 2, e->height() * 3 / 4)).toPoint());
+        QTRY_VERIFY(y() <= eTop);
     }
 
     void comboSecondLine()
