@@ -25,6 +25,9 @@ private slots:
     void resumeModePickOnlyWhereSupported();
     void resumeModeReportedNeedsRef();
     void scrollKeysAreOnlySetWhereMeasured();
+    void conversationInLine_data();
+    void conversationInLine();
+    void everyAgentSaysWhetherItContinues();
 };
 
 // Mausrad-Scrollen in der Agenten-Oberfläche: Nur Codex hat eine eigene Tastenfolge,
@@ -301,6 +304,71 @@ void TestAgent::resumeModeReportedNeedsRef() {
     QCOMPARE(AgentRegistry::resumeCommand("claude", R), QStringLiteral("claude"));
     QCOMPARE(AgentRegistry::resumeCommand("claude", R, "   "), QStringLiteral("claude"));
     QCOMPARE(AgentRegistry::resumeCommand("gemini", R, "x"), QStringLiteral("gemini"));
+}
+
+// QTMUX-210: Öffnet eine Zeile, so wie sie dasteht, ein früheres Gespräch?
+void TestAgent::conversationInLine_data() {
+    using K = LineConversation::Kind;
+    QTest::addColumn<QString>("line");
+    QTest::addColumn<int>("kind");
+    QTest::addColumn<QString>("ref");
+    const auto row = [](const char *line, K kind, const char *ref = "") { QTest::newRow(line) << line << int(kind) << ref; };
+    row("codex", K::None);
+    row("codex --model x", K::None);
+    row("codex resume ref-1", K::Chosen, "ref-1");
+    row("/opt/x/codex resume ref-1 --model x", K::Chosen, "ref-1");
+    row("env A=1 codex resume --last", K::Chosen);
+    row("codex resume", K::Chosen);
+    row("codex exec resume ref-1", K::Chosen, "ref-1");
+    row("codex --model x resume \"ref-1\"", K::Chosen, "ref-1");
+    row("codex  \"resume\"  ref-1", K::Chosen, "ref-1");
+    row("codex fork ref-1", K::Chosen);
+    row("codex \"please resume ref-1\"", K::None);
+    row("codex 'say \"resume ref-1\" now'", K::None);
+    row("codex resume $(x)", K::Chosen);
+    row("claude --model opus", K::None);
+    row("claude -c", K::Chosen);
+    row("claude --resume=ref-1", K::Chosen, "ref-1");
+    row("claude \"--resume\" ref-1", K::Chosen, "ref-1");
+    row("claude --resume --model x", K::Chosen);
+    row("claude --from-pr 12", K::Chosen);
+    row("claude --teleport", K::Chosen);
+    row("claude --continued", K::None);
+    row("agy --conversation ref-1", K::Chosen, "ref-1");
+    row("agy --conversation=ref-1", K::Chosen, "ref-1");
+    row("agy -c", K::Unknown);
+    row("opencode --session ref-1", K::Chosen, "ref-1");
+    row("hermes --continue", K::Chosen);
+    row("gemini --resume", K::Unknown);
+    row("gemini", K::Unknown);
+    row("vim resume", K::Unknown);
+    row("", K::Unknown);
+}
+
+void TestAgent::conversationInLine() {
+    QFETCH(QString, line);
+    QFETCH(QString, ref);
+    const LineConversation c = AgentRegistry::conversationInLine(line);
+    QTEST(int(c.kind), "kind");
+    QCOMPARE(c.ref, ref);
+}
+
+// Jeder Eintrag der Registry: Was QTmux selbst einfügt, erkennt es auch wieder. „Beginnt neu“ sagt es nur für Agenten,
+// deren Wege es vollständig kennt; ein neuer Eintrag ohne diese Angabe ist also „nicht bekannt“, nie still „neu“.
+void TestAgent::everyAgentSaysWhetherItContinues() {
+    using K = LineConversation::Kind;
+    QStringList complete;
+    for (const AgentInfo &a : AgentRegistry::all()) {
+        for (const ResumeMode m : {ResumeMode::Last, ResumeMode::Pick, ResumeMode::Reported}) {
+            if (!AgentRegistry::supportsResumeMode(a, m)) continue;
+            const LineConversation c = AgentRegistry::conversationInLine(AgentRegistry::resumeCommand(a.command + " --x", m, "ref-1"));
+            QVERIFY2(c.kind == K::Chosen, qPrintable(a.id));
+            QCOMPARE(c.ref, m == ResumeMode::Reported ? QStringLiteral("ref-1") : QString());
+        }
+        QCOMPARE(AgentRegistry::conversationInLine(a.command + " --x").kind, a.conversationWordsComplete ? K::None : K::Unknown);
+        if (a.conversationWordsComplete) complete << a.id;
+    }
+    QCOMPARE(complete, (QStringList{"claude", "codex"}));
 }
 
 QTEST_MAIN(TestAgent)

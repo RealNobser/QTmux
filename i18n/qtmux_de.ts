@@ -10934,17 +10934,17 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation>Der Wert passt nicht zu dieser Einstellung.</translation>
     </message>
     <message>
-        <location filename="../src/core/InstallationId.cpp" line="26"/>
+        <location filename="../src/core/InstallationId.cpp" line="34"/>
         <source>Die Kennung dieser Installation lässt sich nicht lesen: %1</source>
         <translation>Die Kennung dieser Installation lässt sich nicht lesen: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/InstallationId.cpp" line="29"/>
+        <location filename="../src/core/InstallationId.cpp" line="37"/>
         <source>In „%1“ steht keine Kennung. Löschen Sie die Datei, dann legt QTmux eine neue an; frühere Sichten gelten danach als fremd.</source>
         <translation>In „%1“ steht keine Kennung. Löschen Sie die Datei, dann legt QTmux eine neue an; frühere Sichten gelten danach als fremd.</translation>
     </message>
     <message>
-        <location filename="../src/core/InstallationId.cpp" line="43"/>
+        <location filename="../src/core/InstallationId.cpp" line="67"/>
         <source>Die Kennung dieser Installation ließ sich nicht speichern: %1</source>
         <translation>Die Kennung dieser Installation ließ sich nicht speichern: %1</translation>
     </message>

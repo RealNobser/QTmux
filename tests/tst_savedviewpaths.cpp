@@ -99,6 +99,7 @@ private slots:
         v.windows[0].sessions[1].uid = "ssh";
         v.windows[0].sessions[1].kind = SessionKind::Ssh;
         v.windows[0].sessions[1].identity = "/home/anna/.ssh/id";
+        v.windows[0].sessions[1].workingDir = "/home/anna/dort";       // ein Ordner auf dem anderen Rechner
         SessionEntry &s = v.windows[0].sessions[0];
         s.program = "/home/anna/bin/sh --login";
         s.agentCommand = "claude --add-dir='/home/anna/b'";
@@ -111,7 +112,7 @@ private slots:
         QCOMPARE(r.problem, QString());
         QCOMPARE(r.changes, (QList<FolderReplacement::Change>{{"s0", {}, "/home/anna/a", "/Users/ben/a"}, {{}, "P", "/home/anna/p", "/Users/ben/p"}}));
         QCOMPARE(r.untouched, (QList<FolderReplacement::Untouched>{{"s0", {}, "program", s.program}, {"s0", {}, "agentCommand", s.agentCommand},
-                                                                  {"ssh", {}, "identity", "/home/anna/.ssh/id"}}));
+                                                                  {"ssh", {}, "workingDir", "/home/anna/dort"}, {"ssh", {}, "identity", "/home/anna/.ssh/id"}}));
         SavedView expected = v;
         expected.windows[0].sessions[0].workingDir = "/Users/ben/a";
         p.dirs[0].path = "/Users/ben/p";

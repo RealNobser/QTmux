@@ -14,16 +14,16 @@ struct Conversation {
     QString ref;
     QString agentId;
     QString sessionUid;
-    /// Auswahl in Anführungszeichen. `AgentRegistry` lässt sie in der Zeile stehen, die Shell reicht sie an den
-    /// Agenten weiter: Sie wirkt also, und zwar neben `ref`.
-    QString quotedRef = {};
+    /// Auswahl, die `cleanStartLine` in der Zeile stehen lässt, etwa in Anführungszeichen oder als Unterkommando
+    /// (`codex resume <Kennung>`): Sie wirkt, und zwar neben `ref`.
+    QString lineRef = {};
 
-    bool known() const { return !ref.isEmpty() || !quotedRef.isEmpty(); }
+    bool known() const { return !ref.isEmpty() || !lineRef.isEmpty(); }
     bool matches(const Conversation &o) const
     {
         if (!agentId.isEmpty() && !o.agentId.isEmpty() && agentId != o.agentId) return false;
-        for (const QString &a : {ref, quotedRef})
-            for (const QString &b : {o.ref, o.quotedRef})
+        for (const QString &a : {ref, lineRef})
+            for (const QString &b : {o.ref, o.lineRef})
                 if (!a.isEmpty() && a.compare(b, Qt::CaseInsensitive) == 0) return true;
         return false;
     }
@@ -43,8 +43,10 @@ Conversation conversationOf(const SessionEntry &s)
         c.agentId = a->id;
         if (const QString ref = AgentRegistry::sessionRefInLine(line); !ref.isEmpty() && c.ref.isEmpty()) c.ref = ref;
         QString left = AgentRegistry::cleanStartLine(line);
+        const LineConversation stays = AgentRegistry::conversationInLine(left);
         left.remove(QLatin1Char('"')).remove(QLatin1Char('\''));
-        c.quotedRef = AgentRegistry::sessionRefInLine(left);
+        c.lineRef = AgentRegistry::sessionRefInLine(left);
+        if (c.lineRef.isEmpty()) c.lineRef = stays.ref;
         break;
     }
     return c;
@@ -53,6 +55,21 @@ Conversation conversationOf(const SessionEntry &s)
 /// Startet das Programm der Sitzung einen Agenten? Wie beim Neustart nur, wenn `AgentRegistry` ihn erkennt. Eine
 /// gemeldete Kennung sagt es nicht: Sie kommt auch aus einer gewählten Shell, in der er über einen Alias lief.
 bool programIsAgent(const SessionEntry &s) { return s.kind == SessionKind::Shell && AgentRegistry::detect(s.program); }
+
+/// Öffnet das, was von dieser Sitzung wirklich startet, noch ein früheres Gespräch? Zeile und Programm können beide
+/// einen Agenten starten; der ungünstigere Fall zählt.
+LineConversation::Kind leftInLines(const SessionEntry &s)
+{
+    using Kind = LineConversation::Kind;
+    Kind out = Kind::None;
+    for (const QString &line : {s.agentCommand, programIsAgent(s) ? s.program : QString()}) {
+        if (line.isEmpty()) continue;
+        const Kind k = AgentRegistry::conversationInLine(line).kind;
+        if (k == Kind::Chosen) return k;
+        if (k == Kind::Unknown) out = k;
+    }
+    return out;
+}
 
 /// Was beim Anlegen der Sitzung einen Netzpfad anspräche, außer dem Arbeitsverzeichnis.
 QString otherNetworkPath(const SessionEntry &s)
@@ -225,10 +242,12 @@ private:
         s->agentSessionRef = c.ref;
         s->agentCommand = AgentRegistry::cleanStartLine(s->agentCommand);
         s->program = AgentRegistry::cleanStartLine(s->program);
-        if (m_plan.foreign && chosen) {
+        if (m_plan.foreign) {
             s->agentSessionRef.clear();
-            if (c.quotedRef.isEmpty()) note(*s, window, Reason::ConversationElsewhere, c.ref);
-            else note(*s, window, Reason::ConversationInLine, c.quotedRef);
+            const LineConversation::Kind left = leftInLines(*s);
+            if (!c.lineRef.isEmpty() || left == LineConversation::Kind::Chosen) note(*s, window, Reason::ConversationInLine, c.lineRef);
+            else if (left == LineConversation::Kind::Unknown) note(*s, window, Reason::ConversationUnknown, c.ref);
+            else if (chosen) note(*s, window, Reason::ConversationElsewhere, c.ref);
         }
         if (!m_in.startAgents && programIsAgent(*s)) {
             // Als Programm startete er mit der Sitzung. Als getippte Zeile bleibt er vorgemerkt.

@@ -8,6 +8,14 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QScopeGuard>
+
+#if defined(Q_OS_WIN)
+#include <qt_windows.h>
+#else
+#include <cerrno>
+#include <unistd.h>
+#endif
 
 // Übersetzung: Kontext ausdrücklich, Grund in Hierarchy.cpp.
 namespace qtmux::savedview {
@@ -35,7 +43,23 @@ InstallationId stored(const QString &path)
 
 QString installationIdFile() { return HierarchyStore::profileFilePath(QStringLiteral("installation-id")); }
 
-InstallationId installationId(const QString &filePath)
+bool publishNew(const QString &from, const QString &to, QString *why)
+{
+#if defined(Q_OS_WIN)
+    // Ohne MOVEFILE_REPLACE_EXISTING scheitert der Aufruf, wenn es das Ziel gibt.
+    const QString source = QDir::toNativeSeparators(from), target = QDir::toNativeSeparators(to);
+    if (MoveFileExW(reinterpret_cast<const wchar_t *>(source.utf16()), reinterpret_cast<const wchar_t *>(target.utf16()), 0)) return true;
+    *why = qt_error_string(int(GetLastError()));
+#else
+    // Ein zweiter Name für dieselbe Datei; anders als rename(2) ersetzt link(2) nie. Ein Dateisystem ohne solche Namen
+    // (etwa FAT) lehnt ihn ab.
+    if (::link(QFile::encodeName(from).constData(), QFile::encodeName(to).constData()) == 0) return true;
+    *why = qt_error_string(errno);
+#endif
+    return false;
+}
+
+InstallationId installationId(const QString &filePath, const Publish &publish)
 {
     if (present(filePath)) return stored(filePath);
 
@@ -44,19 +68,18 @@ InstallationId installationId(const QString &filePath)
     };
     const QString id = newId();
     if (!QDir().mkpath(QFileInfo(filePath).absolutePath())) return failed(QDir::toNativeSeparators(filePath));
-    // Erst ganz schreiben, dann umbenennen: `rename` ersetzt nichts. Legt eine zweite Instanz zugleich eine an, gilt
-    // für beide, was dann in der Datei steht.
-    QFile f(filePath + QLatin1Char('.') + id);
+    // Erst ganz schreiben, dann den Namen geben: So sieht niemand eine halbe Datei, und der Rest eines Prozesses, der
+    // hier endet, trägt einen eigenen Namen und stört keinen anderen.
+    const QString draft = filePath + QLatin1Char('.') + id;
+    const auto tidy = qScopeGuard([&] { QFile::remove(draft); });
+    QFile f(draft);
     if (!f.open(QIODevice::WriteOnly | QIODevice::NewOnly)) return failed(f.errorString());
     const QByteArray data = id.toUtf8() + '\n';
-    const bool written = f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner) && f.write(data) == data.size() && f.flush();
-    const QString why = f.errorString();
+    if (!f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner) || f.write(data) != data.size() || !f.flush()) return failed(f.errorString());
     f.close();
-    if (!written || !f.rename(filePath)) {
-        const QString reason = written ? f.errorString() : why;
-        QFile::remove(filePath + QLatin1Char('.') + id);
-        return present(filePath) ? stored(filePath) : failed(reason);
-    }
+    QString why;
+    if (!publish(draft, filePath, &why) && !present(filePath)) return failed(why);
+    // Auch nach dem eigenen Anlegen gilt nur, was in der Datei steht.
     return stored(filePath);
 }
 

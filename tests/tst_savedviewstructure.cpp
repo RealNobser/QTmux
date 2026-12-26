@@ -119,6 +119,11 @@ private slots:
         QVERIFY(!c.nothingHere);
 
         QVERIFY(compareStructure(viewOf(there), inputOf({})).nothingHere);
+        // Ein Aufbau, der nur noch Zugehörigkeiten hat, ist nicht leer.
+        Hierarchy leftOver;
+        QVERIFY(leftOver.setMembership({"w1", {hierarchy::NodeKind::Project, "weg"}, hierarchy::Role::Worker, {}}));
+        QVERIFY(leftOver.families().isEmpty() && leftOver.projects().isEmpty());
+        QVERIFY(!compareStructure(viewOf(there), inputOf(leftOver)).nothingHere);
         QVERIFY(compareStructure(SavedView(), inputOf(base())).projects.isEmpty());
     }
 
@@ -425,6 +430,20 @@ private slots:
         const StructureComparison a1 = waiting(*refs.begin()), a2 = waiting(*(refs.begin() + 1));
         QCOMPARE(kinds(of(a1, "P1").consequences), kinds(of(a2, "P1").consequences));
         QVERIFY(a1.stamp != a2.stamp);
+
+        // Die Rechte sind inzwischen andere.
+        StructureInput in = inputOf(here);
+        const QByteArray plain = compareStructure(v, in).stamp;
+        in.rights.mode = in.rights.mode == roleaudit::Mode::Enforce ? roleaudit::Mode::Off : roleaudit::Mode::Enforce;
+        QVERIFY(compareStructure(v, in).stamp != plain);
+        // Ein Verzeichnis ist inzwischen ein Verweis auf das eines anderen Projekts: derselbe Aufbau, ein anderer Fall.
+        const SavedView fresh = viewWith(project("P7", "/home/anna/p7"));
+        in = inputOf(here);
+        const StructureComparison before = compareStructure(fresh, in);
+        QCOMPARE(of(before, "P7").match, Match::MissingHere);
+        in.normalize = [](const QString &d) { return d == QLatin1String("/home/anna/p7") ? QStringLiteral("/home/anna/p1") : d; };
+        QCOMPARE(of(compareStructure(fresh, in), "P7").match, Match::Conflict);
+        QCOMPARE(adoptStructure(fresh, in, before, {{}, {"P7"}}).error, Error::Changed);
 
         p.shortName = "X";
         QCOMPARE(adoptStructure(viewWith(p), inputOf(here, &book), now, choice).error, Error::Changed);

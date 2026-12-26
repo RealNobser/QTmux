@@ -110,6 +110,89 @@ private slots:
 #endif
     }
 
+    // Mehrere Prozesse legen zugleich die erste Kennung an, viele Runden. Alle bekommen die, die danach in der Datei
+    // steht. Die Kinder sind dieses Programm selbst (`main` unten); sie beginnen jede Runde zur selben Uhrzeit.
+    void severalProcessesGetTheSame()
+    {
+        constexpr int kProcesses = 8, kRounds = 60;
+        QTemporaryDir dir;
+        std::vector<std::unique_ptr<QProcess>> children;
+        for (int i = 0; i < kProcesses; ++i) {
+            auto &p = children.emplace_back(std::make_unique<QProcess>());
+            p->setProcessChannelMode(QProcess::ForwardedErrorChannel);
+            p->start(QCoreApplication::applicationFilePath(), {"--create-ids", dir.path(), QString::number(kRounds)});
+            QVERIFY2(p->waitForStarted(10000), qPrintable(p->errorString()));
+        }
+        const auto line = [](QProcess &p) {
+            QDeadlineTimer limit(20000);
+            while (!p.canReadLine() && !limit.hasExpired() && p.state() != QProcess::NotRunning) p.waitForReadyRead(200);
+            return QString::fromUtf8(p.readLine()).trimmed();
+        };
+        for (auto &p : children) QCOMPARE(line(*p), QStringLiteral("ready"));
+        const QByteArray start = QByteArray::number(QDateTime::currentMSecsSinceEpoch() + 300) + '\n';
+        for (auto &p : children) QVERIFY(p->write(start) == start.size() && p->waitForBytesWritten(5000));
+
+        QList<QStringList> got(kRounds);
+        for (auto &p : children)
+            for (int r = 0; r < kRounds; ++r) got[r] << line(*p);
+        for (auto &p : children) QVERIFY(p->waitForFinished(20000) && p->exitStatus() == QProcess::NormalExit && p->exitCode() == 0);
+        int lost = 0;
+        for (int r = 0; r < kRounds; ++r) {
+            const QDir folder(dir.filePath(QString::number(r)));
+            QCOMPARE(folder.entryList(QDir::Files | QDir::Hidden), QStringList{"installation-id"});
+            const InstallationId now = installationId(folder.filePath("installation-id"));
+            QVERIFY2(now.ok(), qPrintable(now.message));
+            if (got[r] != QStringList(kProcesses, now.id)) {
+                if (!lost++) qWarning().noquote() << "Runde" << r << "in der Datei" << now.id << "geliefert" << got[r];
+            }
+        }
+        QCOMPARE(lost, 0);
+    }
+
+    void anotherOneWasFaster()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("installation-id"), theirs = newId();
+        const InstallationId r = installationId(path, [&](const QString &from, const QString &to, QString *why) {
+            write(to, theirs.toUtf8());                 // genau dazwischen
+            return publishNew(from, to, why);
+        });
+        QCOMPARE(r.id, theirs);
+        QCOMPARE(QDir(dir.path()).entryList(QDir::Files | QDir::Hidden), QStringList{"installation-id"});
+    }
+
+    void theNameCannotBeGiven()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("installation-id");
+        const InstallationId r = installationId(path, [](const QString &, const QString &, QString *why) {
+            *why = "geht hier nicht";
+            return false;
+        });
+        QVERIFY(!r.ok() && r.message.contains("geht hier nicht"));
+        QVERIFY(QDir(dir.path()).isEmpty(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot));      // auch kein Rest
+        QVERIFY(installationId(path).ok());             // beim nächsten Mal geht es
+
+        // Der Handgriff selbst: ersetzt nichts und nennt den Grund.
+        write(dir.filePath("neu"), "neu");
+        write(dir.filePath("alt"), "alt");
+        QString why;
+        QVERIFY(!publishNew(dir.filePath("neu"), dir.filePath("alt"), &why) && !why.isEmpty());
+        QFile old(dir.filePath("alt"));
+        QVERIFY(old.open(QIODevice::ReadOnly));
+        QCOMPARE(old.readAll(), QByteArray("alt"));
+        why.clear();
+        QVERIFY(!publishNew(dir.filePath("fehlt"), dir.filePath("ziel"), &why) && !why.isEmpty());
+    }
+
+    // Was ein beendeter Prozess liegen ließ, hält niemanden auf.
+    void aLeftOverDraftStopsNobody()
+    {
+        QTemporaryDir dir;
+        write(dir.filePath("installation-id." + newId()), "halb");
+        QVERIFY(installationId(dir.filePath("installation-id")).ok());
+    }
+
     void isNotExported()
     {
         const auto tidy = qScopeGuard([] { QFile::remove(installationIdFile()); });
@@ -157,6 +240,39 @@ private slots:
         QVERIFY(!p.windows[0].panes[0].startAgent);
     }
 
+    // Was `cleanStartLine` nicht kennt, bleibt in der Zeile. Es sieht aber nie wie ein gewöhnlicher Start aus.
+    void otherAgentsInAForeignView()
+    {
+        const QString here = newId();
+        SessionEntry program = agent("p", {}, {});
+        program.program = "codex resume --last";
+        SessionEntry both = agent("b", {}, "claude");
+        both.program = "codex resume ref-8";
+        const QList<SessionEntry> sessions{agent("a", {}, "codex resume ref-1"), agent("l", {}, "codex resume --last"), program, agent("n", {}, "codex --model x"),
+                                           agent("r", "ref-5", "codex"), agent("g", "ref-6", "gemini --resume"), both, agent("o", {}, "./start.sh")};
+        PlanInput in;
+        in.installation = here;
+        QCOMPARE(planRestore(viewOf(sessions, here), in).notes, QList<Note>());
+        const Plan p = planRestore(viewOf(sessions, newId()), in);
+        QCOMPARE(p.notes, (QList<Note>{{"a", 0, Reason::ConversationInLine, "ref-1"}, {"l", 1, Reason::ConversationInLine, {}},
+                                      {"p", 2, Reason::ConversationInLine, {}}, {"r", 4, Reason::ConversationElsewhere, "ref-5"},
+                                      {"g", 5, Reason::ConversationUnknown, "ref-6"}, {"b", 6, Reason::ConversationInLine, {}},
+                                      {"o", 7, Reason::ConversationUnknown, {}}}));
+        QCOMPARE(p.windows[0].panes[0].session.agentCommand, QStringLiteral("codex resume ref-1"));      // bleibt, wie sie ist
+        for (const PlannedWindow &w : p.windows) QCOMPARE(w.panes[0].session.agentSessionRef, QString());
+    }
+
+    // Auch als Unterkommando startet dasselbe Gespräch nicht zweimal.
+    void aSubcommandCountsAgainstDoubleStarts()
+    {
+        const QString here = newId();
+        PlanInput in;
+        in.installation = here;
+        in.running = {{"x", "codex", "ref-2"}};
+        const Plan p = planRestore(viewOf({agent("a", {}, "codex resume ref-1"), agent("b", {}, "codex resume ref-1"), agent("c", {}, "codex resume ref-2")}, here), in);
+        QCOMPARE(p.notes, (QList<Note>{{"b", 1, Reason::ConversationTwice, "a"}, {"c", 2, Reason::ConversationRunning, "x"}}));
+    }
+
     void everythingThatActsIsListed()
     {
         SessionEntry program;
@@ -189,5 +305,31 @@ private slots:
 
 }  // namespace qtmux
 
-QTEST_GUILESS_MAIN(qtmux::TestSavedViewOrigin)
+/// Kind von `severalProcessesGetTheSame`: `--create-ids <Ordner> <Runden>`, die Startzeit kommt über die Eingabe.
+static int createIds(const QString &folder, int rounds)
+{
+    QTextStream in(stdin), out(stdout);
+    out << "ready" << Qt::endl;
+    const qint64 start = in.readLine().toLongLong();
+    if (start <= 0) return 2;
+    for (int r = 0; r < rounds; ++r) {
+        // Bis kurz davor schlafen: Acht wartende Prozesse sollen einen kleinen Rechner nicht belegen.
+        for (qint64 left; (left = start + r * 15 - QDateTime::currentMSecsSinceEpoch()) > 0;)
+            if (left > 2) QThread::msleep(left - 2);
+        const qtmux::savedview::InstallationId id = qtmux::savedview::installationId(folder + QStringLiteral("/%1/installation-id").arg(r));
+        out << (id.ok() ? id.id : id.message) << Qt::endl;
+    }
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    QCoreApplication app(argc, argv);
+    const QStringList args = app.arguments();
+    if (args.size() == 4 && args[1] == QLatin1String("--create-ids")) return createIds(args[2], args[3].toInt());
+    qtmux::TestSavedViewOrigin test;
+    QTEST_SET_MAIN_SOURCE_PATH
+    return QTest::qExec(&test, argc, argv);
+}
+
 #include "tst_savedvieworigin.moc"

@@ -2355,8 +2355,8 @@ ruft ihn auf, und das Speichern und Wiederherstellen beim Neustart ist unveränd
   warum. Geschlossen wird nie etwas, der Ausgang hat dafür kein Feld. Dasselbe Gespräch startet nie zweimal: Läuft es
   schon oder steht es doppelt in der Sicht, kommt die Shell ohne Agent, auch nicht vorgemerkt, weil ihn sonst der
   nächste Neustart startete. Die Startzeile trägt danach keine Auswahl mehr; das Gespräch steht nur in
-  `agentSessionRef`. Nur eine Auswahl in Anführungszeichen lässt `cleanStartLine` stehen, die Rechnung berücksichtigt
-  sie. Agent ist wie beim Neustart nur, was Startzeile oder Programm ausweisen. Eine gemeldete Kennung ohne Startzeile
+  `agentSessionRef`. Eine Auswahl in Anführungszeichen oder als Unterkommando (`codex resume …`) lässt
+  `cleanStartLine` stehen; nennt sie eine Kennung, berücksichtigt die Rechnung sie. Agent ist wie beim Neustart nur, was Startzeile oder Programm ausweisen. Eine gemeldete Kennung ohne Startzeile
   (Agent über einen Alias oder ein Skript) startet nichts, belegt kein Gespräch und wird genannt (`StartLineUnknown`);
   das Programm der Sitzung bleibt.
 - **Rollen:** nur, wenn der Knoten besteht und die Rolle frei ist. „Frei“ gilt nur für Rollen, die es je Knoten einmal
@@ -2388,9 +2388,14 @@ ruft ihn auf, und das Speichern und Wiederherstellen beim Neustart ist unveränd
   gemeinsamen Anfang zusammen und fragt nie nach Netzpfaden oder Pfaden des anderen Systems (`mayAskFor`).
 - **Herkunft** (`core/InstallationId`): zufällige Kennung in der Datei `installation-id` neben `hierarchy.json`, je Profil,
   angelegt beim ersten Bedarf. Bewusst keine Einstellung: So geht sie in keinen Export. Steht etwas anderes darin oder
-  lässt sie sich nicht anlegen, sagt die Funktion das. Eine fremde Sicht (`Plan::foreign`, auch wenn die eigene Kennung
-  fehlt) setzt kein Gespräch fort: Der Agent beginnt neu und wird genannt. Steht die Auswahl in Anführungszeichen in der
-  Zeile (`--resume="…"`), bleibt sie dort (`ConversationInLine`). `Plan::effects` listet Programme, Startzeilen und Netzpfade.
+  lässt sie sich nicht anlegen, sagt die Funktion das. Legen mehrere Instanzen sie zugleich an, bekommen alle die, die in der
+  Datei steht. ⚠️ `QFile::rename` taugt dafür nicht: Es fragt vorher nach dem Ziel und ersetzt es dann doch (unter macOS in
+  58 von 60 Runden verschiedene Kennungen). `publishNew` nimmt `link(2)` bzw. `MoveFileExW` ohne Ersetzen; auf einem Dateisystem
+  ohne harte Verweise (etwa FAT) meldet es unter Unix einen Fehler. Eine fremde Sicht (`Plan::foreign`, auch wenn die eigene Kennung
+  fehlt) setzt kein Gespräch fort: Der Agent beginnt neu und wird genannt. Bleibt die Auswahl in der Zeile
+  (`--resume="…"`, `codex resume …`), sagt der Plan auch das (`ConversationInLine`). Ob eine Zeile so etwas enthält, weiß die
+  Registry (`AgentRegistry::conversationInLine`): „beginnt neu“ sagt sie nur für Agenten mit `conversationWordsComplete`
+  (Claude Code, Codex). Bei allen anderen erkennt sie nur die eigenen Vorlagen, sonst steht `ConversationUnknown` im Plan. `Plan::effects` listet Programme, Startzeilen und Netzpfade.
   Eine DATEI ohne Kennung der Installation lehnt das Format ab.
 - **Einstellungen** (`core/SavedViewSettings`): Unterschiede zu den hiesigen, je Schlüssel mit Typ und Wertebereich geprüft;
   was nicht passt, wird genannt. Der Import (`SettingsIo`) prüft beides nicht. `storedSetting` macht aus einem gespeicherten

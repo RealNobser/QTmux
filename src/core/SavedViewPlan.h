@@ -41,7 +41,9 @@ enum class Reason {
     StartLineUnknown,               ///< er hat seine Kennung gemeldet, aber niemand weiß, womit er gestartet wurde
     // Die Sicht stammt von einer anderen Installation, das Gespräch liegt nicht hier:
     ConversationElsewhere,          ///< der Agent beginnt neu; `detail`: Kennung des Gesprächs, leer bei „jüngstes fortsetzen“ und Ähnlichem
-    ConversationInLine,             ///< wie oben, aber die Startzeile nennt es in Anführungszeichen und bleibt so; `detail`: Kennung
+    ConversationInLine,             ///< die Startzeile öffnet selbst ein früheres Gespräch und bleibt so (Unterkommando, Anführungszeichen):
+                                    ///< Der Agent findet es hier nicht oder nimmt ein anderes. `detail`: Kennung, falls genannt
+    ConversationUnknown,            ///< ob diese Startzeile ein früheres Gespräch öffnet, weiß QTmux nicht; `detail`: gemeldete Kennung oder leer
     // Die Sitzung wird angelegt, aber ohne die Rolle aus der Sicht:
     NodeMissing,                    ///< Projekt oder Familie gibt es hier nicht; `detail`: Kennung
     RoleMisplaced,                  ///< diese Rolle gibt es an einem solchen Knoten nicht
@@ -65,8 +67,9 @@ struct Note {
 struct PlannedPane {
     int paneId = 0;
     /// So wird die Sitzung angelegt: Kennung aus der Sicht, Agent und Rolle nach den Regeln. Die Startzeile ist
-    /// frei von einer Auswahl des Gesprächs, die steht allein in `agentSessionRef`. Ausnahme: Eine Auswahl in
-    /// Anführungszeichen lässt `AgentRegistry::cleanStartLine` stehen; gegen Doppelstarts ist sie berücksichtigt.
+    /// frei von einer Auswahl des Gesprächs, die steht allein in `agentSessionRef`. Ausnahme: Was
+    /// `AgentRegistry::cleanStartLine` stehen lässt (Unterkommando, Anführungszeichen); nennt es eine Kennung, ist sie
+    /// gegen Doppelstarts berücksichtigt.
     SessionEntry session;
     /// Den Agenten jetzt starten? Sonst nur vormerken, was in `session` steht.
     bool startAgent = false;
