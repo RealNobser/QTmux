@@ -5134,7 +5134,7 @@ private slots:
 
     // Zwei Schritte vor dem nächsten Bild: Der zweite sucht seinen Halt nicht an einer Karte, die noch keinen Platz hat.
     // Ob sie dort im Bild läge, hängt an der Rollstelle; darum mehrere, gemessen ab der Oberkante des Projekts. Von 0 bis
-    // 260 in Schritten zu 20 traf es ohne die Regel 80 und 100, nach dem Schwung auch 0.
+    // 260 in Schritten zu 20 traf es ohne die Regel 80 und 100, nach dem Schwung auch 60.
     void twoStepsAtOnceKeepThePlace_data()
     {
         QTest::addColumn<QString>("way");
@@ -5170,18 +5170,22 @@ private slots:
                     if (c->objectName() != fresh && y >= 0 && y < best) { best = y; seen = c; at = c->mapToScene(QPointF()).y(); }
                 }
             });
+            // Erst ein langer, sehr langsamer Schwung, der von selbst nicht endet, bevor die Änderung da ist; dann einer von
+            // wenigen Punkten, der gleich ausläuft. So trifft jeder Durchgang das Anhalten, wie schnell der Rechner auch ist.
+            const auto flick = [&](qreal speed, qreal deceleration) {
+                area->setProperty("flickDeceleration", deceleration);
+                return QMetaObject::invokeMethod(area, "flick", Q_ARG(qreal, 0), Q_ARG(qreal, speed));
+            };
             if (swing) {
-                area->setProperty("flickDeceleration", 800);
+                QVERIFY(flick(-20, 1));
+                QVERIFY(area->property("moving").toBool());
                 connect(area, SIGNAL(movingChanged()), &stop, SLOT(call()));
-                QVERIFY(QMetaObject::invokeMethod(area, "flick", Q_ARG(qreal, 0), Q_ARG(qreal, -400)));
-                QTRY_VERIFY(area->property("moving").toBool());
             }
             if (dialog) ov(rig)->setProperty("dialogOpen", true);
             QVERIFY(rig.store.setMembership({uid(37), {NodeKind::Project, "p04"}, Role::Worker, {}}));
-            if (dialog) {
-                QTRY_VERIFY(ov(rig)->property("stStale").toBool() && ov(rig)->property("boardStale").toBool());
-                ov(rig)->setProperty("dialogOpen", false);
-            }
+            if (dialog || swing) QTRY_VERIFY(ov(rig)->property("stStale").toBool() && ov(rig)->property("boardStale").toBool());
+            if (dialog) ov(rig)->setProperty("dialogOpen", false);
+            if (swing) QVERIFY(area->property("moving").toBool() && flick(-100, 2000));
             QTRY_VERIFY(findItem(rig.item("project-p04"), fresh));
             if (swing) QTRY_VERIFY(!area->property("moving").toBool());
             if (way == "Meldung danach") QVERIFY(QMetaObject::invokeMethod(ov(rig), "boardTick"));
@@ -5194,7 +5198,7 @@ private slots:
             QTRY_VERIFY(!findItem(rig.item("project-p04"), fresh));
         }
         QCOMPARE(inserted, 5);
-        if (swing) QVERIFY2(late >= 3, qPrintable(QStringLiteral("nur %1-mal beim Anhalten nachgeholt").arg(late)));
+        if (swing) QCOMPARE(late, 5);           // jedes Mal beim Anhalten nachgeholt
     }
 
     // Der Halter allein. Eine Überschrift, darunter Zeilen zu 50 Punkten; eine neue Zeile liegt bis zum nächsten Bild auf
