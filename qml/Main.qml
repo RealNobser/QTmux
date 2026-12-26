@@ -3457,6 +3457,13 @@ ApplicationWindow {
                 shortcutText: window.paletteKeys("actBroadcast")
             }
 
+            LockedNotice {
+                id: lockedNotice
+                visible: locked.length > 0
+                Layout.fillWidth: true
+                locked: taskBoard.lockedAtStart
+            }
+
             // Wiederherstellungsbericht (QTMUX-166): Hinweiszeile über der Terminalfläche.
             RestoreNotice {
                 id: restoreNotice

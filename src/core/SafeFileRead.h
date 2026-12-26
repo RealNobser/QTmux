@@ -32,6 +32,8 @@
 #include <QByteArray>
 #include <QString>
 
+#include <functional>
+
 namespace qtmux::safefile {
 
 /// Obergrenzen an EINER Stelle, damit sie begründet und auffindbar sind.
@@ -64,5 +66,13 @@ struct Result {
 /// Einschränkung auf ein erlaubtes Verzeichnis — dann bitte hier vorbeiziehen
 /// und diesen Absatz ändern.
 [[nodiscard]] Result read(const QString &path, qint64 maxBytes);
+
+/// So lange wartet `readWaiting` höchstens auf eine gesperrte Datei.
+inline constexpr int kBusyWaitMs = 500;
+using Reader = std::function<Result(const QString &, qint64)>;
+/// Wie `read`, versucht es aber erneut, solange ein anderer Prozess die Datei gesperrt hält (`busy`), höchstens
+/// `kBusyWaitMs` lang. Jeder andere Fehler kommt sofort zurück. Blockiert den Aufrufer; für Dateien, deren Inhalt
+/// sonst bis zum nächsten Start fehlt. `reader` nur für Tests.
+[[nodiscard]] Result readWaiting(const QString &path, qint64 maxBytes, const Reader &reader = read);
 
 }  // namespace qtmux::safefile

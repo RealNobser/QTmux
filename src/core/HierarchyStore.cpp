@@ -80,6 +80,7 @@ void HierarchyStore::load()
     m_backupFirst = false;
     m_cleanedNotice.clear();
     m_message.clear();
+    m_locked = false;
     m_emptyIsTrue = false;
     const QFileInfo fi(m_path);
     if (!fi.exists() && !fi.isSymLink()) {
@@ -96,8 +97,9 @@ void HierarchyStore::load()
         qWarning("QTmux: %s", qPrintable(m_message));
         return;
     }
-    const safefile::Result rd = safefile::read(m_path, hierarchy::limits::kMaxReadBytes);
+    const safefile::Result rd = safefile::readWaiting(m_path, hierarchy::limits::kMaxReadBytes, m_reader);
     if (!rd.ok) {
+        m_locked = rd.busy;
         // Zu groß oder nicht lesbar: Was nicht gelesen ist, darf nicht überschrieben werden.
         m_state = LoadState::Refused;
         m_message = tr("Der gespeicherte Aufbau wurde nicht gelesen: %1 QTmux schreibt die "

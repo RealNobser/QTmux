@@ -1,5 +1,6 @@
 #pragma once
 
+#include "SafeFileRead.h"
 #include "TaskBook.h"
 
 #include <QJsonObject>
@@ -75,6 +76,8 @@ public:
     bool acceptsChanges() const { return writable() && m_lastWriteError.isEmpty(); }
     /// Warum nicht (ein Satz in der Sprache der App), sonst leer.
     QString problem() const;
+    /// Wie `HierarchyStore::lockedAtLoad`.
+    bool lockedAtLoad() const { return m_locked; }
     QString filePath() const { return m_path; }
     /// M4: War der Teil der Zustellung beim Laden nicht brauchbar, der Satz dazu (das Buch selbst ist
     /// geladen), bis der Mensch ihn abhakt.
@@ -119,6 +122,7 @@ public:
 
     /// Test-Nähte: Uhr und Schreiben.
     void setClockForTest(std::function<qint64()> c) { m_clockForTest = std::move(c); }
+    void setReaderForTest(const safefile::Reader &r) { m_reader = r; }
     void setWriterForTest(std::function<bool(const QString &, const QByteArray &, QString *)> w)
     {
         m_writerForTest = std::move(w);
@@ -152,6 +156,8 @@ private:
     QString m_deliveryProblem;
     QByteArray m_savedDelivery;   ///< wie zuletzt geschrieben
     LoadState m_state = LoadState::NotLoaded;
+    bool m_locked = false;
+    safefile::Reader m_reader = safefile::read;
     QString m_message;
     QString m_lastWriteError;
     bool m_dirty = false;

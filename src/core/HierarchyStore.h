@@ -4,6 +4,7 @@
 #include "RoleAudit.h"
 #include "RoleBrief.h"
 #include "RoleEnforce.h"
+#include "SafeFileRead.h"
 
 #include <QJsonObject>
 #include <QObject>
@@ -84,6 +85,8 @@ public:
     /// für den Stand, den er gesehen hat, auch wenn später derselbe Aufbau wiederkehrt.
     quint64 revision() const { return m_revision; }
     bool writable() const { return m_state != LoadState::Refused; }
+    /// Nicht geladen (`Refused`), weil ein anderer Prozess die Datei beim Laden gesperrt hielt.
+    bool lockedAtLoad() const { return m_locked; }
     QString filePath() const { return m_path; }
     /// Angelegte Sicherung (leer = keine).
     QString backupPath() const { return m_backupPath; }
@@ -177,6 +180,7 @@ public:
     void recordAudit(const QList<roleaudit::Entry> &entries);
 
     /// Test-Naht: ersetzt das Schreiben der Datei (true = geschrieben). Nur für Tests.
+    void setReaderForTest(const safefile::Reader &r) { m_reader = r; }
     void setWriterForTest(std::function<bool(const QString &, const QByteArray &, QString *)> w)
     {
         m_writerForTest = std::move(w);
@@ -199,6 +203,8 @@ private:
     hierarchy::Hierarchy m_h;
     LoadState m_state = LoadState::NotLoaded;
     bool writeOut(const QByteArray &data);
+    bool m_locked = false;
+    safefile::Reader m_reader = safefile::read;
     QString m_message;
     QString m_backupPath;
     QString m_lastWriteError;

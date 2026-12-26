@@ -1529,6 +1529,15 @@ if(WIN32)
     set_target_properties(test_closerule test_closeask PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# QTMUX-236: Dateien, die beim Start gesperrt sind. Leser, beide Ablagen und der Hinweis am echten Main.qml.
+qt_add_executable(test_startlock tst_startlock.cpp UnseenMain.h)
+target_link_libraries(test_startlock PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+add_test(NAME test_startlock COMMAND test_startlock)
+set_tests_properties(test_startlock PROPERTIES TIMEOUT 120 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    set_target_properties(test_startlock PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
 # Das wirkliche native Menü (QTMUX-225), gelesen aus NSApp.mainMenu, am echten Main.qml. Braucht das Plugin cocoa; das
 # Hauptfenster bleibt dabei unsichtbar, und der Prozess bekommt kein Dock-Symbol und nicht den Fokus.
 if(APPLE)

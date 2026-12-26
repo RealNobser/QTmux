@@ -9,7 +9,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QScopeGuard>
-#include <QThread>
 
 #if defined(Q_OS_WIN)
 #include <qt_windows.h>
@@ -28,13 +27,9 @@ bool present(const QString &path)
     return fi.exists() || fi.isSymLink();
 }
 
-InstallationId stored(const QString &path, const Read &read)
+InstallationId stored(const QString &path, const safefile::Reader &read)
 {
-    safefile::Result file = read(path);
-    for (int i = 0; file.busy && i < 50; ++i) {
-        QThread::msleep(10);
-        file = read(path);
-    }
+    const safefile::Result file = safefile::readWaiting(path, 1024, read);
     if (!file.ok)
         return {{}, QCoreApplication::translate("qtmux::savedview", "Die Kennung dieser Installation lässt sich nicht lesen: %1").arg(file.error)};
     const QString id = QString::fromUtf8(file.data).trimmed();
@@ -45,8 +40,6 @@ InstallationId stored(const QString &path, const Read &read)
 }
 
 }  // namespace
-
-safefile::Result readIdFile(const QString &path) { return safefile::read(path, 1024); }
 
 QString installationIdFile() { return HierarchyStore::profileFilePath(QStringLiteral("installation-id")); }
 
@@ -66,7 +59,7 @@ bool publishNew(const QString &from, const QString &to, QString *why)
     return false;
 }
 
-InstallationId installationId(const QString &filePath, const Publish &publish, const Read &read)
+InstallationId installationId(const QString &filePath, const Publish &publish, const safefile::Reader &read)
 {
     if (present(filePath)) return stored(filePath, read);
 

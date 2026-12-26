@@ -89,6 +89,7 @@ void TaskBookStore::load()
     m_backupFirst = false;
     m_cleanedNotice.clear();
     m_message.clear();
+    m_locked = false;
     m_lastWriteError.clear();
     m_held.clear();
     m_delivery = {};
@@ -109,8 +110,9 @@ void TaskBookStore::load()
         qWarning("QTmux: %s", qPrintable(m_message));
         return;
     }
-    const safefile::Result rd = safefile::read(m_path, 2 * taskbook::limits::kMaxReadBytes);
+    const safefile::Result rd = safefile::readWaiting(m_path, 2 * taskbook::limits::kMaxReadBytes, m_reader);
     if (!rd.ok) {
+        m_locked = rd.busy;
         m_book = fresh;
         m_state = LoadState::Refused;
         m_message = tr("Die gespeicherten Aufträge wurden nicht gelesen: %1 Das Auftragsbuch nimmt "

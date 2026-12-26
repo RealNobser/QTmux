@@ -1,8 +1,10 @@
 #include "SafeFileRead.h"
 
 #include <QCoreApplication>
+#include <QDeadlineTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QThread>
 
 #if defined(Q_OS_WIN)
 #include <qt_windows.h>
@@ -57,6 +59,17 @@ Result read(const QString &path, qint64 maxBytes)
     // Trotz der Prüfungen oben gedeckelt lesen: Zwischen `stat` und `read` kann
     // die Datei getauscht worden sein, und `read(maxBytes + 1)` kostet nichts.
     r.data = f.read(maxBytes + 1);
+#if defined(Q_OS_WIN)
+    // Offen, aber ein Bereich darin ist gesperrt: Leer ist die Datei deshalb nicht.
+    if (f.error() != QFileDevice::NoError && f.errorString() == qt_error_string(ERROR_LOCK_VIOLATION)) {
+        r.data.clear();
+        r.error = QCoreApplication::translate(
+            "safefile", "Die Datei „%1“ lässt sich nicht öffnen: %2")
+            .arg(path, f.errorString());
+        r.busy = true;
+        return r;
+    }
+#endif
     f.close();
 
     if (r.data.size() > maxBytes) {
@@ -68,6 +81,17 @@ Result read(const QString &path, qint64 maxBytes)
     }
 
     r.ok = true;
+    return r;
+}
+
+Result readWaiting(const QString &path, qint64 maxBytes, const Reader &reader)
+{
+    const QDeadlineTimer end(kBusyWaitMs);
+    Result r = reader(path, maxBytes);
+    while (r.busy && !end.hasExpired()) {
+        QThread::msleep(10);
+        r = reader(path, maxBytes);
+    }
     return r;
 }
 

@@ -193,10 +193,10 @@ private slots:
         t.start();
         const InstallationId r = installationId(path,
             [&](const QString &from, const QString &to, QString *why) { ++published; return publishNew(from, to, why); },
-            [&](const QString &p) {
+            [&](const QString &p, qint64 most) {
                 if (locked < 0 || reads < locked) { ++reads; safefile::Result f; f.error = "gesperrt"; f.busy = busy; return f; }
                 ++reads;
-                return readIdFile(p);
+                return safefile::read(p, most);
             });
         QCOMPARE(r.ok(), ok);
         QCOMPARE(published, there ? 0 : 1);             // nie eine neue Kennung, weil das Lesen scheiterte
@@ -223,7 +223,7 @@ private slots:
         const QString native = QDir::toNativeSeparators(path);
         HANDLE h = CreateFileW(reinterpret_cast<const wchar_t *>(native.utf16()), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
         QVERIFY(h != INVALID_HANDLE_VALUE);
-        const safefile::Result r = readIdFile(path);
+        const safefile::Result r = safefile::read(path, 1024);
         const InstallationId held = installationId(path);
         CloseHandle(h);
         QVERIFY2(!r.ok && r.busy, qPrintable(r.error));

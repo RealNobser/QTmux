@@ -518,6 +518,14 @@ QString TaskBoard::finish(const QString &key, bool withdraw, const QString &note
 QString TaskBoard::withdraw(const QString &key, const QString &note) { return finish(key, true, note); }
 QString TaskBoard::reportReleased(const QString &key) { return finish(key, false, {}); }
 
+QStringList TaskBoard::lockedAtStart() const
+{
+    QStringList out;
+    if (const HierarchyStore *hs = hierarchy(); hs && hs->lockedAtLoad()) out << QStringLiteral("structure");
+    if (const TaskBookStore *ts = book(); ts && ts->lockedAtLoad()) out << QStringLiteral("tasks");
+    return out;
+}
+
 QVariantList TaskBoard::cleanedNotices() const
 {
     QVariantList out;

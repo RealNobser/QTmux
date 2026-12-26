@@ -1632,6 +1632,13 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   steht im Log und in `HierarchyStore::status()`. Geschrieben wird atomar (`QSaveFile`),
   2 s nach der letzten Änderung und beim Beenden; ein gescheitertes Schreiben lässt die alte
   Datei stehen und bleibt „dirty“.
+- **Gesperrt beim Start (QTMUX-236):** Hält ein anderer Prozess `hierarchy.json` oder `taskbook.json` gerade gesperrt
+  (`safefile::Result::busy`, nur unter Windows), lesen beide Ablagen über `safefile::readWaiting` bis zu einer halben
+  Sekunde lang erneut, jede für sich, zusammen also höchstens eine Sekunde beim Start. Jeder andere Fehler kommt sofort
+  zurück. Bleibt die Sperre, gilt die Datei wie eine verweigerte: nie schreiben, auch wenn die Sperre später endet
+  (`lockedAtLoad`). Dann steht über der Terminalfläche `LockedNotice.qml`, bis QTmux endet; schließen lässt es sich nicht.
+  ⚠️ Ohne geladenen Aufbau gelten auch die Rechte der Rollen nicht (`roleenforce::hasSetup`), selbst wenn „durchsetzen“
+  eingestellt ist. Das gilt für jede Datei, die sich nicht lesen lässt; bei einer Sperre sagt es der Hinweis.
 - **Zugehörigkeit:** EINE Prozess-Instanz (`HierarchyStore::instance()`, angelegt in
   `main.cpp`), weil Server, Sitzungsmodell und Windows im QML entstehen. Endgültiges Schließen
   (`SessionModel::closeSession`, auch das Ende der Shell) nimmt die Zugehörigkeit; das Beenden
@@ -2425,8 +2432,8 @@ ruft ihn auf, und das Speichern und Wiederherstellen beim Neustart ist unveränd
 - **Herkunft** (`core/InstallationId`): zufällige Kennung in der Datei `installation-id` neben `hierarchy.json`, je Profil,
   angelegt beim ersten Bedarf. Bewusst keine Einstellung: So geht sie in keinen Export. Steht etwas anderes darin oder
   lässt sie sich nicht anlegen, sagt die Funktion das. Legen mehrere Instanzen sie zugleich an, bekommen alle die, die in der
-  Datei steht. Ist sie gerade gesperrt (Windows, gleich nach dem Anlegen; `safefile::Result::busy`), liest die Funktion bis
-  etwa eine halbe Sekunde lang erneut; eine neue Kennung legt sie deshalb nie an. ⚠️ `QFile::rename` taugt dafür nicht: Es fragt vorher nach dem Ziel und ersetzt es dann doch (unter macOS in
+  Datei steht. Ist sie gerade gesperrt (Windows, gleich nach dem Anlegen; `safefile::Result::busy`), liest die Funktion über
+  `safefile::readWaiting` bis etwa eine halbe Sekunde lang erneut; eine neue Kennung legt sie deshalb nie an. ⚠️ `QFile::rename` taugt dafür nicht: Es fragt vorher nach dem Ziel und ersetzt es dann doch (unter macOS in
   58 von 60 Runden verschiedene Kennungen). `publishNew` nimmt `link(2)` bzw. `MoveFileExW` ohne Ersetzen; auf einem Dateisystem
   ohne harte Verweise (etwa FAT) meldet es unter Unix einen Fehler. Eine fremde Sicht (`Plan::foreign`, auch wenn die eigene Kennung
   fehlt) setzt kein Gespräch fort: Der Agent beginnt neu und wird genannt. Bleibt die Auswahl in der Zeile
