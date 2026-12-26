@@ -6,6 +6,7 @@
 #include "Session.h"
 #include "TaskBookStore.h"
 
+#include <QDir>
 #include <QUrl>
 
 #include <algorithm>
@@ -162,6 +163,7 @@ void TaskBoard::watch()
         if (m_watchedH) disconnect(m_watchedH, nullptr, this, nullptr);
         m_watchedH = h;
         connect(h, &HierarchyStore::changed, this, [this] { announce(); emit tilesChanged(); });
+        connect(h, &HierarchyStore::rightsChanged, this, &TaskBoard::announce);   // `notLoaded.readOnly`
     }
     if (TaskBookStore *t = book(); t && t != m_watchedT) {
         if (m_watchedT) disconnect(m_watchedT, nullptr, this, nullptr);
@@ -518,12 +520,16 @@ QString TaskBoard::finish(const QString &key, bool withdraw, const QString &note
 QString TaskBoard::withdraw(const QString &key, const QString &note) { return finish(key, true, note); }
 QString TaskBoard::reportReleased(const QString &key) { return finish(key, false, {}); }
 
-QStringList TaskBoard::lockedAtStart() const
+QVariantMap TaskBoard::notLoaded() const
 {
-    QStringList out;
-    if (const HierarchyStore *hs = hierarchy(); hs && hs->lockedAtLoad()) out << QStringLiteral("structure");
-    if (const TaskBookStore *ts = book(); ts && ts->lockedAtLoad()) out << QStringLiteral("tasks");
-    return out;
+    const HierarchyStore *hs = hierarchy();
+    const TaskBookStore *ts = book();
+    const QString problem = hs ? hs->problemKey() : QString();
+    return {{"structure", problem},
+            {"path", problem.isEmpty() ? QString() : QDir::toNativeSeparators(hs->filePath())},
+            {"renewable", !problem.isEmpty() && hs->writable()},
+            {"readOnly", !problem.isEmpty() && hs->checkMode() == roleaudit::Mode::Enforce},
+            {"tasks", ts && ts->lockedAtLoad()}};
 }
 
 QVariantList TaskBoard::cleanedNotices() const

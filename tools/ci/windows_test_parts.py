@@ -30,7 +30,8 @@ SLOW = {
     "test_sidebarmain": 82,
     "test_overviewmain_second": 63,
     "test_closeask": 62,            # estimated from macOS
-    "test_startlock": 12,           # estimated from macOS
+    "test_startlock": 14,           # estimated from macOS
+    "test_historykept": 14,         # estimated from macOS
     "test_roleui_third": 76,        # these three: estimated from macOS, in three parts since QTMUX-220
     "test_roleui_second": 60,
     "test_roleui": 52,

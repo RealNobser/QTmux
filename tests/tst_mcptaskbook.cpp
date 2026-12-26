@@ -1313,6 +1313,43 @@ private slots:
         for (const CaptureBackend *b : rig.backends) QVERIFY2(b->captured.isEmpty(), b->captured.constData());
     }
 
+    /// QTMUX-237: Ein Posteingang, der schon wartet, wenn nur noch Lesen gilt, bekommt weiter, was QTmux selbst meldet.
+    /// Neu stellen lässt er sich nicht.
+    void noticeStillArrivesWhenOnlyReadingIsLeft()
+    {
+        Rig rig;
+        QVERIFY(rig.listen());
+        const auto arm = [&](const QString &tool) {
+            rig.caller = rig.ids.value(kW);
+            return json(postModern(rig.port(), QStringLiteral("tools/call"), QJsonObject{{"name", tool}, {"arguments", QJsonObject{}}}, tool))
+                .value("result").toObject();
+        };
+        const QString taskId = arm(QStringLiteral("await_message")).value("taskId").toString();
+        QVERIFY(!taskId.isEmpty());
+        rig.store.setReaderForTest([](const QString &, qint64) { safefile::Result r; r.busy = true; return r; });
+        rig.store.load();
+        rig.store.setCheckMode(roleaudit::Mode::Enforce);
+        QVERIFY(rig.store.structureUnknown());
+        taskbook::Notice n;
+        n.toUid = kW;
+        n.kind = QStringLiteral("closed");
+        n.text = QStringLiteral("Notiz des Auftragsbuchs");
+        n.final = true;   // Der Auftrag ist fort; ohne Aufbau kommt nur der Satz ohne Namen an.
+        n.ref = {{hierarchy::NodeKind::Project, QStringLiteral("P1")}, 1};
+        emit rig.book.noticesRaised({n});
+        QString got;
+        for (int i = 0; i < 60 && !got.contains(taskbook::neutralEndText()); ++i) {
+            QTest::qWait(25);
+            got = QString::fromUtf8(postModern(rig.port(), QStringLiteral("tasks/get"), QJsonObject{{"taskId", taskId}}, taskId));
+        }
+        QVERIFY2(got.contains(taskbook::neutralEndText()) && !got.contains(n.text), qPrintable(got));
+        for (const char *tool : {"await_message", "await_events", "wait_for_events"}) {
+            const QJsonObject r = arm(QString::fromLatin1(tool));
+            QVERIFY2(r.value("isError").toBool() && !r.contains("taskId"), tool);
+            QVERIFY2(QJsonDocument(r).toJson().contains("structure-not-loaded"), tool);
+        }
+    }
+
     /// J7: Zurückgeben und eine Ausnahme ablehnen gehen auch an der echten Größengrenze, über den Server
     /// (Ablehnen kann nur der Mensch in der App; die Antwort liest der Coordinator). Die Antwort sagt,
     /// dass der Text fehlt und dass Verlauf wich; der Handgriff selbst bleibt stehen.

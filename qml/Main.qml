@@ -3461,9 +3461,10 @@ ApplicationWindow {
 
             LockedNotice {
                 id: lockedNotice
-                visible: locked.length > 0
+                visible: structure || tasks
                 Layout.fillWidth: true
-                locked: taskBoard.lockedAtStart
+                missing: taskBoard.notLoaded
+                maxHeight: window.height * 0.4
             }
 
             // Wiederherstellungsbericht (QTMUX-166): Hinweiszeile über der Terminalfläche.

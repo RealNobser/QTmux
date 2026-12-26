@@ -81,6 +81,8 @@ void HierarchyStore::load()
     m_cleanedNotice.clear();
     m_message.clear();
     m_locked = false;
+    m_replaced = false;
+    m_problemKey.clear();
     m_emptyIsTrue = false;
     const QFileInfo fi(m_path);
     if (!fi.exists() && !fi.isSymLink()) {
@@ -92,6 +94,7 @@ void HierarchyStore::load()
     // ersetzen. Ein QSaveFile an dieser Stelle verdrängte, was immer dort liegt.
     if (!fi.isFile()) {
         m_state = LoadState::Refused;
+        m_problemKey = QStringLiteral("not-a-file");
         m_message = tr("„%1“ ist keine reguläre Datei. QTmux arbeitet ohne gespeicherten Aufbau "
                        "und schreibt diese Datei nicht.").arg(m_path);
         qWarning("QTmux: %s", qPrintable(m_message));
@@ -100,6 +103,8 @@ void HierarchyStore::load()
     const safefile::Result rd = safefile::readWaiting(m_path, hierarchy::limits::kMaxReadBytes, m_reader);
     if (!rd.ok) {
         m_locked = rd.busy;
+        m_problemKey = rd.busy ? QStringLiteral("locked")
+                     : fi.size() > hierarchy::limits::kMaxReadBytes ? QStringLiteral("too-large") : QStringLiteral("no-access");
         // Zu groß oder nicht lesbar: Was nicht gelesen ist, darf nicht überschrieben werden.
         m_state = LoadState::Refused;
         m_message = tr("Der gespeicherte Aufbau wurde nicht gelesen: %1 QTmux schreibt die "
@@ -113,6 +118,7 @@ void HierarchyStore::load()
     case hierarchy::LoadResult::Overwrite::Allowed:
         m_h = h;
         m_state = lr.ok() ? LoadState::Loaded : LoadState::Missing;
+        if (!lr.ok()) m_problemKey = QStringLiteral("empty");
         m_emptyIsTrue = lr.ok();   // eine Datei ohne Inhalt kann ein verlorener Aufbau sein
         // Umgestellt wird mit dem nächsten Schreiben, nicht beim Lesen: Wer nur startet und beendet,
         // behält die alte Datei. Ohne Projekte gibt es nichts umzustellen.
@@ -126,17 +132,24 @@ void HierarchyStore::load()
         return;
     case hierarchy::LoadResult::Overwrite::AfterBackup:
         m_state = LoadState::Unreadable;
+        m_problemKey = QStringLiteral("damaged");
         m_message = tr("Der gespeicherte Aufbau ist nicht lesbar (%1). QTmux arbeitet ohne ihn "
                        "und legt vor dem ersten Schreiben eine Sicherung an.").arg(lr.message);
         qWarning("QTmux: %s", qPrintable(m_message));
         return;
     case hierarchy::LoadResult::Overwrite::Never:
         m_state = LoadState::Refused;
+        m_problemKey = lr.error == hierarchy::LoadResult::Error::NewerVersion ? QStringLiteral("newer") : QStringLiteral("too-large");
         m_message = tr("Der gespeicherte Aufbau wird nicht verwendet (%1). QTmux schreibt die "
                        "Datei in dieser Laufzeit nicht.").arg(lr.message);
         qWarning("QTmux: %s", qPrintable(m_message));
         return;
     }
+}
+
+bool HierarchyStore::structureUnknown() const
+{
+    return m_state == LoadState::Refused || (!m_problemKey.isEmpty() && (!m_replaced || !roleenforce::hasSetup(m_h)));
 }
 
 QJsonObject HierarchyStore::status() const
@@ -385,6 +398,7 @@ bool HierarchyStore::writeOut(const QByteArray &data)
     }
     m_lastWriteError.clear();
     m_dirty = false;
+    m_replaced = true;
     m_backupFirst = false;
     return true;
 }

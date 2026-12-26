@@ -49,15 +49,16 @@ class TaskBoard : public QObject {
     Q_PROPERTY(qtmux::SessionModel *sessions READ sessions WRITE setSessions NOTIFY sessionsChanged)
     Q_PROPERTY(int waitingCount READ waitingCount NOTIFY waitingChanged)
     Q_PROPERTY(int laterCount READ laterCount NOTIFY waitingChanged)
-    /// Was beim Start gesperrt war und darum bis zum nächsten Start fehlt: `structure`, `tasks`.
-    Q_PROPERTY(QStringList lockedAtStart READ lockedAtStart NOTIFY waitingChanged)
+    /// Was sich beim Start nicht laden ließ: `structure` (Grund wie `HierarchyStore::problemKey`, leer = geladen), `path`
+    /// (Datei dazu), `renewable` (ein neuer Aufbau darf sie ersetzen), `readOnly` (Agenten dürfen darum nur lesen) und `tasks` (Auftragsbuch war gesperrt).
+    Q_PROPERTY(QVariantMap notLoaded READ notLoaded NOTIFY waitingChanged)
 public:
     explicit TaskBoard(QObject *parent = nullptr);
 
     SessionModel *sessions() const { return m_sessions; }
     void setSessions(SessionModel *m);
 
-    QStringList lockedAtStart() const;
+    QVariantMap notLoaded() const;
     int waitingCount() const { return int(waitingItems().size()); }
     Q_INVOKABLE QVariantList waiting() const;
     /// Dieselben Einträge samt den mit „Später“ ausgeblendeten: „Später“ räumt nur das Seitenfeld

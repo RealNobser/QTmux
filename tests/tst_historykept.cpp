@@ -192,6 +192,24 @@ private slots:
         QCOMPARE(m.restoreReport(3, true).value("historyUnread").toInt(), 0);
     }
 
+#ifndef Q_OS_WIN
+    /// Ein Verweis, dessen Ziel gerade fehlt (etwa ein nicht eingehängtes Laufwerk), ist auch ein vorhandener Verlauf.
+    void aLinkWithoutItsTargetIsKept()
+    {
+        QDir().mkpath(m_folder);
+        const QString away = QDir::cleanPath(m_folder + QStringLiteral("/fort/ziel"));
+        QVERIFY(QFile::link(away, fileOf(902)));
+        SessionModel::setHistoryReaderForTest({});
+        SessionModel m;
+        const int row = m.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+        m.loadHistoryFor(row, 902);
+        QCOMPARE(m.restoreReport(3, true).value("historyUnread").toInt(), 1);
+        m.pruneHistoryExcept({});
+        QCOMPARE(QFileInfo(fileOf(902)).symLinkTarget(), away);
+        QVERIFY(QFile::remove(fileOf(902)));
+    }
+#endif
+
     // Viele gesperrte Verläufe halten den Start zusammen so lange auf wie einer.
     void theWaitIsSharedByAll()
     {

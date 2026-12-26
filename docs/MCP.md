@@ -1025,14 +1025,23 @@ Ablehnungen wie bei `log`. Die Antwort ist `isError` mit
 ```
 
 `reason` ist einer der Gründe oben oder `unknown-caller`, `unknown-caller-read-only`,
-`target-unresolved`, `without-role-not-allowed` bzw. `role-check-failed`; `message` steht in der Sprache der App. Die
+`target-unresolved`, `without-role-not-allowed`, `structure-not-loaded` bzw. `role-check-failed`; `message` steht in der Sprache der App. Die
 Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
 
 - **Prüfer:** Ein Coordinator steuert Reviewer und Tester nicht (keine Eingabe, kein Schließen,
   kein Anordnen, `not-controllable`); mit ihnen spricht er über das Auftragsbuch und
   `send_message`. Worker und Sitzungen ohne Rolle seines Projekts steuert er weiter.
 - **Nicht betroffen:** der Mensch an der Oberfläche (sie geht nicht über MCP), Sitzungen ohne
-  Zugehörigkeit oder ohne Rolle, jeder Aufruf ohne Aufbau, jeder Aufruf bei `log` und `off`.
+  Zugehörigkeit oder ohne Rolle, jeder Aufruf ohne Aufbau (Ausnahme: der nächste Punkt), jeder Aufruf bei `log` und `off`.
+- **Aufbau nicht geladen (`structure-not-loaded`, QTMUX-237):** Gibt es einen gespeicherten Aufbau, den QTmux nicht
+  lesen konnte (gesperrt, beschädigt, leer, neuere Fassung, zu groß, kein Zugriff, keine gewöhnliche Datei), dürfen alle
+  Aufrufer nur noch, was auch `roles/unknownCaller=read` erlaubt. Bei `deny` bleibt ein nicht erkannter Aufrufer ganz
+  abgelehnt. Fehlt die Datei, gilt das nicht. **Nicht mehr möglich** sind damit unter anderem `send_message`,
+  `await_message`, `await_events`, `wait_for_events`, `post_event`, `set_activity`, `send_text`, `queue_text`,
+  `create_session` und jedes `task_*`; Agenten können sich also weder melden noch auf Meldungen warten. Ein schon
+  offener Task läuft weiter. **Lesen ist ungekürzt**, auch der Bildschirm fremder Sitzungen: Ohne Aufbau kennt QTmux
+  keine Sichtgrenze. Es endet mit dem nächsten Start, der den Aufbau liest, oder, bei einer beschädigten oder leeren
+  Datei, sobald ein neuer Aufbau gespeichert ist. Die Ablehnungen stehen nicht im Protokoll.
 - **Lieber nein als ungeprüft:** Lässt sich ein Ziel nicht auflösen (`target-unresolved`) oder
   scheitert die Beurteilung selbst (`role-check-failed`), wird abgelehnt.
 - **Ein Grund für Unsichtbares:** Für eine Sitzung mit Rolle sehen „das Ziel gibt es nicht“

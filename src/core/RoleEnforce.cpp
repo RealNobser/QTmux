@@ -112,6 +112,26 @@ bool targetIndependent(Reason r)
 }
 }  // namespace
 
+static Verdict unknownCallerRefused()
+{
+    Verdict v;
+    v.refused = true;
+    v.reason = QStringLiteral("unknown-caller");
+    v.message = tr("QTmux erkennt den Aufrufer nicht; Aufrufe ohne erkannte Sitzung sind abgeschaltet.");
+    return v;
+}
+
+Verdict judgeWithoutStructure(UnknownCaller uc, const Caller &c, const QString &tool)
+{
+    if (uc == UnknownCaller::Deny && treatAsUnknown(c, uc)) return unknownCallerRefused();
+    Verdict v;
+    if (c.kind == Caller::Kind::Human || changesNothing(tool)) return v;
+    v.refused = true;
+    v.reason = QStringLiteral("structure-not-loaded");
+    v.message = tr("QTmux konnte nicht laden, wer hier was darf; bis der Mensch das behoben hat, ist nur Lesen erlaubt.");
+    return v;
+}
+
 Verdict judge(roleaudit::Mode mode, UnknownCaller uc, const Hierarchy &h, const Caller &c, const QString &tool,
               const roleaudit::Evaluation &ev)
 {
@@ -120,9 +140,7 @@ Verdict judge(roleaudit::Mode mode, UnknownCaller uc, const Hierarchy &h, const 
     if (c.kind == Caller::Kind::Human) return v;
     if (treatAsUnknown(c, uc)) {
         if (uc == UnknownCaller::Deny) {
-            v.refused = true;
-            v.reason = QStringLiteral("unknown-caller");
-            v.message = tr("QTmux erkennt den Aufrufer nicht; Aufrufe ohne erkannte Sitzung sind abgeschaltet.");
+            v = unknownCallerRefused();
         } else if (uc == UnknownCaller::Read && !changesNothing(tool)) {
             v.refused = true;
             v.reason = QStringLiteral("unknown-caller-read-only");

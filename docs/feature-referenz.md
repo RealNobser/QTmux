@@ -1636,9 +1636,22 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   (`safefile::Result::busy`, nur unter Windows), lesen beide Ablagen über `safefile::readWaiting` bis zu einer halben
   Sekunde lang erneut, jede für sich, zusammen also höchstens eine Sekunde beim Start. Jeder andere Fehler kommt sofort
   zurück. Bleibt die Sperre, gilt die Datei wie eine verweigerte: nie schreiben, auch wenn die Sperre später endet
-  (`lockedAtLoad`). Dann steht über der Terminalfläche `LockedNotice.qml`, bis QTmux endet; schließen lässt es sich nicht.
-  ⚠️ Ohne geladenen Aufbau gelten auch die Rechte der Rollen nicht (`roleenforce::hasSetup`), selbst wenn „durchsetzen“
-  eingestellt ist. Das gilt für jede Datei, die sich nicht lesen lässt; bei einer Sperre sagt es der Hinweis.
+  (`lockedAtLoad`).
+- **Aufbau nicht lesbar (QTMUX-237):** `HierarchyStore::problemKey()` nennt den Grund (`locked`, `damaged`, `empty`, `newer`,
+  `too-large`, `no-access`, `not-a-file`). Solange `structureUnknown()` gilt, lässt `McpServer::auditCall` unter
+  „durchsetzen“ nur durch, was `roleenforce::changesNothing` als Lesen kennt (`judgeWithoutStructure`, Grund
+  `structure-not-loaded`). Eine fehlende Datei zählt nicht dazu, „protokollieren“ und „aus“ ändern nichts.
+  🔑 Es endet, wenn ein neuer Aufbau **in der Datei steht** (`m_replaced`, gesetzt nach dem Schreiben), nicht schon, wenn er
+  im Speicher liegt; wird er wieder geleert, gilt erneut nur Lesen. Eine verweigerte Datei (`Refused`) schreibt QTmux nie,
+  dort hilft nur der nächste Start. Über der Terminalfläche steht so lange `LockedNotice.qml` (aus `TaskBoard::notLoaded`),
+  nicht schließbar, mit Grund und Abhilfe; Übersicht und Einstellungsseite behaupten nicht, es gebe keine Projekte.
+  Tests: `test_mcpenforce`, `test_mcptaskbook`, `test_startlock`, `test_rolesettingspage`.
+- **Verlauf nicht lesbar (QTMUX-238):** Ist ein gespeicherter Verlauf da, lässt sich aber nicht lesen, startet das
+  Terminal leer, und QTmux überschreibt und löscht die Datei in dieser Laufzeit nicht (`SessionModel::m_historyUnread`:
+  Speichern, Schließen des Bereichs, Aufräumen). Auf Sperren wartet es für alle Verläufe zusammen höchstens eine halbe
+  Sekunde. Der alte Verlauf kommt beim nächsten Start zurück; was in der Zwischenzeit im Terminal stand, wird dafür nicht
+  gespeichert. Der Wiederherstellungsbericht nennt die Terminals. ⚠️ Eine auf Dauer nicht lesbare Datei bleibt liegen, und
+  der Hinweis kommt bei jedem Start wieder. Test: `test_historykept`.
 - **Zugehörigkeit:** EINE Prozess-Instanz (`HierarchyStore::instance()`, angelegt in
   `main.cpp`), weil Server, Sitzungsmodell und Windows im QML entstehen. Endgültiges Schließen
   (`SessionModel::closeSession`, auch das Ende der Shell) nimmt die Zugehörigkeit; das Beenden

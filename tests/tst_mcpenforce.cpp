@@ -205,6 +205,45 @@ class TestMcpEnforce : public QObject {
         return out;
     }
 
+    /// Die Datei des Aufbaus, wie `cause` sie vorfindet, dann neu geladen wie beim Start.
+    static bool spoil(Rig &rig, const QString &cause)
+    {
+        const QString path = rig.store.filePath();
+        if (!rig.store.saveNow()) return false;
+        const auto put = [&](const QByteArray &data) {
+            QFile f(path);
+            return f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.write(data) == data.size();
+        };
+        if (cause == u"locked" || cause == u"no-access")
+            rig.store.setReaderForTest([busy = cause == u"locked"](const QString &, qint64) {
+                safefile::Result r;
+                r.error = QStringLiteral("nachgestellt");
+                r.busy = busy;
+                return r;
+            });
+        else if (cause == u"damaged" && !put("{\"format\": ")) return false;
+        else if (cause == u"foreign" && !put("{\"etwas\": 1}")) return false;
+        else if (cause == u"empty" && !put("")) return false;
+        else if (cause == u"newer") {
+            QFile f(path);
+            if (!f.open(QIODevice::ReadOnly)) return false;
+            QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
+            f.close();
+            for (const QString &k : o.keys())
+                if (o.value(k).toInt(-1) == hierarchy::kFormatVersion) o.insert(k, hierarchy::kFormatVersion + 1);
+            if (!put(QJsonDocument(o).toJson())) return false;
+        } else if (cause == u"too-large") {
+            QFile f(path);
+            if (!f.open(QIODevice::ReadWrite) || !f.resize(hierarchy::limits::kMaxReadBytes + 1)) return false;
+        } else if (cause == u"not-a-file" && !(QFile::remove(path) && QDir().mkpath(path))) return false;
+        else if (cause == u"missing" && !QFile::remove(path)) return false;
+        rig.store.load();
+        const QString key = cause == u"foreign" ? QStringLiteral("damaged") : cause == u"missing" ? QString() : cause;
+        if (rig.store.problemKey() == key) return true;
+        qWarning("%s statt %s", qPrintable(rig.store.problemKey()), qPrintable(key));
+        return false;
+    }
+
 private slots:
     void init()
     {
@@ -833,6 +872,129 @@ private slots:
 
     /// Kein Werkzeug schaltet die Regel ab oder die Stufe um, auch nicht mit allen Argumenten,
     /// die das Schema kennt (Schutz vor dem Aussperren).
+    /// QTMUX-237: Es gibt einen Aufbau, aber er ließ sich nicht lesen. Dann lesen Agenten nur, gleich warum er fehlt.
+    void unreadStructureMeansReading_data()
+    {
+        QTest::addColumn<QString>("cause");
+        QTest::addColumn<QString>("mode");
+        QTest::addColumn<bool>("readOnly");
+        for (const char *c : {"locked", "damaged", "foreign", "empty", "newer", "too-large", "no-access", "not-a-file"})
+            QTest::newRow(c) << c << "enforce" << true;
+        QTest::newRow("Datei fehlt") << "missing" << "enforce" << false;
+        for (const char *m : {"log", "off"}) {
+            QTest::addRow("gesperrt, %s", m) << "locked" << m << false;
+            QTest::addRow("beschädigt, %s", m) << "damaged" << m << false;
+        }
+    }
+    void unreadStructureMeansReading()
+    {
+        QFETCH(QString, cause);
+        QFETCH(QString, mode);
+        QFETCH(bool, readOnly);
+        Rig rig;
+        QVERIFY(rig.listen());
+        QVERIFY(spoil(rig, cause));
+        QVERIFY(!roleenforce::hasSetup(rig.store.hierarchy()));
+        rig.store.setCheckMode(roleaudit::modeFromKey(mode));
+        QCOMPARE(rig.store.structureUnknown(), cause != QLatin1String("missing"));
+        const int w = rig.ids.value(kW);
+        const QString no = readOnly ? QStringLiteral("structure-not-loaded") : QString();
+        const auto says = [&](const QPair<bool, QString> &r) { return isRoleDenied(r) ? refusal(r) : QString(); };
+        // Jeder Aufrufer, ob mit alter Rolle, ohne Rolle oder nicht erkannt.
+        for (const QString &who : {kC, kU, QString()}) {
+            QCOMPARE(says(rig.as(who, "send_keys", {{"id", w}, {"keys", QJsonArray{"enter"}}})), no);
+            QCOMPARE(says(rig.as(who, "read_screen", {{"id", w}})), QString());
+            QCOMPARE(says(rig.as(who, "list_sessions")), QString());
+            QCOMPARE(says(rig.as(who, "whoami")), QString());
+        }
+        // Die Wege, die vor der Verteilung abzweigen, und das Auftragsbuch.
+        for (const char *t : {"await_message", "await_events"}) QCOMPARE(says(rig.as(kW, t)), no);
+        QCOMPARE(says(rig.as(kW, "wait_for_events", {{"timeoutMs", 10}})), no);
+        for (const char *t : {"task_assign", "task_report", "task_verdict", "task_release", "task_request_exception", "send_message", "queue_text"})
+            QCOMPARE(says(rig.as(kC, t, {{"id", w}, {"text", "x"}})), no);
+        QCOMPARE(says(rig.as(kC, "list_tasks")), QString());
+        // Dieselbe Liste wie „unbekannter Aufrufer, nur lesen“, Werkzeug für Werkzeug.
+        if (readOnly) {
+            int reads = 0;
+            for (const QJsonValue &v : rig.mcp.toolsList(true).value("tools").toArray()) {
+                const QString name = v.toObject().value("name").toString();
+                const bool reading = roleenforce::changesNothing(name);
+                QVERIFY2(says(rig.direct(kC, name)) == (reading ? QString() : no), qPrintable(name));
+                reads += reading;
+            }
+            QVERIFY(reads > 5);
+        }
+        // Der Satz verrät weder Pfad noch Inhalt.
+        if (readOnly) {
+            const QString text = rig.as(kC, "send_keys", {{"id", w}, {"keys", QJsonArray{"enter"}}}).second;
+            QVERIFY(!text.contains(rig.dir.path()) && !text.contains("hierarchy") && !text.contains(cause));
+        }
+        // Umschalten im Betrieb wirkt mit dem nächsten Aufruf.
+        rig.store.setCheckMode(roleaudit::Mode::Off);
+        QCOMPARE(says(rig.as(kC, "set_activity", {{"state", "idle"}})), QString());
+        rig.store.setCheckMode(roleaudit::Mode::Enforce);
+        QCOMPARE(says(rig.as(kC, "set_activity", {{"state", "idle"}})),
+                 cause == QLatin1String("missing") ? QString() : QStringLiteral("structure-not-loaded"));
+        // „Ablehnen“ für nicht erkannte Aufrufer bleibt strenger.
+        rig.store.setUnknownCaller(roleenforce::UnknownCaller::Deny);
+        if (cause != QLatin1String("missing")) QCOMPARE(refusal(rig.as({}, "list_sessions")), QStringLiteral("unknown-caller"));
+    }
+
+    /// Wieder da: erst mit dem GESCHRIEBENEN neuen Aufbau, und nur, wo QTmux die Datei schreibt.
+    void whenTheStructureIsBack()
+    {
+        const auto idle = [](Rig &rig, const QString &who) { return refusal(rig.direct(who, "set_activity", {{"state", "idle"}})); };
+        const auto focus = [](Rig &rig, const QString &who) { return refusal(rig.direct(who, "focus_window", {{"windowId", 1}})); };
+        const QString no = QStringLiteral("structure-not-loaded"), yes = QStringLiteral("<erlaubt>");
+        {
+            Rig rig;
+            QVERIFY(spoil(rig, QStringLiteral("damaged")));
+            QCOMPARE(idle(rig, kU), no);
+            // Während geschrieben wird und wenn es misslingt: weiter nur lesen.
+            QString during;
+            bool works = false;
+            rig.store.setWriterForTest([&](const QString &, const QByteArray &, QString *) { during = idle(rig, kU); return works; });
+            QVERIFY(!rig.store.commit(bestand()));
+            QCOMPARE(during, no);
+            QCOMPARE(idle(rig, kU), no);
+            // Ebenso beim verzögerten Schreiben: Der Bestand steht schon im Speicher, die Datei noch nicht.
+            rig.store.setSaveDelayMs(60000);
+            rig.store.replace(bestand());
+            QVERIFY(roleenforce::hasSetup(rig.store.hierarchy()));
+            QCOMPARE(idle(rig, kU), no);
+            QVERIFY(!rig.store.saveNow());
+            QCOMPARE(idle(rig, kU), no);
+            // Beim ersten Signal danach gelten schon die gewöhnlichen Regeln.
+            QStringList first;
+            works = true;
+            connect(&rig.store, &HierarchyStore::changed, &rig.store, [&] { if (first.isEmpty()) first << focus(rig, kC) << idle(rig, kW); });
+            QVERIFY(rig.store.commit(bestand()));
+            QCOMPARE(during, no);
+            QCOMPARE(first, QStringList({QStringLiteral("focus-human-only"), yes}));
+            QCOMPARE(idle(rig, kU), yes);                                       // ohne Rolle: frei wie immer
+            QVERIFY(!rig.store.structureUnknown());
+            // Zurückgenommen (der Rollensatz tut das, wenn ein Schritt scheitert): wieder nur lesen, nicht alles.
+            QVERIFY(rig.store.commit({}));
+            QCOMPARE(idle(rig, kU), no);
+        }
+        {   // Nie geschrieben wird eine verweigerte Datei: Dort bleibt es bis zum nächsten Laden.
+            Rig rig;
+            QVERIFY(spoil(rig, QStringLiteral("newer")));
+            rig.store.replace(bestand());
+            QCOMPARE(idle(rig, kU), no);
+            QCOMPARE(focus(rig, kC), no);
+        }
+        {   // Neu geladen: sofort die gewöhnlichen Regeln.
+            Rig rig;
+            QVERIFY(spoil(rig, QStringLiteral("locked")));
+            QCOMPARE(focus(rig, kC), no);
+            rig.store.setReaderForTest(safefile::read);
+            rig.store.load();
+            QCOMPARE(focus(rig, kC), QStringLiteral("focus-human-only"));
+            QCOMPARE(idle(rig, kU), yes);
+        }
+    }
+
     void noToolSwitchesTheRule()
     {
         QSettings().setValue(QLatin1String(roleaudit::kSettingKey), QStringLiteral("enforce"));

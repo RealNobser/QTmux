@@ -75,6 +75,10 @@ bool treatAsUnknown(const roleaccess::Caller &c, UnknownCaller u);
 Verdict judge(roleaudit::Mode mode, UnknownCaller uc, const Hierarchy &h, const roleaccess::Caller &c,
               const QString &tool, const roleaudit::Evaluation &ev);
 
+/// Urteil unter `enforce`, solange es einen Aufbau gibt, den QTmux nicht kennt (`HierarchyStore::structureUnknown`):
+/// Nur, was `changesNothing`, geht durch (`structure-not-loaded`). `Deny` für nicht erkannte Aufrufer bleibt strenger.
+Verdict judgeWithoutStructure(UnknownCaller uc, const roleaccess::Caller &c, const QString &tool);
+
 /// Die Prüfung selbst ist gescheitert (Ausnahme): unter `enforce` abgelehnt (`role-check-failed`).
 Verdict checkFailed();
 

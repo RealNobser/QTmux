@@ -99,7 +99,7 @@ QVariantMap RoleRights::refusals(int daysIn) const
     const bool whole = s.error.isEmpty() && s.oldestMs > 0 && s.oldestMs <= from;
     const QDateTime since = s.oldestMs > 0 ? QDateTime::fromMSecsSinceEpoch(std::max(from, s.oldestMs)) : QDateTime();
     return {{"rows", rows}, {"more", int(s.rows.size() - rows.size())}, {"hasSetup", roleenforce::hasSetup(st->hierarchy())},
-            {"days", days}, {"since", since},
+            {"notLoaded", st->structureUnknown()}, {"days", days}, {"since", since},
             {"complete", whole}, {"error", s.error}};
 }
 

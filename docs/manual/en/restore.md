@@ -24,6 +24,10 @@ QTmux saves continuously. Even after a crash or a power cut, windows and agents 
 most about half a minute old. The history of the terminals, however, is only saved when you quit; it may be
 older afterwards. QTmux says so at the next start.
 
+If QTmux can't read a saved history, for example because another program has the file locked, the terminal starts empty and
+QTmux tells you. The old history is kept and comes back at the next start. In return, QTmux doesn't save what this terminal
+showed in the meantime.
+
 ## Bringing agents back
 
 Turn on **Settings › Agents & MCP › Restore agents on start**. The default is off, because programs would

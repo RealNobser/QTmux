@@ -87,6 +87,12 @@ public:
     bool writable() const { return m_state != LoadState::Refused; }
     /// Nicht geladen (`Refused`), weil ein anderer Prozess die Datei beim Laden gesperrt hielt.
     bool lockedAtLoad() const { return m_locked; }
+    /// Warum der gespeicherte Aufbau fehlt: `locked`, `damaged`, `empty` (Datei ohne Inhalt), `newer`, `too-large`,
+    /// `no-access`, `not-a-file`. Leer: gelesen, es gibt keinen, oder ein neuer ersetzt ihn (`structureUnknown`).
+    QString problemKey() const { return structureUnknown() ? m_problemKey : QString(); }
+    /// Es gibt einen Aufbau, den QTmux nicht kennt (QTMUX-237). Endet mit dem nächsten Laden oder sobald ein neuer in
+    /// der Datei steht; eine verweigerte (`Refused`) schreibt QTmux nie. Ist der neue wieder leer, gilt es erneut.
+    bool structureUnknown() const;
     QString filePath() const { return m_path; }
     /// Angelegte Sicherung (leer = keine).
     QString backupPath() const { return m_backupPath; }
@@ -179,8 +185,9 @@ public:
     /// Nimmt die Einträge eines Urteils ins Protokoll und stellt das Schreiben der Datei ein.
     void recordAudit(const QList<roleaudit::Entry> &entries);
 
-    /// Test-Naht: ersetzt das Schreiben der Datei (true = geschrieben). Nur für Tests.
+    /// Test-Naht: ersetzt das Lesen der Datei. Nur für Tests.
     void setReaderForTest(const safefile::Reader &r) { m_reader = r; }
+    /// Test-Naht: ersetzt das Schreiben der Datei (true = geschrieben). Nur für Tests.
     void setWriterForTest(std::function<bool(const QString &, const QByteArray &, QString *)> w)
     {
         m_writerForTest = std::move(w);
@@ -204,6 +211,8 @@ private:
     LoadState m_state = LoadState::NotLoaded;
     bool writeOut(const QByteArray &data);
     bool m_locked = false;
+    bool m_replaced = false;   ///< seit dem Laden geschrieben
+    QString m_problemKey;
     safefile::Reader m_reader = safefile::read;
     QString m_message;
     QString m_backupPath;

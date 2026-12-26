@@ -103,6 +103,8 @@ FocusScope {
     }
     Component.onCompleted: { refresh(); boardTick() }
     onBoardChanged: boardTick()
+    readonly property var missing: board && board.notLoaded ? board.notLoaded : ({})
+    readonly property bool structureMissing: (missing.structure || "").length > 0
     readonly property bool empty: (st.families || []).length === 0 && (st.projects || []).length === 0
 
     function stageText(t) {
@@ -726,24 +728,29 @@ FocusScope {
                         width: Math.min(parent.width - 48, 420)
                         spacing: 10
                         Text {
+                            objectName: "emptyTitle"
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
-                            text: qsTr("Noch keine Projekte")
+                            text: ovRoot.structureMissing ? qsTr("Familien, Projekte und Rollen sind nicht geladen.") : qsTr("Noch keine Projekte")
                             color: Theme.textBright
                             font.pixelSize: 15
                             font.bold: true
                         }
                         Text {
+                            objectName: "emptyText"
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
-                            text: qsTr("Ein Projekt fasst Sitzungen zusammen, die an denselben Verzeichnissen arbeiten. Danach geben Sie ihnen hier Rollen.")
+                            text: ovRoot.structureMissing ? qsTr("Den Grund und was Sie tun können, nennt der rote Hinweis darüber.")
+                                                          : qsTr("Ein Projekt fasst Sitzungen zusammen, die an denselben Verzeichnissen arbeiten. Danach geben Sie ihnen hier Rollen.")
                             color: Theme.muted
                             font.pixelSize: 12
                         }
                         ToolBtn {
                             objectName: "createProject"
+                            // Ersetzen darf ein neuer Aufbau nur eine beschädigte oder leere Datei.
+                            visible: !ovRoot.structureMissing || ovRoot.missing.renewable === true
                             Layout.alignment: Qt.AlignHCenter
                             text: qsTr("Projekt anlegen …")
                             maxWidth: emptyCol.width

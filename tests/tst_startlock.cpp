@@ -8,6 +8,8 @@
 #include "UnseenMain.h"
 
 #include <QElapsedTimer>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QtQml/QQmlExtensionPlugin>
 
 #ifdef Q_OS_WIN
@@ -188,6 +190,39 @@ private slots:
         QCOMPARE(QDir(d.path()).entryList(QDir::Files), files);
     }
 
+    /// Nur der Aufbau ist gesperrt: Das Auftragsbuch lädt, zieht nichts zurück und bleibt Byte für Byte, wie es war.
+    void onlyTheStructureIsLocked()
+    {
+        QTemporaryDir d;
+        const QString structure = d.filePath("hierarchy.json"), tasks = d.filePath("taskbook.json");
+        fill(structure, tasks);
+        const QByteArray s0 = bytesOf(structure), t0 = bytesOf(tasks);
+        {
+            int reads = 0;
+            HierarchyStore hs(structure);
+            hs.setSaveDelayMs(0);
+            hs.setReaderForTest(locked(-1, &reads));
+            hs.load();
+            TaskBookStore ts(tasks);
+            ts.setSaveDelayMs(0);
+            ts.load();
+            ts.followHierarchy(&hs);
+            QCOMPARE(ts.loadState(), TaskBookStore::LoadState::Loaded);
+            QVERIFY(!ts.lockedAtLoad());
+            QCOMPARE(ts.book().tasks().size(), 1);
+            const auto state = ts.book().tasks().first().state;
+            hs.replace(Hierarchy());                        // meldet eine Änderung, das Buch prüft neu
+            hs.sessionClosed("w1");
+            QTest::qWait(20);
+            QCOMPARE(ts.book().tasks().size(), 1);
+            QCOMPARE(ts.book().tasks().first().state, state);
+            ts.saveNow();
+            hs.saveNow();
+        }
+        QCOMPARE(bytesOf(tasks), t0);
+        QCOMPARE(bytesOf(structure), s0);
+    }
+
     // Kein anderer Fehler gilt als Sperre.
     void otherErrorsAreNoLock_data()
     {
@@ -267,39 +302,67 @@ private slots:
 
     void theWindowSaysSo_data()
     {
-        QTest::addColumn<bool>("structure");
+        QTest::addColumn<QString>("cause");
         QTest::addColumn<bool>("tasks");
+        QTest::addColumn<bool>("enforce");
         QTest::addColumn<QString>("lang");
-        QTest::addColumn<bool>("dark");
         QTest::addColumn<int>("width");
         QTest::addColumn<QString>("title");
-        QTest::newRow("nichts gesperrt") << false << false << "de" << false << 1000 << QString();
-        QTest::newRow("Aufbau") << true << false << "de" << false << 1000 << "Familien, Projekte und Rollen sind nicht geladen.";
-        QTest::newRow("Aufträge") << false << true << "de" << true << 1000 << "Die Aufträge sind nicht geladen.";
-        QTest::newRow("beides, klein") << true << true << "de" << false << 420 << "Familien, Projekte, Rollen und Aufträge sind nicht geladen.";
-        QTest::newRow("beides, englisch") << true << true << "en" << true << 1000 << "Families, projects, roles and tasks are not loaded.";
+        QTest::addColumn<QStringList>("says");
+        const QString roles = "Familien, Projekte und Rollen sind nicht geladen.", all = "Familien, Projekte, Rollen und Aufträge sind nicht geladen.",
+                      restart = "Starten Sie QTmux neu, um alles zu laden.", fix = "Beheben Sie die Ursache und starten Sie QTmux neu.",
+                      keeps = "der gespeicherte Stand bleibt erhalten";
+        QTest::newRow("nichts") << "" << false << true << "de" << 1000 << "" << QStringList();
+        QTest::newRow("gesperrt") << "locked" << false << false << "de" << 1000 << roles << QStringList{"hielt die Datei beim Start gesperrt", keeps, restart};
+        QTest::newRow("gesperrt, durchsetzen") << "locked" << false << true << "de" << 1000 << roles << QStringList{"hielt die Datei beim Start gesperrt", restart};
+        QTest::newRow("Aufträge") << "" << true << true << "de" << 1000 << "Die Aufträge sind nicht geladen." << QStringList{"hielt die Datei beim Start gesperrt", keeps, restart};
+        QTest::newRow("beides, klein") << "locked" << true << true << "de" << 420 << all << QStringList{"hielt die Dateien beim Start gesperrt", restart};
+        QTest::newRow("beides, englisch") << "locked" << true << true << "en" << 1000 << "Families, projects, roles and tasks are not loaded." << QStringList{"Restart QTmux"};
+        QTest::newRow("beschädigt") << "damaged" << false << true << "de" << 1000 << roles << QStringList{"Die Datei ist beschädigt", "legt es eine Sicherung an", "legen Sie den Aufbau neu an"};
+        QTest::newRow("beschädigt, Aufträge gesperrt, klein") << "damaged" << true << true << "de" << 420 << all << QStringList{"Die Datei ist beschädigt", "Die Datei der Aufträge hielt ein anderes Programm gesperrt."};
+        QTest::newRow("leer") << "empty" << false << false << "de" << 1000 << roles << QStringList{"Die Datei ist leer", "legen Sie den Aufbau neu an"};
+        QTest::newRow("neuere Fassung") << "newer" << false << true << "de" << 1000 << roles << QStringList{"neueren Fassung von QTmux", keeps, "Starten Sie die neuere Fassung."};
+        QTest::newRow("neuere Fassung, englisch") << "newer" << false << true << "en" << 1000 << "Families, projects and roles are not loaded." << QStringList{"newer version of QTmux"};
+        QTest::newRow("zu groß") << "too-large" << false << true << "de" << 1000 << roles << QStringList{"Die Datei ist zu groß.", keeps, fix};
+        QTest::newRow("kein Zugriff") << "no-access" << false << true << "de" << 1000 << roles << QStringList{"fehlt das Zugriffsrecht", keeps, fix};
+        QTest::newRow("keine Datei") << "not-a-file" << false << true << "de" << 1000 << roles << QStringList{"liegt etwas anderes", keeps, fix};
     }
     void theWindowSaysSo()
     {
-        QFETCH(bool, structure);
+        QFETCH(QString, cause);
         QFETCH(bool, tasks);
+        QFETCH(bool, enforce);
         QFETCH(QString, lang);
-        QFETCH(bool, dark);
         QFETCH(int, width);
         QFETCH(QString, title);
+        QFETCH(QStringList, says);
+        const bool structure = !cause.isEmpty(), dark = tasks;
         HierarchyStore *hs = HierarchyStore::instance();
         TaskBookStore *ts = TaskBookStore::instance();
+        const QString file = hs->filePath();
         int reads = 0;
         hs->setReaderForTest(safefile::read);
         ts->setReaderForTest(safefile::read);
-        QFile::remove(hs->filePath());
+        QDir().rmdir(file);
+        QFile::remove(file);
         QFile::remove(ts->filePath());
-        fill(hs->filePath(), ts->filePath());
-        const QByteArray s0 = bytesOf(hs->filePath()), t0 = bytesOf(ts->filePath());
-        if (structure) hs->setReaderForTest(locked(-1, &reads));
+        fill(file, ts->filePath());
+        if (cause == u"locked" || cause == u"no-access") hs->setReaderForTest(locked(-1, &reads, cause == u"locked"));
+        else if (cause == u"damaged") put(file, "{");
+        else if (cause == u"empty") put(file, "");
+        else if (cause == u"newer") {
+            QJsonObject o = QJsonDocument::fromJson(bytesOf(file)).object();
+            o.insert(QStringLiteral("version"), kFormatVersion + 1);
+            put(file, QJsonDocument(o).toJson());
+        }
+        else if (cause == u"too-large") put(file, QByteArray(limits::kMaxReadBytes + 1, ' '));
+        else if (cause == u"not-a-file") QVERIFY(QFile::remove(file) && QDir().mkpath(file));
         if (tasks) ts->setReaderForTest(locked(-1, &reads));
+        const QByteArray s0 = bytesOf(file), t0 = bytesOf(ts->filePath());
         hs->load();
         ts->load();
+        QCOMPARE(hs->problemKey(), cause);
+        hs->setCheckMode(enforce ? roleaudit::Mode::Enforce : roleaudit::Mode::Log);
         m_main.start(lang);
         if (QTest::currentTestFailed()) return;
         qmlEngine(m_main.win)->singletonInstance<Theme *>("QTmux", "Theme")->setMode(dark ? Theme::Dark : Theme::Light);
@@ -311,26 +374,58 @@ private slots:
         QVERIFY(notice);
         QCOMPARE(notice->isVisible(), !title.isEmpty());
         if (const QString dir = qEnvironmentVariable("QTMUX_TEST_PICTURES"); !dir.isEmpty())
-            QVERIFY(m_main.win->grabWindow().save(dir + QStringLiteral("/startlock-%1%2-%3-%4.png").arg(int(structure)).arg(int(tasks)).arg(lang).arg(width)));
+            QVERIFY(m_main.win->grabWindow().save(dir + QStringLiteral("/startlock-%1-%2%3-%4-%5.png").arg(cause).arg(int(tasks)).arg(int(enforce)).arg(lang).arg(width)));
         if (!title.isEmpty()) {
             QQuickItem *head = itemNamed(notice, QStringLiteral("noticeTitle")), *text = itemNamed(notice, QStringLiteral("noticeText"));
             QVERIFY(head && text);
             QCOMPARE(head->property("text").toString(), title);
-            QVERIFY(text->property("text").toString().contains(lang == u"de" ? QStringLiteral("Starten Sie QTmux neu") : QStringLiteral("Restart QTmux")));
-            QCOMPARE(text->property("text").toString().contains(lang == u"de" ? QStringLiteral("Rechte der Rollen") : QStringLiteral("role permissions")), structure);
+            const auto said = [&] { return text->property("text").toString(); };
+            for (const QString &part : says) QVERIFY2(said().contains(part), qPrintable(part + QStringLiteral(" | ") + said()));
+            // Die Rechte: nur mit „durchsetzen“, und mit dem Umschalten sofort anders.
+            const QString reading = lang == u"de" ? QStringLiteral("Agenten dürfen so lange über MCP nur lesen") : QStringLiteral("agents may only read");
+            QCOMPARE(said().contains(reading), structure && enforce);
+            QCOMPARE(said().contains(QDir::toNativeSeparators(file)), structure && cause != u"locked");
             // Ganz zu lesen, und das Terminal behält seinen Platz darunter.
             QVERIFY(!text->property("truncated").toBool());
-            QVERIFY(text->mapToItem(notice, QPointF(0, text->height())).y() <= notice->height());
+            QQuickItem *roll = itemNamed(notice, QStringLiteral("lockedRoll"));
+            QVERIFY(roll);
+            const qreal all = roll->property("contentHeight").toReal();
+            QVERIFY(text->mapToItem(roll->property("contentItem").value<QQuickItem *>(), QPointF(0, text->height())).y() <= all);
+            QCOMPARE(roll->property("interactive").toBool(), all > notice->height());   // was nicht hineinpasst, rollt
             QVERIFY(notice->mapToScene(QPointF(notice->width(), 0)).x() <= m_main.win->width() + 0.5);
-            QVERIFY2(notice->height() < m_main.win->height() - 150, qPrintable(QString::number(notice->height())));
+            QVERIFY2(notice->height() <= m_main.win->height() * 0.4 + 1, qPrintable(QString::number(notice->height())));
+            // Die Übersicht behauptet nicht, es gebe keine Projekte; anlegen lässt sich nur, was sich speichern lässt.
+            if (structure) {
+                m_main.win->setProperty("overviewVisible", true);
+                QTRY_VERIFY(itemNamed(m_main.win->contentItem(), QStringLiteral("emptyTitle")));
+                QVERIFY(sceneStill(m_main.win));
+                QVERIFY(itemNamed(m_main.win->contentItem(), QStringLiteral("emptyTitle"))->property("text").toString()
+                            .contains(lang == u"de" ? QStringLiteral("nicht geladen") : QStringLiteral("not loaded")));
+                QCOMPARE(itemNamed(m_main.win->contentItem(), QStringLiteral("createProject")) != nullptr, cause == u"damaged" || cause == u"empty");
+                QVERIFY(notice->isVisible());
+                if (const QString dir = qEnvironmentVariable("QTMUX_TEST_PICTURES"); !dir.isEmpty())
+                    QVERIFY(m_main.win->grabWindow().save(dir + QStringLiteral("/startlock-ov-%1-%2-%3-%4.png").arg(cause).arg(int(tasks)).arg(lang).arg(width)));
+                m_main.win->setProperty("overviewVisible", false);
+            }
+            hs->setCheckMode(enforce ? roleaudit::Mode::Log : roleaudit::Mode::Enforce);
+            emit hs->rightsChanged();
+            QCOMPARE(said().contains(reading), structure && !enforce);
+            // Ein neuer Aufbau nimmt den Hinweis fort, wo QTmux die Datei ersetzen darf.
+            if (structure && !tasks) {
+                const bool may = cause == u"damaged" || cause == u"empty";
+                QCOMPARE(hs->commit(sample()), may);
+                QCOMPARE(notice->isVisible(), !may);
+                if (cause == u"damaged") QVERIFY(!hs->backupPath().isEmpty());
+            }
         }
         m_main.win->close();
         QTRY_VERIFY(!m_main.win->isVisible());
         m_main.stop();
+        const bool replaced = structure && hs->writable() && !tasks;
         hs->saveNow();
         ts->saveNow();
         // Wer nicht geladen ist, schreibt auch beim Beenden nicht.
-        if (structure) QCOMPARE(bytesOf(hs->filePath()), s0);
+        if (structure && !replaced) QCOMPARE(bytesOf(file), s0);
         if (tasks) QCOMPARE(bytesOf(ts->filePath()), t0);
     }
 };

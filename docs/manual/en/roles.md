@@ -348,6 +348,12 @@ are enforced, it can't.
 
 The role brief of each session also says which of the two applies. If you change it, the next answer gives the new state.
 
+**If QTmux can't load your structure.** If the file with families, projects and roles is locked or damaged at startup, or
+comes from a newer version, a red notice above the terminal gives the reason and what you can do. While permissions are
+enforced, agents may then only read over MCP, because QTmux doesn't know who may do what. They can't send each other
+messages or report on tasks either. They can read everything, including the screens of other projects. You can use
+everything as usual. If the file is missing altogether, QTmux starts without a structure and nothing is refused.
+
 **What permissions don't do.** They only take effect at QTmux's MCP interface. They don't check what an agent does in its own
 terminal: QTmux won't prevent a `git push`, for example. Nor does QTmux protect the files where it stores the structure and
 the tasks from other programs running under your user account. And as long as “Unrecognized programs” is set to “As today”,

@@ -211,12 +211,15 @@ QJsonObject McpServer::placementFields(const Session *s) const {
 
 roleenforce::Verdict McpServer::auditCall(const QString &name, const QJsonObject &args) {
     // 🔑 Schneller Weg zuerst: ohne Bestand, ohne Zugehörigkeit oder ohne Rolle des Aufrufers
-    // ist jedes Urteil „erlaubt“ (Bestandsschutz) — dann entsteht kein Eintrag und kaum Aufwand.
+    // ist jedes Urteil „erlaubt“ (Bestandsschutz; Ausnahme: der Aufbau ließ sich nicht lesen) — dann entsteht kein Eintrag und kaum Aufwand.
     const roleenforce::Verdict allowed;
     HierarchyStore *st = hierarchyStore();
     if (!st || !m_sessions) return allowed;
     const roleaudit::Mode mode = st->checkMode();
     if (mode == roleaudit::Mode::Off) return allowed;
+    if (mode == roleaudit::Mode::Enforce && st->structureUnknown())
+        if (const roleenforce::Verdict v = roleenforce::judgeWithoutStructure(st->unknownCaller(), roleCaller(args), name); v.refused)
+            return v;
     const hierarchy::Hierarchy &h = st->hierarchy();
     if (!roleenforce::hasSetup(h)) return allowed;
     const bool enforce = mode == roleaudit::Mode::Enforce;

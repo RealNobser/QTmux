@@ -105,6 +105,9 @@ CatPage {
                 text: {
                     const r = page.report
                     if (r.error.length > 0) return r.error
+                    if (r.notLoaded === true)
+                        return page.rights.enforcing ? qsTr("Familien, Projekte und Rollen sind nicht geladen. Agenten dürfen so lange nur lesen, mitgeschrieben wird nichts.")
+                                                     : qsTr("Familien, Projekte und Rollen sind nicht geladen. So lange wird nichts abgelehnt und nichts mitgeschrieben.")
                     if (!r.hasSetup) return qsTr("Es gibt noch kein Projekt mit Rollen. Ohne sie wird nichts abgelehnt und nichts mitgeschrieben.")
                     // Leeres Protokoll: Es belegt nichts, auch nicht, dass nichts geschah.
                     if (isNaN(r.since))

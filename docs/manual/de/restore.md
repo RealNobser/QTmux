@@ -26,6 +26,10 @@ QTmux speichert laufend. Auch nach einem Absturz oder Stromausfall sind Fenster 
 Stand, der höchstens etwa eine halbe Minute alt ist. Den Verlauf der Terminals sichert QTmux dagegen
 nur beim Beenden; er kann danach älter sein. QTmux sagt das beim nächsten Start.
 
+Kann QTmux einen gespeicherten Verlauf nicht lesen, etwa weil ein anderes Programm die Datei gesperrt hält, startet das
+Terminal leer, und QTmux sagt es Ihnen. Der alte Verlauf bleibt erhalten und kommt beim nächsten Start zurück. Dafür
+speichert QTmux nicht, was bis dahin in diesem Terminal stand.
+
 ## Agenten zurückholen
 
 Schalten Sie **Einstellungen › Agenten & MCP › Agenten beim Start wiederherstellen** ein. Vorgabe ist

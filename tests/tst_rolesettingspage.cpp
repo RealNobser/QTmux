@@ -377,6 +377,25 @@ private slots:
         QVERIFY(!sw->property("checked").toBool());
     }
 
+    /// Ließ sich der Aufbau nicht lesen, behauptet die Seite nicht, es gebe keinen.
+    void theReportSaysTheStructureIsMissing()
+    {
+        Rights r(true);
+        QFile f(r.store->filePath());
+        QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.write("{") == 1);
+        f.close();
+        r.store->load();
+        r.store->setCheckMode(qtmux::roleaudit::Mode::Enforce);
+        Page p;
+        load(p, "CatRechte");
+        if (QTest::currentTestFailed()) return;
+        const auto text = [&] { return p.item("reportRange")->property("text").toString(); };
+        QVERIFY2(text().contains(QStringLiteral("nicht geladen")) && text().contains(QStringLiteral("nur lesen")), qPrintable(text()));
+        r.store->setCheckMode(qtmux::roleaudit::Mode::Log);
+        emit r.store->rightsChanged();
+        QTRY_VERIFY(text().contains(QStringLiteral("nichts abgelehnt")));
+    }
+
     void theReportSaysHowFarItReaches()
     {
         {
