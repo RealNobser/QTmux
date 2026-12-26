@@ -145,7 +145,6 @@ class TestViewsMain : public QObject {
 private slots:
     void initTestCase()
     {
-        qtmux_test::prepareEnvironment();
         m_main.prepare(QStringLiteral("test-viewsmain"));
         if (QTest::currentTestFailed()) return;
         hierarchy::Project p;
@@ -168,7 +167,7 @@ private slots:
         QVERIFY(QDir().mkpath(d1));
         Session *first = byUid(uids.at(0));
         const int firstRow = m_sessions->rowForId(first->id());
-        first->sendText(QStringLiteral("cd ") + d1 + QStringLiteral("\r"));
+        first->write("cd " + d1.toLocal8Bit() + "\r");
         const auto dirNow = [&](Session *s) { return QFileInfo(m_sessions->sessionConfig(m_sessions->rowForId(s->id())).value("workingDir").toString()).canonicalFilePath(); };
 #ifndef Q_OS_WIN
         QTRY_COMPARE(dirNow(first), QFileInfo(d1).canonicalFilePath());
