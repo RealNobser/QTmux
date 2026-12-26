@@ -2195,6 +2195,12 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   demselben Stand zurück (nicht mit `openFor`, das eine fremde Änderung von unterwegs still übernähme). An einer
   Familie gelten die Profile aller ihrer Projekte; dort steht nur der Satz, kein Knopf. An einem Projekt sagt eine
   Zeile unter den Rollen, wie man zum Meta-Coordinator kommt: Familie wählen oder, gibt es keine, anlegen.
+- **Die Übersicht bleibt, wo man hingerollt hat** (QTMUX-220). 🔑 Ein `Repeater` über einem Array baut bei EINER
+  Änderung alle Delegates neu: Die Fläche wurde kurz niedriger und sprang nach oben, der Fokus war fort. Listen, deren
+  Einträge sich im Betrieb ändern, hängen darum an `KeyedListModel` (`keys` nennt die Kennung, `items` die Liste); ein
+  Eintrag behält sein Delegate. Kommt darüber etwas dazu oder fällt weg, rollt `ScrollKeeper` um denselben Betrag mit,
+  soweit die Höhe reicht; ganz oben bleibt der Anfang stehen. Solange gerollt wird, übernimmt die Übersicht nichts und holt
+  es danach in einem Schritt nach. Belege: `test_keyedlistmodel`, `test_roleui` (`overviewStaysWhereItIsScrolled` und folgende).
 - **Übersicht** (`qml/overview/OverviewView.qml`, Teile daneben): ein `Loader` in `Main.qml`
   über der Terminalfläche, `active` nur solange sie offen ist. Die Terminals bleiben, wo sie
   sind; nach dem Schließen bekommt das aktive Pane den Fokus zurück. Gemessen (E2E mit echten
@@ -2233,7 +2239,7 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   wer und wann, Befund, Prüfanweisung zum Aufklappen (die, nach der geurteilt wurde, sonst die heutige). Unter „Wartende
   Prüfungen“ klappt je Auftrag die Liste auf; dieselbe steht im Dialog darüber, und ohne Aufklapper im Flyout einer
   eingeklappten Kachel (dann 320 px breit): Es schließt, sobald die Maus die Kachel verlässt. 🔑 Was offen ist, merkt sich das
-  Seitenfeld, nicht die Zeile; jede Änderung am Auftragsbuch baut die Zeilen neu.
+  Seitenfeld, nicht die Zeile: Sie kommt und geht mit ihrem Auftrag.
 - **Offene Aufträge** (`qml/overview/TaskList.qml`, `TaskBoard::openTasks`): an Projektkarte und
   Familienrahmen, aus dem Auftragsbuch. Die Liste nennt auch den zweiten Auftrag einer Sitzung und
   den verwaisten („niemand“); eine Kachel zeigt je Sitzung nur einen und nie einen verwaisten.

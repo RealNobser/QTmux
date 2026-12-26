@@ -116,7 +116,9 @@ add_test(NAME test_execopendialog COMMAND test_execopendialog)
 # QTMUX-167, Stufe 2, Tranche 4: die Seitenleiste in qml/sidebar/. Lädt die echten Dateien in ein
 # Attrappen-Modul (wie test_execopendialog), prüft Schnittstelle, Signale und die englischen
 # Texte der neuen Kontexte gegen die gebaute qtmux_en.qm (release_translations baut sie vorher).
-qt_add_executable(test_sidebarqml tst_sidebarqml.cpp)
+qt_add_executable(test_sidebarqml tst_sidebarqml.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/KeyedListModel.cpp)
+target_include_directories(test_sidebarqml PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
 target_compile_definitions(test_sidebarqml PRIVATE
     QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/.."
     QTMUX_EN_QM="${CMAKE_BINARY_DIR}/qtmux_en.qm")
@@ -1226,6 +1228,7 @@ endif()
 # QTMUX-168, Stufe 3: QML der Rollen (Rollenzeichen, Dialog, Übersicht) in einem
 # Attrappen-Modul mit dem ECHTEN Theme. QTMUX_ROLEUI_SHOT_DIR=<ordner> legt Bilder ab.
 qt_add_executable(test_roleui tst_roleui.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/KeyedListModel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/RoleRights.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/ProjectSettingsSetup.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/Theme.cpp
@@ -1434,6 +1437,16 @@ foreach(t test_barplan test_sidebarauto test_shorttexts test_sessionalert test_s
         set_target_properties(${t} PROPERTIES WIN32_EXECUTABLE FALSE)
     endif()
 endforeach()
+
+# QTMUX-220: das Modell hinter den Listen der Übersicht (liegt im QML-Modul: .cpp direkt mit).
+qt_add_executable(test_keyedlistmodel tst_keyedlistmodel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/KeyedListModel.cpp)
+target_include_directories(test_keyedlistmodel PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
+target_link_libraries(test_keyedlistmodel PRIVATE Qt6::Test Qt6::Qml)
+add_test(NAME test_keyedlistmodel COMMAND test_keyedlistmodel)
+if(WIN32)
+    set_target_properties(test_keyedlistmodel PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
 
 # QTMUX-210: gespeicherte Sicht. Format (mit dem echten `sessionConfig`, darum SessionModel.cpp direkt), Rechnung
 # beim Wiederherstellen, Ablage in einem eigenen Ordner.

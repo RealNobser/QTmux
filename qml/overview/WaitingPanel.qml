@@ -28,13 +28,10 @@ Rectangle {
     property var pendingOthers: []
     /// Prüfschritte zu einem Eintrag aus `pendingReviews` (`node`, `number`), wie `TaskChecks` sie will.
     property var checksOf: function(node, number) { return [] }
-    // Wie `entries`: nur bei anderem Inhalt neu, sonst wäre der Knopf mit dem Fokus fort. Was aufgeklappt ist,
-    // steht hier und nicht in den Zeilen.
-    readonly property string reviewsText: JSON.stringify(pendingReviews)
-    readonly property var reviews: JSON.parse(reviewsText)
+    // Was aufgeklappt ist, steht hier und nicht in den Zeilen: Sie kommen und gehen mit ihrem Auftrag.
     property var openTasks: ({})
     property var openChecks: ({})
-    function flip(map, key) { const m = Object.assign({}, map); m[key] = m[key] !== true; return m }
+    function flip(map, key) { keeper.release(); const m = Object.assign({}, map); m[key] = m[key] !== true; return m }
     /// Wer steht oben, wenn nichts offen ist (Leertext „Keine. {Sitzung} hat nichts offen.“).
     property string topLabel: ""
     property string message: ""
@@ -44,15 +41,23 @@ Rectangle {
     signal endRequested(string node, int number)
     function shortCommit(c) { return (c || "").length > 12 ? c.substring(0, 12) : (c || "") }
 
-    // Die Liste wird nur ersetzt, wenn ihr Inhalt sich ändert: Ein neues Array baut alle Einträge
-    // neu auf, und der Knopf unter der Maus oder mit dem Fokus wäre fort.
+    // Solange gerollt wird, steht die Liste still; danach kommt, was auflief (QTMUX-220).
+    readonly property bool scrolling: flick.moving
+    property bool stale: false
+    onScrollingChanged: if (!scrolling && stale) refresh()
+    /// Führt `change` aus und hält dabei fest, was zu sehen ist.
+    function keepPlace(change) { keeper.keep(change) }
+    ScrollKeeper { id: keeper; area: flick }
+
     property var entries: []
     function refresh() {
+        if (scrolling) { stale = true; return }
+        stale = false
         let w = source ? source.waiting() : []
         // Bereinigte Dateien (QTMUX-187) stehen oben wie „Meldungen entfallen“: gesperrt ist nichts, nur zur Kenntnis.
         if (source && source.cleanedNotices)
             w = source.cleanedNotices().map(n => ({ kind: "cleaned", key: "cleaned-" + n.key, file: n.key, reason: n.text })).concat(w)
-        if (JSON.stringify(w) !== JSON.stringify(entries)) entries = w
+        if (JSON.stringify(w) !== JSON.stringify(entries)) keepPlace(() => { entries = w })
     }
     onSourceChanged: refresh()
     Component.onCompleted: refresh()
@@ -127,6 +132,7 @@ Rectangle {
     Rectangle { width: 1; height: parent.height; color: Theme.border }
 
     Flickable {
+        id: flick
         anchors.fill: parent
         anchors.leftMargin: 1
         contentHeight: col.implicitHeight + 32
@@ -207,9 +213,10 @@ Rectangle {
             }
 
             Repeater {
-                model: wp.entries
+                model: KeyedListModel { keys: ["key"]; items: wp.entries }
                 delegate: Rectangle {
                     required property var modelData
+                    readonly property bool keepsPlace: true   // ScrollKeeper
                     objectName: "waiting-" + modelData.key
                     Layout.fillWidth: true
                     implicitHeight: entryCol.implicitHeight + 20
@@ -332,7 +339,7 @@ Rectangle {
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
             Text { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTr("Wartende Prüfungen"); color: Theme.textBright; font.pixelSize: 12; font.bold: true }
             Text {
-                visible: wp.reviews.length === 0
+                visible: wp.pendingReviews.length === 0
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 text: qsTr("Keine.")
@@ -340,12 +347,13 @@ Rectangle {
                 font.pixelSize: 12
             }
             Repeater {
-                model: wp.reviews
+                model: KeyedListModel { keys: ["node", "number"]; items: wp.pendingReviews }
                 delegate: ColumnLayout {
                     id: review
                     required property var modelData
                     readonly property string key: modelData.node + "#" + modelData.number
                     readonly property bool open: wp.openTasks[key] === true
+                    readonly property bool keepsPlace: true   // ScrollKeeper
                     objectName: "pendingReview-" + key
                     Layout.fillWidth: true
                     spacing: 6
@@ -396,9 +404,10 @@ Rectangle {
                 font.pixelSize: 12
             }
             Repeater {
-                model: wp.pendingOthers
+                model: KeyedListModel { keys: ["node", "number"]; items: wp.pendingOthers }
                 delegate: Text {
                     required property var modelData
+                    readonly property bool keepsPlace: true   // ScrollKeeper
                     Layout.fillWidth: true
                     text: modelData.taskId + " · " + modelData.text
                     textFormat: Text.PlainText

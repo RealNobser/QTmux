@@ -15,10 +15,11 @@ ColumnLayout {
     Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
     Text { Layout.fillWidth: true; elide: Text.ElideRight; text: qsTr("Offene Aufträge"); color: Theme.muted; font.pixelSize: 11; font.bold: true }
     Repeater {
-        model: tl.tasks
+        model: KeyedListModel { keys: ["node", "number"]; items: tl.tasks }
         delegate: RowLayout {
             id: row
             required property var modelData
+            readonly property bool keepsPlace: true   // ScrollKeeper
             objectName: "task-" + modelData.node + "-" + modelData.number
             Layout.fillWidth: true
             spacing: 8

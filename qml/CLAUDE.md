@@ -43,6 +43,7 @@ listenartige Prefs-Seiten bleiben strukturell wie sie waren.
 | `overview/ProjectCard.qml` | Projektkarte: Prüfkette, Auslieferung, Befunde, Mitglieder, Aufträge; Ziel beim Ziehen |
 | `overview/OverviewCard.qml` | Sitzungskarte bzw. Chip; Ziehen, Rechtsklick/Menütaste → Dialog, Enter/Klick → Terminal |
 | `overview/WaitingPanel.qml` | Seitenfeld „Wartet auf Sie“, Datenquelle als Eigenschaft `source` (TaskBoard) |
+| `overview/ScrollKeeper.qml` | hält fest, was in einer rollbaren Fläche zu sehen ist, während sich darüber etwas ändert; Einträge melden sich mit `keepsPlace: true` |
 | `overview/OverviewFocusGuard.qml` | hält die Tastatur bei der offenen Übersicht |
 | `sidebar/SidebarNodeHeader.qml`, `sidebar/NodeContextMenu.qml` | Kopf von Familie und Projekt in der Leiste, sein Kontextmenü |
 | `overview/DashedFrame.qml`, `overview/Caret.qml` | gestrichelter Rahmen, Auf-/Zuklapp-Pfeil (Shapes, keine Bilddatei) |

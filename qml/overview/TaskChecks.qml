@@ -8,7 +8,7 @@ import QTmux
 //
 // `steps` wie `TaskBoard.checks`, dazu `who`: fertige Namen in der Sprache der Oberfläche. Was fehlt (das Flyout
 // kennt nur Name und Stand), fällt weg. 🔑 Welche Anweisung offen ist, merkt sich der Aufrufer (`opened`,
-// `toggled`): Ändert sich ein Schritt, entstehen die Zeilen neu. Bei gleichem Inhalt bleiben sie (gemessen).
+// `toggled`): Verlässt der Auftrag die Liste und kommt wieder, steht es so da wie vorher.
 ColumnLayout {
     id: list
     property var steps: []
@@ -35,7 +35,7 @@ ColumnLayout {
     }
 
     Repeater {
-        model: list.steps
+        model: KeyedListModel { keys: ["gate"]; items: list.steps }
         delegate: RowLayout {
             id: step
             required property var modelData

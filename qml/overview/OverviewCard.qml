@@ -17,6 +17,7 @@ Rectangle {
     // durch). Regel: Keine Datei unter qml/overview/ benennt den Typ einer Datei, die sie einbindet.
     required property var view
     property bool chip: false
+    readonly property bool keepsPlace: true   // ScrollKeeper
 
     readonly property bool running: entry.running === true
     readonly property string taskText: view.taskLine(entry)

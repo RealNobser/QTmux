@@ -39,6 +39,7 @@
 #include "RoleRights.h"
 #include "HierarchyStore.h"
 #include "ITerminalBackend.h"
+#include "KeyedListModel.h"
 #include "RoleOverview.h"
 #include "Session.h"
 #include "SessionModel.h"
@@ -249,7 +250,7 @@ private slots:
                               "qml/dialogs/TaskDecisionDialog.qml", "qml/dialogs/TaskCloseDialog.qml", "qml/dialogs/ProjectDeleteDialog.qml", "qml/Ui/DialogCheck.qml",
                               "qml/overview/OverviewView.qml", "qml/overview/OverviewCard.qml",
                               "qml/overview/ProjectCard.qml", "qml/overview/TaskList.qml", "qml/overview/TaskChecks.qml", "qml/overview/FamilyFrame.qml",
-                              "qml/overview/WaitingPanel.qml", "qml/overview/DashedFrame.qml",
+                              "qml/overview/WaitingPanel.qml", "qml/overview/ScrollKeeper.qml", "qml/overview/DashedFrame.qml",
                               "qml/overview/Caret.qml"})
             QVERIFY(copyReal(QString::fromLatin1(f),
                              QStringLiteral("QTmux/") + QFileInfo(QString::fromLatin1(f)).fileName()));
@@ -285,9 +286,11 @@ private slots:
                           "TaskList 1.0 TaskList.qml\n"
                           "TaskChecks 1.0 TaskChecks.qml\n"
                           "WaitingPanel 1.0 WaitingPanel.qml\n"
+                          "ScrollKeeper 1.0 ScrollKeeper.qml\n"
                           "DashedFrame 1.0 DashedFrame.qml\n"
                           "Caret 1.0 Caret.qml\n"));
         qmlRegisterType<qtmux::RoleOverview>("QTmux", 1, 0, "RoleOverview");
+        qmlRegisterType<qtmux::KeyedListModel>("QTmux", 1, 0, "KeyedListModel");
         qmlRegisterType<qtmux::TaskBoard>("QTmux", 1, 0, "TaskBoard");
         qmlRegisterType<qtmux::RoleRights>("QTmux", 1, 0, "RoleRights");
         qmlRegisterType<qtmux::FamilySetup>("QTmux", 1, 0, "FamilySetup");
@@ -4868,6 +4871,503 @@ private slots:
         QCOMPARE(stem->width() * ov(rig)->property("zoom").toReal(), 1.0);
         QVERIFY(sceneStill(rig.win));
         shoot(rig.win, QStringLiteral("uebersicht-zoom-50"));
+    }
+
+    // --- QTMUX-220: Die Übersicht bleibt, wo der Mensch hingerollt hat ----------------------------------------------
+private:
+    /// Zwei Familien mit je drei Projekten und sechs lose Projekte, je ein Coordinator und zwei Worker; Sitzung 37 und 38
+    /// ohne Projekt. Wer oben und wer unten steht, folgt der Nummer.
+    static void buildMany(DialogRig &rig, qtmux::TaskBookStore &book)
+    {
+        using namespace qtmux::hierarchy;
+        for (const char *f : {"f1", "f2"}) QVERIFY(rig.store.upsertFamily({f, QStringLiteral("Familie ") + f}));
+        for (int i = 0; i < 12; ++i) {
+            Project p;
+            p.id = QStringLiteral("p%1").arg(i, 2, 10, QLatin1Char('0'));
+            p.name = QStringLiteral("Projekt ") + p.id;
+            p.familyId = i < 3 ? "f1" : i < 6 ? "f2" : "";
+            p.gates = {{GateKind::Test, {}}};
+            QVERIFY(rig.store.upsertProject(gatehelp::old(p)));
+            for (int k = 0; k < 3; ++k)
+                QVERIFY(rig.store.setMembership({uid(3 * i + k + 1), {NodeKind::Project, p.id}, k ? Role::Worker : Role::Coordinator, {}}));
+        }
+        book.setSaveDelayMs(0);
+        book.load();
+        rig.board.setStoresForTest(&rig.store, &book);
+    }
+    static qtmux::Session *session(DialogRig &rig, int n) { return qobject_cast<qtmux::Session *>(rig.sessions.sessionAt(n - 1)); }
+    static QQuickItem *panelArea(DialogRig &rig)
+    {
+        for (QQuickItem *c : rig.item("waitingPanel")->childItems())
+            if (c->inherits("QQuickFlickable")) return c;
+        return nullptr;
+    }
+    static qreal yOf(QQuickItem *area) { return area->property("contentY").toReal(); }
+    static qreal mostOf(QQuickItem *area) { return area->property("contentHeight").toReal() - area->height(); }
+    /// Alles mit einem Namen, der so anfängt, und seine Lage im Fenster.
+    static void collect(QQuickItem *root, const QString &prefix, QList<QPointer<QQuickItem>> *out)
+    {
+        if (root->isVisible() && root->objectName().startsWith(prefix)) out->append(root);
+        for (QQuickItem *c : root->childItems()) collect(c, prefix, out);
+    }
+    static QList<QPointer<QQuickItem>> all(QQuickItem *root, const char *prefix)
+    {
+        QList<QPointer<QQuickItem>> l;
+        collect(root, QString::fromLatin1(prefix), &l);
+        return l;
+    }
+    static QQuickItem *firstSeen(QQuickItem *area, const char *prefix)
+    {
+        QQuickItem *best = nullptr;
+        qreal at = area->height();
+        for (const auto &i : all(area, prefix)) {
+            const qreal y = i->mapToItem(area, QPointF()).y();
+            if (y >= 0 && y < at) { at = y; best = i; }
+        }
+        return best;
+    }
+    static qtmux::taskbook::TaskRef give(DialogRig &rig, qtmux::TaskBookStore &book, int from, int to, const QString &title)
+    {
+        return book.assign(rig.store.hierarchy(), qtmux::roleaccess::Caller::session(uid(from)), uid(to), title, {}).task.ref;
+    }
+    static bool startTask(DialogRig &rig, qtmux::TaskBookStore &book, int n, const qtmux::taskbook::TaskRef &ref, bool submit)
+    {
+        const auto w = qtmux::roleaccess::Caller::session(uid(n));
+        qtmux::taskbook::OpArgs a;
+        a.commit = QString::fromLatin1(kCommit);
+        return book.apply(rig.store.hierarchy(), w, ref, qtmux::taskbook::Op::Start, {}).ok
+               && (!submit || book.apply(rig.store.hierarchy(), w, ref, qtmux::taskbook::Op::Submit, a).ok);
+    }
+
+private slots:
+    void overviewStaysWhereItIsScrolled_data()
+    {
+        QTest::addColumn<QString>("change");
+        QTest::addColumn<int>("h");
+        QTest::addColumn<bool>("moving");
+        for (const char *c : {"title", "sign", "gone", "task", "taskDone", "stage"})
+            for (int h : {360, 820})
+                for (bool moving : {false, true})
+                    QTest::newRow(qPrintable(QStringLiteral("%1, %2 hoch%3").arg(QLatin1String(c)).arg(h).arg(moving ? ", im Schwung" : "")))
+                        << QString::fromLatin1(c) << h << moving;
+    }
+    void overviewStaysWhereItIsScrolled()
+    {
+        QFETCH(QString, change);
+        QFETCH(int, h);
+        QFETCH(bool, moving);
+        setDark(false);
+        DialogRig rig(38, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildMany(rig, book);
+        const auto ref = give(rig, book, 1, 2, "Erster");
+        QVERIFY(startTask(rig, book, 2, ref, false));
+        QVERIFY2(openOverview(rig, h == 360 ? 700 : 1280, h), qPrintable(m_why));
+        QQuickItem *area = rig.item("canvas");
+        QVERIFY(sceneStill(rig.win));
+        QVERIFY2(mostOf(area) > 600, "Positivkontrolle: es gibt genug zu rollen");
+        area->setProperty("contentY", mostOf(area) - 120);
+        QVERIFY(sceneStill(rig.win));
+        const auto cards = all(area, "card-");
+        QVERIFY(cards.size() >= 38);
+        if (moving) {
+            area->setProperty("contentY", mostOf(area) / 2);
+            QVERIFY(QMetaObject::invokeMethod(area, "flick", Q_ARG(qreal, 0), Q_ARG(qreal, -900)));
+            QTRY_VERIFY(area->property("moving").toBool() && yOf(area) > mostOf(area) / 2 + 5);
+        }
+        const qreal y = yOf(area);
+        QPointer<QQuickItem> seen = firstSeen(area, "card-");
+        QVERIFY(seen);
+        const qreal at = seen->mapToScene(QPointF()).y();
+        const int rebuilds = ov(rig)->property("rebuilds").toInt();
+        const int rev = ov(rig)->property("boardRev").toInt();
+
+        if (change == "title") session(rig, 2)->setTitle("Ein ganz anderer Name");
+        else if (change == "sign") session(rig, 1)->setTitle(QStringLiteral("⠂ Sitzung 1"));
+        else if (change == "gone") rig.sessions.closeSession(1);
+        else if (change == "task") QVERIFY(give(rig, book, 1, 3, "Zweiter").number > 0);
+        else if (change == "taskDone") QVERIFY(book.apply(rig.store.hierarchy(), qtmux::roleaccess::Caller::session(uid(1)), ref, qtmux::taskbook::Op::Withdraw, {}).ok);
+        else { qtmux::taskbook::OpArgs a; a.commit = QString::fromLatin1(kCommit);
+               QVERIFY(book.apply(rig.store.hierarchy(), qtmux::roleaccess::Caller::session(uid(2)), ref, qtmux::taskbook::Op::Submit, a).ok); }
+
+        QTRY_VERIFY(ov(rig)->property("rebuilds").toInt() > rebuilds || ov(rig)->property("boardRev").toInt() > rev);
+        QTRY_VERIFY(!area->property("moving").toBool());
+        QVERIFY(sceneStill(rig.win));
+        if (moving) QVERIFY2(yOf(area) >= y - 1, qPrintable(QStringLiteral("von %1 auf %2").arg(y).arg(yOf(area))));
+        else if (!change.startsWith("task")) QCOMPARE(yOf(area), y);
+        for (const auto &c : cards) QVERIFY2(c, "eine Karte wurde neu gebaut");
+        QCOMPARE(all(area, "card-").size(), cards.size());
+        if (moving) return;
+        if (change.startsWith("task")) {
+            QCOMPARE(seen->mapToScene(QPointF()).y(), at);         // oben wird es höher oder niedriger, hier bleibt es stehen
+            QVERIFY(qAbs(yOf(area) - y) > 5);
+        } else {
+            QCOMPARE(seen->mapToScene(QPointF()).y(), at);
+        }
+    }
+
+    // Eine Karte oder ein ganzes Projekt kommt oben dazu oder geht: Was man sieht, bleibt an seiner Stelle.
+    void whatIsSeenStaysWhenACardComesOrGoes_data()
+    {
+        QTest::addColumn<int>("h");
+        QTest::addColumn<qreal>("zoom");
+        QTest::newRow("klein") << 360 << 1.0;
+        QTest::newRow("normal") << 820 << 1.0;
+        QTest::newRow("klein, 150 %") << 360 << 1.5;
+        QTest::newRow("normal, 50 %") << 500 << 0.5;
+    }
+    void whatIsSeenStaysWhenACardComesOrGoes()
+    {
+        using namespace qtmux::hierarchy;
+        QFETCH(int, h);
+        QFETCH(qreal, zoom);
+        setDark(false);
+        DialogRig rig(38, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildMany(rig, book);
+        QVERIFY2(openOverview(rig, 700, h), qPrintable(m_why));
+        ov(rig)->setProperty("zoom", zoom);
+        QQuickItem *area = rig.item("canvas");
+        QVERIFY(sceneStill(rig.win));
+        area->setProperty("contentY", mostOf(area) * 0.6);
+        QVERIFY(sceneStill(rig.win));
+        QPointer<QQuickItem> seen = firstSeen(area, "card-");
+        QVERIFY(seen);
+        const qreal at = seen->mapToScene(QPointF()).y();
+        const auto stays = [&](const char *what, qreal before) {
+            QVERIFY(sceneStill(rig.win));
+            QVERIFY2(seen, what);
+            QVERIFY2(qAbs(seen->mapToScene(QPointF()).y() - at) < 1, qPrintable(QStringLiteral("%1: von %2 nach %3")
+                     .arg(QString::fromUtf8(what)).arg(at).arg(seen->mapToScene(QPointF()).y())));
+            QVERIFY2(qAbs(yOf(area) - before) > 5, what);      // Positivkontrolle: Darüber hat sich die Höhe geändert
+        };
+        qreal y = yOf(area);
+        QVERIFY(rig.store.setMembership({uid(37), {NodeKind::Project, "p01"}, Role::Worker, {}}));
+        QTRY_VERIFY(findItem(rig.item("project-p01"), "card-" + uid(37)));
+        stays("Karte dazu", y);
+        y = yOf(area);
+        QVERIFY(rig.view.assign(uid(37), "none", {}, {}).isEmpty());
+        QTRY_VERIFY(!findItem(rig.item("project-p01"), "card-" + uid(37)));
+        stays("Karte weg", y);
+        y = yOf(area);
+        Project p = *rig.store.hierarchy().project("p02");
+        p.familyId.clear();
+        QVERIFY(rig.store.upsertProject(p));        // aus der Familie oben hinaus
+        QTRY_VERIFY(!findItem(rig.item("family-f1"), "project-p02"));
+        QVERIFY(sceneStill(rig.win));
+        QVERIFY(seen);
+        // Zwei Änderungen kurz hintereinander, bevor das Bild die erste gezeichnet hat.
+        const qreal at2 = seen->mapToScene(QPointF()).y();
+        const auto ref = give(rig, book, 1, 2, "Zugleich");
+        QVERIFY(ref.number > 0);
+        QVERIFY(rig.store.setMembership({uid(38), {NodeKind::Project, "p00"}, Role::Worker, {}}));
+        QTRY_VERIFY(findItem(rig.item("project-p00"), "card-" + uid(38)));
+        QVERIFY(sceneStill(rig.win));
+        QVERIFY2(qAbs(seen->mapToScene(QPointF()).y() - at2) < 1, qPrintable(QStringLiteral("zugleich: von %1 nach %2").arg(at2).arg(seen->mapToScene(QPointF()).y())));
+
+        // Rollt gleich nach einer Änderung etwas anderes, etwa das Programm selbst, gilt dessen Stelle.
+        QVERIFY(rig.view.assign(uid(38), "none", {}, {}).isEmpty());
+        QTRY_VERIFY(!findItem(rig.item("project-p00"), "card-" + uid(38)));
+        area->setProperty("contentY", std::round(mostOf(area) / 3));
+        QPointer<QQuickItem> there = firstSeen(area, "card-");
+        QVERIFY(there);
+        const qreal at3 = there->mapToScene(QPointF()).y();
+        QVERIFY(rig.store.setMembership({uid(38), {NodeKind::Project, "p00"}, Role::Worker, {}}));
+        QTRY_VERIFY(findItem(rig.item("project-p00"), "card-" + uid(38)));
+        QVERIFY(sceneStill(rig.win));
+        QVERIFY2(qAbs(there->mapToScene(QPointF()).y() - at3) < 1, qPrintable(QStringLiteral("nach fremdem Rollen: von %1 nach %2").arg(at3).arg(there->mapToScene(QPointF()).y())));
+
+        // Auch wenn danach nur noch das Layout nachrechnet, hier wegen einer anderen Vergrößerung.
+        QVERIFY(rig.view.assign(uid(38), "none", {}, {}).isEmpty());
+        QTRY_VERIFY(!findItem(rig.item("project-p00"), "card-" + uid(38)));
+        const qreal own = std::round(mostOf(area) / 4);
+        area->setProperty("contentY", own);
+        ov(rig)->setProperty("zoom", zoom + 0.1);
+        QVERIFY(sceneStill(rig.win));
+        QCOMPARE(yOf(area), own);
+        ov(rig)->setProperty("zoom", zoom);
+        QVERIFY(rig.store.setMembership({uid(38), {NodeKind::Project, "p00"}, Role::Worker, {}}));
+        QTRY_VERIFY(findItem(rig.item("project-p00"), "card-" + uid(38)));
+        QVERIFY(sceneStill(rig.win));
+
+        // Fast ganz unten: Die Fläche wird niedriger, das Ende rückt am Bild vorbei. Hier meldet nur der Aufbau die Änderung.
+        area->setProperty("contentY", mostOf(area) - 8);
+        QVERIFY(sceneStill(rig.win));
+        QPointer<QQuickItem> low = firstSeen(area, "card-");
+        QVERIFY(low);
+        const qreal at4 = low->mapToScene(QPointF()).y();
+        {
+            QSignalBlocker quiet(&rig.board);
+            QVERIFY(rig.view.assign(uid(38), "none", {}, {}).isEmpty());
+            QTRY_VERIFY(!findItem(rig.item("project-p00"), "card-" + uid(38)));
+            QVERIFY(sceneStill(rig.win));
+        }
+        QVERIFY2(qAbs(low->mapToScene(QPointF()).y() - at4) < 1, qPrintable(QStringLiteral("unten: von %1 nach %2").arg(at4).arg(low->mapToScene(QPointF()).y())));
+
+        // Ganz oben bleibt es ganz oben, auch wenn darüber etwas dazukommt: So viele Sitzungen ohne Projekt brechen um.
+        for (int n : {37, 38}) QVERIFY(rig.store.setMembership({uid(n), {NodeKind::Project, "p11"}, Role::Worker, {}}));
+        area->setProperty("contentY", 0);
+        QVERIFY(sceneStill(rig.win));
+        const qreal family = rig.item("family-f1")->mapToScene(QPointF()).y();
+        QVERIFY(!firstSeen(area, "card-") || rig.item("family-f1")->isAncestorOf(firstSeen(area, "card-")));   // noch keine ohne Projekt
+        for (int n = 23; n <= 38; ++n) QVERIFY(rig.view.assign(uid(n), "none", {}, {}).isEmpty());
+        QTRY_VERIFY(!findItem(rig.item("project-p11"), "card-" + uid(38)));
+        QVERIFY(sceneStill(rig.win));
+        QVERIFY2(rig.item("family-f1")->mapToScene(QPointF()).y() > family + 5, "Positivkontrolle: darüber kam etwas dazu");
+        QCOMPARE(yOf(area), 0.0);
+        QVERIFY(sceneStill(rig.win));
+        QVERIFY(rig.store.setMembership({uid(37), {NodeKind::Project, "p00"}, Role::Worker, {}}));
+        QTRY_VERIFY(findItem(rig.item("project-p00"), "card-" + uid(37)));
+        QVERIFY(sceneStill(rig.win));
+        QCOMPARE(yOf(area), 0.0);
+    }
+
+    void waitingPanelStaysWhereItIsScrolled_data()
+    {
+        QTest::addColumn<int>("h");
+        QTest::addColumn<bool>("moving");
+        QTest::newRow("klein") << 300 << false;
+        QTest::newRow("normal") << 820 << false;
+        QTest::newRow("klein, im Schwung") << 300 << true;
+    }
+    void waitingPanelStaysWhereItIsScrolled()
+    {
+        using namespace qtmux::hierarchy;
+        QFETCH(int, h);
+        QFETCH(bool, moving);
+        setDark(false);
+        DialogRig rig(38, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildMany(rig, book);
+        qtmux::taskbook::TaskRef last;
+        for (int i = 6; i < 12; ++i) {
+            last = give(rig, book, 3 * i + 1, 3 * i + 2, QStringLiteral("Auftrag %1").arg(i));
+            QVERIFY(startTask(rig, book, 3 * i + 2, last, true));
+        }
+        for (int i = 0; i < 6; ++i) QVERIFY(rig.view.assign(uid(3 * i + 1), "none", {}, {}).isEmpty());   // unbesetzte Stellen
+        QVERIFY2(openOverview(rig, 1280, h), qPrintable(m_why));
+        QQuickItem *area = panelArea(rig);
+        QVERIFY(area);
+        QVERIFY(sceneStill(rig.win));
+        QVERIFY2(mostOf(area) > 300, "Positivkontrolle: es gibt genug zu rollen");
+        area->setProperty("contentY", mostOf(area) - 40);
+        QVERIFY(sceneStill(rig.win));
+        const auto entries = all(area, "waiting-");
+        const auto reviews = all(area, "pendingReview-");
+        QCOMPARE(reviews.size(), 6);
+        QVERIFY(entries.size() >= 6);
+        if (moving) {
+            area->setProperty("contentY", mostOf(area) / 2);
+            area->setProperty("flickDeceleration", 200);     // rollt lange genug, auch auf einem trägen Rechner
+            QVERIFY(QMetaObject::invokeMethod(area, "flick", Q_ARG(qreal, 0), Q_ARG(qreal, -300)));
+            QTRY_VERIFY(area->property("moving").toBool() && yOf(area) > mostOf(area) / 2 + 5);
+        }
+        const qreal y = yOf(area);
+        QPointer<QQuickItem> seen = firstSeen(area, "pendingReview-");
+        if (!seen) seen = firstSeen(area, "waiting-");
+        QVERIFY(seen);
+        const qreal at = seen->mapToScene(QPointF()).y();
+        // Ein Name ändert sich in einem Eintrag oben.
+        Project p = *rig.store.hierarchy().project("p00");
+        p.name = QStringLiteral("Projekt P0");
+        QVERIFY(rig.store.upsertProject(p));
+        if (moving) {
+            QTRY_VERIFY(rig.item("waitingPanel")->property("stale").toBool() || !area->property("moving").toBool());
+            QVERIFY2(rig.item("waitingPanel")->property("stale").toBool(), "die Liste wurde mitten im Schwung ausgetauscht");
+        }
+        const QString first = entries.first()->objectName();
+        QTRY_VERIFY(!all(area, "waiting-").isEmpty() && rig.board.waiting().first().toMap().value("projectName").toString() == p.name);
+        QTRY_VERIFY(!area->property("moving").toBool());
+        QVERIFY(sceneStill(rig.win));
+        if (moving) QVERIFY2(yOf(area) >= y - 1, qPrintable(QStringLiteral("von %1 auf %2").arg(y).arg(yOf(area))));
+        else QCOMPARE(yOf(area), y);
+        for (const auto &e : entries) QVERIFY2(e, "ein Eintrag wurde neu gebaut");
+        for (const auto &e : reviews) QVERIFY2(e, "eine Prüfung wurde neu gebaut");
+        QCOMPARE(rig.item(first), entries.first().data());
+        if (moving) return;
+        QCOMPARE(seen->mapToScene(QPointF()).y(), at);
+        // Der oberste fällt weg, dann kommt oben einer dazu. Dafür ist unter dem Bild genug Platz: Fast ganz unten müsste
+        // die Fläche nachrutschen.
+        area->setProperty("contentY", std::round(mostOf(area) / 2));
+        QVERIFY(sceneStill(rig.win));
+        const auto top = [&] {      // der oberste Eintrag im Bild
+            QQuickItem *a = firstSeen(area, "waiting-"), *b = firstSeen(area, "pendingReview-");
+            return a && (!b || a->mapToScene(QPointF()).y() < b->mapToScene(QPointF()).y()) ? a : b;
+        };
+        seen = top();
+        QVERIFY(seen);
+        qreal at1 = seen->mapToScene(QPointF()).y();
+        const QString key = rig.board.waiting().first().toMap().value("key").toString();
+        rig.board.later(key);
+        QTRY_VERIFY(!rig.item("waiting-" + key));
+        QVERIFY(sceneStill(rig.win));
+        QVERIFY2(seen, "der sichtbare Eintrag wurde neu gebaut");
+        QVERIFY2(qAbs(seen->mapToScene(QPointF()).y() - at1) < 1, qPrintable(QStringLiteral("von %1 nach %2").arg(at1).arg(seen->mapToScene(QPointF()).y())));
+        // Der neue steht hinter den vorhandenen Einträgen. Im niedrigen Fenster liegt das über dem Bild, im hohen darin.
+        const bool above = h == 300;
+        if (above) {
+            area->setProperty("contentY", yOf(area) + reviews.at(1)->mapToItem(area, QPointF()).y());
+            QVERIFY(sceneStill(rig.win));
+        }
+        seen = top();
+        at1 = seen->mapToScene(QPointF()).y();
+        const qreal y2 = yOf(area);
+        QVERIFY(rig.view.assign(uid(19), "none", {}, {}).isEmpty());
+        QTRY_VERIFY(all(area, "waiting-").size() >= entries.size());
+        QVERIFY(sceneStill(rig.win));
+        QVERIFY(seen);
+        QVERIFY2(qAbs(seen->mapToScene(QPointF()).y() - at1) < 1, qPrintable(QStringLiteral("dazu: von %1 nach %2").arg(at1).arg(seen->mapToScene(QPointF()).y())));
+        QCOMPARE(yOf(area) > y2 + 5, above);
+        // Ein Auftrag fällt weg: Die übrigen Prüfungen bleiben dieselben Objekte.
+        QVERIFY(book.apply(rig.store.hierarchy(), qtmux::roleaccess::Caller::session(uid(34)), last, qtmux::taskbook::Op::Withdraw, {}).ok);
+        QTRY_COMPARE(all(area, "pendingReview-").size(), 5);
+        QTRY_COMPARE(std::count(reviews.cbegin(), reviews.cend(), nullptr), 1);
+        QVERIFY2(sceneStill(rig.win) && std::count(reviews.cbegin(), reviews.cend(), nullptr) == 1, "auch eine andere Prüfung wurde neu gebaut");
+        // Ein offener Dialog hält die Übersicht an, das Seitenfeld nicht: Es hält seine Stelle selbst.
+        ov(rig)->setProperty("dialogOpen", true);
+        area->setProperty("contentY", std::round(mostOf(area) / 2));
+        QVERIFY(sceneStill(rig.win));
+        seen = top();
+        at1 = seen->mapToScene(QPointF()).y();
+        const QString key2 = rig.board.waiting().first().toMap().value("key").toString();
+        rig.board.later(key2);
+        QTRY_VERIFY(!rig.item("waiting-" + key2));
+        QVERIFY(sceneStill(rig.win));
+        QVERIFY(seen);
+        QVERIFY2(qAbs(seen->mapToScene(QPointF()).y() - at1) < 1, qPrintable(QStringLiteral("Dialog offen: von %1 nach %2").arg(at1).arg(seen->mapToScene(QPointF()).y())));
+    }
+
+    // Nach Änderungen im laufenden Betrieb sehen Leinwand und Seitenfeld genauso aus wie frisch geöffnet, Bildpunkt für
+    // Bildpunkt. Die Werkzeugleiste zählt nicht: Ihr Titel wird mal so, mal so geglättet, auch ohne jede Änderung.
+    // `QTMUX_ROLEUI_SHOT_DIR` legt die Bilder ab, je einmal vor den Änderungen, oben und gerollt.
+    void updatedLooksLikeFreshlyOpened_data()
+    {
+        QTest::addColumn<bool>("dark");
+        QTest::addColumn<bool>("english");
+        QTest::addColumn<int>("h");
+        for (bool dark : {false, true})
+            for (bool en : {false, true})
+                for (int h : {360, 820})
+                    QTest::newRow(qPrintable(QStringLiteral("%1-%2-%3").arg(dark ? "dunkel" : "hell", en ? "en" : "de").arg(h))) << dark << en << h;
+    }
+    void updatedLooksLikeFreshlyOpened()
+    {
+        using namespace qtmux::hierarchy;
+        QFETCH(bool, dark);
+        QFETCH(bool, english);
+        QFETCH(int, h);
+        QTranslator en;
+        if (english) QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)) && qApp->installTranslator(&en));
+        setDark(dark);
+        DialogRig rig(38, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildMany(rig, book);
+        QVERIFY(rig.view.assign(uid(4), "none", {}, {}).isEmpty());
+        const auto ref = give(rig, book, 1, 2, "Erster");
+        QVERIFY(startTask(rig, book, 2, ref, true));
+        const auto open = [&] {
+            QVERIFY2(openOverview(rig, 1100, h), qPrintable(m_why));
+            QVERIFY(sceneStill(rig.win));
+        };
+        const auto picture = [&](qreal part) {
+            for (QQuickItem *a : {rig.item("canvas"), panelArea(rig)}) {
+                for (QQuickItem *c : a->childItems())
+                    if (c->inherits("QQuickScrollBar")) c->setProperty("policy", 1);   // AlwaysOff; sonst blenden sie eine Sekunde lang aus
+                a->setProperty("contentY", qMax(0.0, std::round(mostOf(a) * part)));
+            }
+            if (!sceneStill(rig.win)) return QImage();
+            const QImage all = rig.win->grabWindow();
+            const int from = qRound(rig.item("canvas")->mapToScene(QPointF()).y() * all.height() / rig.win->height());
+            return all.copy(0, from, all.width(), all.height() - from);
+        };
+        open();
+        const QString name = QStringLiteral("uebersicht-stelle-") + QString::fromUtf8(QTest::currentDataTag());
+        picture(0);
+        shoot(rig.win, name + QStringLiteral("-oben"));
+        picture(0.6);
+        shoot(rig.win, name + QStringLiteral("-gerollt"));
+
+        const int rebuilds = ov(rig)->property("rebuilds").toInt();
+        session(rig, 2)->setTitle("Ganz anders");
+        session(rig, 38)->setTitle("Ohne Projekt und mit langem Namen");
+        QVERIFY(rig.store.setMembership({uid(37), {NodeKind::Project, "p01"}, Role::Tester, {}}));
+        QVERIFY(rig.store.setMembership({uid(30), {NodeKind::Project, "p11"}, Role::Worker, {}}));
+        Project p = *rig.store.hierarchy().project("p01");
+        p.name = "Umbenannt";
+        p.gates.append({GateKind::Review, {}});
+        p.maxSessions = 5;
+        QVERIFY(rig.store.upsertProject(gatehelp::old(p)));
+        rig.sessions.closeSession(8);
+        QVERIFY(give(rig, book, 1, 3, "Zweiter").number > 0);
+        QVERIFY(book.apply(rig.store.hierarchy(), qtmux::roleaccess::Caller::session(uid(1)), ref, qtmux::taskbook::Op::Withdraw, {}).ok);
+        QTRY_VERIFY(ov(rig)->property("rebuilds").toInt() > rebuilds);
+        QVERIFY(sceneStill(rig.win));
+        const QImage top = picture(0), low = picture(0.6);
+        open();
+        QVERIFY(!top.isNull() && !low.isNull());
+        const QImage freshTop = picture(0), freshLow = picture(0.6);
+        const auto differ = [&](const QImage &x, const QImage &y, const char *what) {
+            if (x == y) return QString();
+            QRect r;
+            for (int j = 0; j < x.height(); ++j)
+                for (int i = 0; i < x.width(); ++i)
+                    if (x.pixel(i, j) != y.pixel(i, j)) r |= QRect(i, j, 1, 1);
+            const QString dir = qEnvironmentVariable("QTMUX_ROLEUI_SHOT_DIR");
+            if (!dir.isEmpty()) { x.save(dir + "/anders-geaendert.png"); y.save(dir + "/anders-frisch.png"); }
+            return QStringLiteral("%1: verschieden in %2,%3 %4 × %5").arg(QString::fromUtf8(what)).arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height());
+        };
+        QCOMPARE(differ(top, freshTop, "oben"), QString());
+        QCOMPARE(differ(low, freshLow, "gerollt"), QString());
+    }
+
+    // Fokus auf einer Karte und in „Wartet auf Sie“, Text und Schreibmarke im Filter: alles übersteht eine Änderung daneben.
+    void focusAndInputSurviveAnUpdate()
+    {
+        using namespace qtmux::hierarchy;
+        setDark(false);
+        DialogRig rig(38, false);
+        qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
+        buildMany(rig, book);
+        QVERIFY(rig.view.assign(uid(4), "none", {}, {}).isEmpty());
+        QVERIFY(rig.view.assign(uid(7), "none", {}, {}).isEmpty());
+        QVERIFY2(openOverview(rig), qPrintable(m_why));
+        QVERIFY(sceneStill(rig.win));
+        const auto changeAll = [&](const QString &title) {
+            const int n = ov(rig)->property("rebuilds").toInt();
+            const int r = ov(rig)->property("boardRev").toInt();
+            session(rig, 2)->setTitle(title);
+            Project p = *rig.store.hierarchy().project("p01");
+            p.name = title;
+            QVERIFY(rig.store.upsertProject(p));
+            QTRY_VERIFY(ov(rig)->property("rebuilds").toInt() > n && ov(rig)->property("boardRev").toInt() > r);
+            QVERIFY(sceneStill(rig.win));
+        };
+        const QList<QString> names{"card-" + uid(2), "card-" + uid(30), "projectSettings-p01", "caret-project-p01"};
+        for (const QString &name : names) {
+            QPointer<QQuickItem> it = rig.item(name);
+            if (!it || !it->isVisible()) { QVERIFY2(name.startsWith("projectSettings"), qPrintable(name)); continue; }
+            it->forceActiveFocus(Qt::TabFocusReason);
+            changeAll("Neu bei " + name);
+            QVERIFY2(it && it == rig.item(name), qPrintable(name));
+            QVERIFY2(it->hasFocus(), qPrintable(name));
+        }
+        QPointer<QQuickItem> later;
+        for (const auto &e : all(panelArea(rig), "waiting-")) later = findItem(e, "later");
+        QVERIFY(later);
+        later->forceActiveFocus(Qt::TabFocusReason);
+        changeAll("Neu für das Seitenfeld");
+        QVERIFY2(later, "der Knopf mit dem Fokus wurde neu gebaut");
+        QVERIFY(later->hasFocus());
+        QQuickItem *filter = rig.item("filterField");
+        filter->forceActiveFocus();
+        typeText(rig.win, "sitzung");
+        filter->setProperty("cursorPosition", 3);
+        const auto cards = all(rig.item("canvas"), "card-");
+        changeAll("Sitzung neu");
+        QCOMPARE(filter->property("text").toString(), QStringLiteral("sitzung"));
+        QCOMPARE(filter->property("cursorPosition").toInt(), 3);
+        QVERIFY(filter->hasFocus());
+        for (const auto &c : cards) QVERIFY(c);
     }
 };
 

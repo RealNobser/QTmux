@@ -522,6 +522,7 @@ qt_add_qml_module(qtmux_app
         qml/overview/TaskList.qml
         qml/overview/TaskChecks.qml
         qml/overview/WaitingPanel.qml
+        qml/overview/ScrollKeeper.qml
         qml/overview/DashedFrame.qml
         qml/overview/Caret.qml
     SOURCES
@@ -565,6 +566,8 @@ target_sources(qtmux_app PRIVATE
     # QTMUX-168, Stufe 3: Aufbau für Übersicht und Dialog „Rolle und Zugehörigkeit“
     src/viewmodels/MembershipInfo.h
     src/viewmodels/RoleOverview.h
+    src/viewmodels/KeyedListModel.h
+    src/viewmodels/KeyedListModel.cpp
     src/viewmodels/RoleOverview.cpp
     src/viewmodels/SidebarModel.h
     src/viewmodels/SidebarModel.cpp

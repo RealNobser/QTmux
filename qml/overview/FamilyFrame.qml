@@ -15,6 +15,7 @@ Rectangle {
     // durch). Regel: Keine Datei unter qml/overview/ benennt den Typ einer Datei, die sie einbindet.
     required property var view
     required property int columns
+    readonly property bool keepsPlace: true   // ScrollKeeper
     readonly property bool collapsed: view.isCollapsed("family:" + family.id)
     readonly property var metas: family.sessions.filter(s => s.role === "meta-coordinator" && view.matchesInFamily(s, family))
     readonly property var atFamily: family.sessions.filter(s => s.role !== "meta-coordinator" && view.matchesInFamily(s, family))
@@ -213,7 +214,7 @@ Rectangle {
         // Nachbesserung P10: Befunde am Familienknoten (zwei Meta-Coordinatoren, Rolle am
         // falschen Platz), wie die Befunde an der Projektkarte.
         Repeater {
-            model: ff.collapsed ? [] : (ff.family.findings || [])
+            model: KeyedListModel { keys: ["kind", "text"]; items: ff.collapsed ? [] : (ff.family.findings || []) }
             delegate: Text {
                 required property var modelData
                 objectName: "familyFinding"
@@ -251,7 +252,7 @@ Rectangle {
                 y: metaRow.stacked ? 0 : parent.height - implicitHeight
                 spacing: 6
                 Repeater {
-                    model: ff.metas
+                    model: KeyedListModel { keys: ["uid"]; items: ff.metas }
                     delegate: OverviewCard {
                         required property var modelData
                         entry: modelData
@@ -286,7 +287,7 @@ Rectangle {
                         font.pixelSize: 11
                     }
                     Repeater {
-                        model: ff.atFamily
+                        model: KeyedListModel { keys: ["uid"]; items: ff.atFamily }
                         delegate: OverviewCard {
                             required property var modelData
                             entry: modelData
@@ -335,7 +336,7 @@ Rectangle {
             columnSpacing: 24
             rowSpacing: 24
             Repeater {
-                model: ff.projects
+                model: KeyedListModel { keys: ["id"]; items: ff.projects }
                 delegate: ProjectCard {
                     required property var modelData
                     project: modelData
@@ -349,7 +350,7 @@ Rectangle {
 
         // Eingeklappt: die Projekte als Kopfzeilen.
         Repeater {
-            model: ff.collapsed ? ff.projects : []
+            model: KeyedListModel { keys: ["id"]; items: ff.collapsed ? ff.projects : [] }
             delegate: Text {
                 required property var modelData
                 Layout.fillWidth: true

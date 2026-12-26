@@ -36,6 +36,7 @@
 
 #include "SceneStill.h"
 #include "SessionAlert.h"
+#include "KeyedListModel.h"
 
 class tst_sidebarqml : public QObject {
     Q_OBJECT
@@ -217,6 +218,7 @@ private slots:
 
     void initTestCase() {
         qtmux_test::applyWideFontIfAsked();
+        qmlRegisterType<qtmux::KeyedListModel>("QTmux", 1, 0, "KeyedListModel");   // für TaskChecks
         QVERIFY(m_dir.isValid());
         QVERIFY(QDir(m_dir.path()).mkpath(QStringLiteral("QTmux")));
         // Echte Bausteine, die die Leiste benutzt.
