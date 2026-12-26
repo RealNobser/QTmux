@@ -751,9 +751,15 @@ QString &dataDirOverride()
     static QString dir;
     return dir;
 }
+safefile::Reader &historyReader()
+{
+    static safefile::Reader reader = safefile::read;
+    return reader;
+}
 } // namespace
 
 void SessionModel::setDataDirOverride(const QString &dir) { dataDirOverride() = dir; }
+void SessionModel::setHistoryReaderForTest(const safefile::Reader &reader) { historyReader() = reader ? reader : safefile::Reader(safefile::read); }
 
 QString SessionModel::historyDir() const {
     if (!dataDirOverride().isEmpty())
@@ -767,34 +773,12 @@ QString SessionModel::historyDir() const {
 // Gui-frei in core/HistoryDump.h — dort ist sie ohne QSettings und ohne echte Sessions
 // testbar (test_restorehistory).
 
-void SessionModel::saveHistory() const {
-    const QString dir = historyDir();
-    QDir().mkpath(dir);
-    for (int i = 0; i < m_sessions.size(); ++i) {
-        Session *s = m_sessions.at(i);
-        if (s && s->hasPendingHistory()) continue;   // QTMUX-130, Begründung in saveHistoryFor
-        const QByteArray dump = s && s->screen() ? s->screen()->serializeAnsi() : QByteArray();
-        const QString path = dir + QStringLiteral("/%1.ans").arg(i);
-        if (dump.isEmpty()) { QFile::remove(path); continue; }
-        QFile f(path);
-        if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-            f.write(historydump::header(s->cols()));
-            f.write(dump);
-            f.close();
-        }
-    }
-    // Überzählige Dumps einer früher längeren Sitzungsliste entfernen.
-    for (int i = m_sessions.size(); ; ++i) {
-        const QString path = dir + QStringLiteral("/%1.ans").arg(i);
-        if (!QFile::exists(path)) break;
-        QFile::remove(path);
-    }
-}
+QString SessionModel::historyPath(int key) const { return historyDir() + QStringLiteral("/%1.ans").arg(key); }
 
 void SessionModel::shutdownAll() {
     // Scrollback wird im Window-Modell (QTMUX-83, Stufe 3) von QML VOR shutdownAll über
     // saveHistoryFor(row, paneId) gesichert (nach paneId statt Zeilenindex) — daher hier
-    // KEIN index-basiertes saveHistory() mehr (das überschriebe die paneId-Dumps).
+    // kein Speichern nach Zeilenindex (das überschriebe die paneId-Dumps).
     // Nur Prozesse beenden (keine Modelländerung) — wird beim App-Quit aufgerufen.
     // m_shuttingDown verhindert, dass die dabei ausgelösten Closed-Signale die
     // (zuvor von saveState gesicherte) Session-Liste per Auto-Remove leeren.
@@ -1062,20 +1046,25 @@ int SessionModel::restorePrediction(int row, int mode, bool restoreAgents) const
 QVariantMap SessionModel::restoreReport(int mode, bool restoreAgents) const {
     RestoreTally tally;
     QVariantList items;
-    int affected = 0;
+    int affected = 0, unread = 0;
+    const QList<int> unreadIds = m_historyUnread.values();
     for (int row = 0; row < m_sessions.size(); ++row) {
         const Session *s = m_sessions.at(row);
         const RestoreOutcome o = restoreOutcomeFromInt(s->restoreOutcome());
         const bool hasPrediction = s->restorePredicted() >= 0;
         const RestoreOutcome predicted = restoreOutcomeFromInt(s->restorePredicted());
         tally.add(o, hasPrediction, predicted);
-        if (!countsInReport(o) || isExact(o)) continue;
-        const bool stillOpen =
-            !isExact(restoreOutcomeFromInt(restorePrediction(row, mode, restoreAgents)));
+        const bool noHistory = unreadIds.contains(s->id());
+        if (noHistory) ++unread;
+        const bool agentNotExact = countsInReport(o) && !isExact(o);
+        if (!agentNotExact && !noHistory) continue;
+        const bool stillOpen = agentNotExact
+            && !isExact(restoreOutcomeFromInt(restorePrediction(row, mode, restoreAgents)));
         if (stillOpen) ++affected;
         items.append(QVariantMap{{QStringLiteral("sessionId"), s->id()},
                                  {QStringLiteral("title"), s->title()},
-                                 {QStringLiteral("outcome"), static_cast<int>(o)},
+                                 {QStringLiteral("outcome"), static_cast<int>(agentNotExact ? o : RestoreOutcome::NoAgent)},
+                                 {QStringLiteral("historyUnread"), noHistory},
                                  {QStringLiteral("surprise"), isSurprise(o, hasPrediction, predicted)},
                                  {QStringLiteral("stillOpen"), stillOpen}});
     }
@@ -1085,6 +1074,7 @@ QVariantMap SessionModel::restoreReport(int mode, bool restoreAgents) const {
             {QStringLiteral("surprises"), tally.surprises},
             {QStringLiteral("showsNotice"), tally.showsNotice()},
             {QStringLiteral("affected"), affected},
+            {QStringLiteral("historyUnread"), unread},
             {QStringLiteral("items"), items}};
 }
 
@@ -1127,9 +1117,8 @@ void SessionModel::setAgentSessionRef(int row, const QString &sessionRef) {
 }
 
 void SessionModel::saveHistoryFor(int row, int key) const {
-    if (row < 0 || row >= m_sessions.size()) return;
-    const QString dir = historyDir();
-    QDir().mkpath(dir);
+    if (row < 0 || row >= m_sessions.size() || m_historyUnread.contains(key)) return;
+    QDir().mkpath(historyDir());
     Session *s = m_sessions.at(row);
     // ⚠️ QTMUX-130: Steht der wiederhergestellte Verlauf noch aus (Pane nie vermessen,
     // App sofort wieder beendet), ist der Bildschirm leer — Speichern hiesse hier, die
@@ -1137,7 +1126,7 @@ void SessionModel::saveHistoryFor(int row, int key) const {
     // heisst: der Stand auf der Platte gilt unveraendert weiter.
     if (s && s->hasPendingHistory()) return;
     const QByteArray dump = s && s->screen() ? s->screen()->serializeAnsi() : QByteArray();
-    const QString path = dir + QStringLiteral("/%1.ans").arg(key);
+    const QString path = historyPath(key);
     if (dump.isEmpty()) { QFile::remove(path); return; }
     QFile f(path);
     if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -1147,12 +1136,15 @@ void SessionModel::saveHistoryFor(int row, int key) const {
     }
 }
 
-void SessionModel::loadHistoryFor(int row, int key) const {
+void SessionModel::loadHistoryFor(int row, int key) {
     if (row < 0 || row >= m_sessions.size()) return;
-    const QString path = historyDir() + QStringLiteral("/%1.ans").arg(key);
+    const QString path = historyPath(key);
     // Gedeckelt lesen — Begründung wie oben in der Wiederherstellung.
-    const auto rd = safefile::read(path, safefile::limits::kHistoryDump);
+    const auto rd = safefile::readWaiting(path, safefile::limits::kHistoryDump, historyReader(), &m_historyWaitMs);
     if (!rd.ok) {
+        // Da, aber nicht zu lesen: Den Stand auf der Platte ersetzt hier nichts Besseres.
+        const QFileInfo there(path);
+        if (there.exists() || there.isSymLink()) m_historyUnread.insert(key, m_sessions.at(row)->id());
         // Kein Dump (nie gespeichert, gelöscht, unlesbar): Die Shell ist trotzdem
         // frisch — der Ehrlichkeits-Marker gehört auch hierhin, nur ohne Zeit.
         m_sessions.at(row)->markRestored();
@@ -1242,7 +1234,7 @@ void SessionModel::pruneHistoryExcept(const QList<int> &keys) const {
     for (const QString &f : files) {
         bool ok = false;
         const int n = f.left(f.size() - 4).toInt(&ok);   // "<n>.ans" -> n
-        if (ok && !keys.contains(n)) QFile::remove(d.filePath(f));
+        if (ok && !keys.contains(n) && !m_historyUnread.contains(n)) QFile::remove(d.filePath(f));
     }
 }
 

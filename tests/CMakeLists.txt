@@ -1538,6 +1538,15 @@ if(WIN32)
     set_target_properties(test_startlock PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# QTMUX-238: Verlaufsdateien, die beim Start nicht zu lesen sind. Am Modell und am echten Main.qml.
+qt_add_executable(test_historykept tst_historykept.cpp UnseenMain.h)
+target_link_libraries(test_historykept PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+add_test(NAME test_historykept COMMAND test_historykept)
+set_tests_properties(test_historykept PROPERTIES TIMEOUT 120 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    set_target_properties(test_historykept PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
 # Das wirkliche native Menü (QTMUX-225), gelesen aus NSApp.mainMenu, am echten Main.qml. Braucht das Plugin cocoa; das
 # Hauptfenster bleibt dabei unsichtbar, und der Prozess bekommt kein Dock-Symbol und nicht den Fokus.
 if(APPLE)

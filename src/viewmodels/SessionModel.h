@@ -10,6 +10,7 @@
 #include <functional>
 
 #include "AgentModelSource.h"
+#include "SafeFileRead.h"
 #include "SessionAlert.h"
 #include "SleepInhibitor.h"   // Mitglied, daher vollständige Definition nötig
 
@@ -207,11 +208,14 @@ public:
     /// Window-Baums). Das Arbeitsverzeichnis wird bei Shells LIVE abgefragt.
     Q_INVOKABLE QVariantMap sessionConfig(int row) const;
     /// Schreibt den farbgetreuen Scrollback der Session in <historyDir>/<key>.ans.
-    /// `key` = paneId (stabil über Neustarts) statt des flüchtigen Save-Index.
+    /// `key` = paneId (stabil über Neustarts) statt des flüchtigen Save-Index. Tut nichts, wenn
+    /// `loadHistoryFor` diese Datei nicht lesen konnte.
     Q_INVOKABLE void saveHistoryFor(int row, int key) const;
     /// Liest <historyDir>/<key>.ans und speist ihn in den Screen ein (vor erster
-    /// Backend-Ausgabe aufrufen, damit er als Scrollback nach oben rollt).
-    Q_INVOKABLE void loadHistoryFor(int row, int key) const;
+    /// Backend-Ausgabe aufrufen, damit er als Scrollback nach oben rollt). Auf gesperrte Dateien
+    /// wartet es, für alle zusammen höchstens `safefile::kBusyWaitMs`. Lässt sich eine vorhandene
+    /// Datei nicht lesen, gleich warum, fasst dieser Lauf sie nicht mehr an (QTMUX-238).
+    Q_INVOKABLE void loadHistoryFor(int row, int key);
     /// Ehrlichkeits-Marker ohne Verlaufs-Dump (RestoreMode::WithoutHistory) —
     /// Begründung an Session::markRestored.
     Q_INVOKABLE void markRestored(int row) const;
@@ -227,7 +231,7 @@ public:
     /// NICHT. Liefert false ohne gültige Session/Screen.
     Q_INVOKABLE bool resetInputModes(int row) const;
     /// Entfernt alle <historyDir>/<n>.ans, deren n NICHT in `keys` (den aktuellen
-    /// paneIds) liegt — räumt Dumps geschlossener Panes weg.
+    /// paneIds) liegt — räumt Dumps geschlossener Panes weg. Nicht gelesene bleiben liegen.
     Q_INVOKABLE void pruneHistoryExcept(const QList<int> &keys) const;
 
     // --- Agenten-Wiederherstellung (QTMUX-85) -------------------------------
@@ -289,6 +293,8 @@ public:
     /// je nicht exakt zurückgekommenem Agenten {sessionId, title, outcome, surprise}.
     /// `affected` zählt davon die, die auch JETZT nicht exakt wiederherstellbar wären
     /// (für die Statusleiste; `mode`/`restoreAgents` wie bei restorePrediction).
+    /// `historyUnread` zählt die offenen Sitzungen, deren früherer Verlauf sich nicht lesen ließ;
+    /// auch sie stehen in `items` (`historyUnread` true, ohne Agent `outcome` 0).
     Q_INVOKABLE QVariantMap restoreReport(int mode, bool restoreAgents) const;
     /// Zugehörigkeit der Sitzung `sessionId` im Aufbau (QTMUX-167, Tranche 6; nur lesen, für
     /// Flyout und Toast): {projectId, projectName, familyName, role, roleName}; leer, wenn die
@@ -366,6 +372,8 @@ public:
     /// damit ein Probelauf unter ~/Library (bzw. AppData) nichts hinterlässt. Vor dem
     /// Laden des QML setzen; leer = Datenordner des Profils.
     static void setDataDirOverride(const QString &dir);
+    /// Test-Naht: liest die Verlaufsdateien (leer = `safefile::read`). Vor dem Laden des QML setzen.
+    static void setHistoryReaderForTest(const safefile::Reader &reader);
 
     // --- Ruhezustand verhindern (QTMUX-89) ---------------------------------------
     /// Anwender-Schalter, **Vorgabe AUS**. Ist er an, hält QTmux das System wach,
@@ -414,9 +422,10 @@ private:
     /// Verzeichnis für die farbgetreuen Scrollback-Dumps (per Profil getrennt über den
     /// App-Namen). Session-Restore Stufe 2 (QTMUX-81).
     QString historyDir() const;
-    /// Beim App-Quit je Session den ANSI-Verlauf (Scrollback+Screen) in <historyDir>/<i>.ans
-    /// schreiben; überzählige Dateien einer früheren, längeren Liste werden entfernt.
-    void saveHistory() const;
+    QString historyPath(int key) const;
+    /// Verlaufsdateien, die dieser Lauf vorfand und nicht lesen konnte: Bereich → Sitzung.
+    QHash<int, int> m_historyUnread;
+    int m_historyWaitMs = safefile::kBusyWaitMs;   ///< was vom Warten auf gesperrte noch übrig ist
 
     /// Persistierbare Beschreibung einer Session (Inhalt ist nicht wiederherstellbar).
     struct SessionConfig {

@@ -1,7 +1,7 @@
 #include "SafeFileRead.h"
 
 #include <QCoreApplication>
-#include <QDeadlineTimer>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QThread>
@@ -84,14 +84,18 @@ Result read(const QString &path, qint64 maxBytes)
     return r;
 }
 
-Result readWaiting(const QString &path, qint64 maxBytes, const Reader &reader)
+Result readWaiting(const QString &path, qint64 maxBytes, const Reader &reader, int *leftMs)
 {
-    const QDeadlineTimer end(kBusyWaitMs);
     Result r = reader(path, maxBytes);
-    while (r.busy && !end.hasExpired()) {
+    if (!r.busy) return r;   // Lesen allein kostet nichts von der Wartezeit
+    const int most = leftMs ? *leftMs : kBusyWaitMs;
+    QElapsedTimer waited;
+    waited.start();
+    while (r.busy && waited.elapsed() < most) {
         QThread::msleep(10);
         r = reader(path, maxBytes);
     }
+    if (leftMs) *leftMs = int(qMax<qint64>(0, most - waited.elapsed()));
     return r;
 }
 

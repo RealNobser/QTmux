@@ -8,11 +8,12 @@ import QTmux
 // Agenten auf, die nicht exakt zurück sind; ein Klick auf einen Eintrag öffnet sein
 // Terminal. Die Zahlen und Einträge kommen fertig aus `SessionModel::restoreReport`
 // (Regeln: core/RestoreReport.h) — hier wird nur gezeichnet und getextet.
-// Gezählt werden Agenten, nicht Sitzungen ohne Agent (Entscheid 8).
+// Gezählt werden Agenten, nicht Sitzungen ohne Agent (Entscheid 8). Daneben stehen Terminals, deren früherer Verlauf
+// sich nicht lesen ließ (QTMUX-238), gleich ob mit Agent.
 Rectangle {
     id: root
 
-    /// Der Bericht: {agents, exact, notExact, items:[{sessionId, title, outcome}]}.
+    /// Der Bericht: {agents, exact, notExact, items:[{sessionId, title, outcome, historyUnread}], historyUnread}.
     property var report: ({})
     /// Der Lauf davor endete hart; `savedAtText` nennt, von wann der Stand ist (leer =
     /// unbekannt).
@@ -25,6 +26,10 @@ Rectangle {
         root.savedAtText.length > 0
             ? qsTr("Nicht sauber beendet. Stand von %1 wiederhergestellt; der Verlauf im Terminal kann älter sein.").arg(root.savedAtText)
             : qsTr("Nicht sauber beendet. Der Verlauf im Terminal kann älter sein.")
+    readonly property int unread: root.report.historyUnread || 0
+    readonly property string unreadText: root.unread === 0 ? ""
+        : root.unread === 1 ? qsTr("Bei einem Terminal ließ sich der frühere Verlauf nicht lesen; er bleibt gespeichert.")
+        : qsTr("Bei %1 Terminals ließ sich der frühere Verlauf nicht lesen; er bleibt gespeichert.").arg(root.unread)
     /// Gruppe je Sitzung für die zweite Zeile eines Eintrags (leer = keine).
     property var groupOf: function(sessionId) { return "" }
     /// Schrift der Nummern (die Terminalschrift, wie in Seitenleiste und Statusleiste).
@@ -53,6 +58,13 @@ Rectangle {
         return ""
     }
 
+    function reasonOf(item) {
+        const out = [root.reasonText(item.outcome)]
+        if (item.historyUnread === true)
+            out.push(qsTr("Der frühere Verlauf ließ sich nicht lesen. Beim nächsten Start versucht QTmux es wieder; was bis dahin im Terminal steht, wird nicht gespeichert."))
+        return out.filter(s => s.length > 0).join(" ")
+    }
+
     implicitHeight: 36
     color: Theme.bgSidebar
     Accessible.role: Accessible.AlertMessage
@@ -78,11 +90,11 @@ Rectangle {
         Text {
             textFormat: Text.PlainText
             id: summary
-            text: !root.hardEnd ? root.countText
-                // Die Zahl zuerst: Sie ist der Teil, zu dem es etwas zu tun gibt; wird die
-                // Zeile zu lang, fällt das Ende weg (der Tooltip zeigt alles).
-                : (root.report.notExact || 0) > 0 ? root.countText + " " + root.hardEndText
-                : root.hardEndText
+            objectName: "restoreSummary"
+            // Die Zahl zuerst: Sie ist der Teil, zu dem es etwas zu tun gibt; wird die
+            // Zeile zu lang, fällt das Ende weg (der Tooltip zeigt alles).
+            text: [(root.report.notExact || 0) > 0 || (!root.hardEnd && root.unread === 0) ? root.countText : "",
+                   root.unreadText, root.hardEnd ? root.hardEndText : ""].filter(s => s.length > 0).join(" ")
             color: Theme.textBright
             font.pixelSize: 12
             elide: Text.ElideRight
@@ -94,7 +106,7 @@ Rectangle {
         Text {
             id: link
             text: qsTr("Welche?")
-            visible: (root.report.notExact || 0) > 0
+            visible: (root.report.notExact || 0) + root.unread > 0
             color: Theme.accent
             font.pixelSize: 12
             font.underline: linkHover.hovered || link.activeFocus
@@ -125,6 +137,8 @@ Rectangle {
         x: Math.max(8, Math.min(link.x, root.width - width - 8))
         y: root.height + 2
         width: Math.min(440, root.width - 16)
+        // Viele Einträge rollen, statt unten aus dem Fenster zu laufen.
+        height: Math.min(implicitHeight, Math.max(120, (root.Window.height || 600) - (visible ? root.mapToItem(null, 0, 0).y : 0) - root.height - 12))
         padding: 10
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
         background: AppPopupBg { DialogFocusGuard { popup: list } }
@@ -144,69 +158,74 @@ Rectangle {
                 font.bold: true
                 Layout.fillWidth: true
             }
-            Repeater {
-                id: entries
-                model: root.report.items || []
-                delegate: Rectangle {
-                    id: entry
-                    required property var modelData
-                    required property int index
-                    readonly property string group: root.groupOf(modelData.sessionId)
-                    Layout.fillWidth: true
-                    implicitHeight: entryCol.implicitHeight + 10
-                    radius: 6
-                    color: (entryHover.hovered || entry.activeFocus) ? Theme.sidebarHover : "transparent"
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.Button
-                    Accessible.name: modelData.title + " #" + modelData.sessionId
-                    Keys.onReturnPressed: { list.close(); root.sessionChosen(modelData.sessionId) }
-                    Keys.onEnterPressed: { list.close(); root.sessionChosen(modelData.sessionId) }
-                    Keys.onDownPressed: { const n = entries.itemAt(index + 1); if (n) n.forceActiveFocus() }
-                    Keys.onUpPressed: { const p = entries.itemAt(index - 1); if (p) p.forceActiveFocus() }
-                    ColumnLayout {
-                        id: entryCol
-                        anchors.left: parent.left; anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: 8; anchors.rightMargin: 8
-                        spacing: 2
-                        RowLayout {
-                            spacing: 6
-                            Text {
-                                textFormat: Text.PlainText   // Titel kommen von Programmen
-                                text: entry.modelData.title
-                                color: Theme.textBright
-                                font.pixelSize: 12
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
+            DialogBody {
+                spacing: 6
+                Repeater {
+                    id: entries
+                    model: root.report.items || []
+                    delegate: Rectangle {
+                        id: entry
+                        objectName: "restoreEntry" + index
+                        required property var modelData
+                        required property int index
+                        readonly property string group: root.groupOf(modelData.sessionId)
+                        Layout.fillWidth: true
+                        implicitHeight: entryCol.implicitHeight + 10
+                        radius: 6
+                        color: (entryHover.hovered || entry.activeFocus) ? Theme.sidebarHover : "transparent"
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: modelData.title + " #" + modelData.sessionId
+                        Keys.onReturnPressed: { list.close(); root.sessionChosen(modelData.sessionId) }
+                        Keys.onEnterPressed: { list.close(); root.sessionChosen(modelData.sessionId) }
+                        Keys.onDownPressed: { const n = entries.itemAt(index + 1); if (n) n.forceActiveFocus() }
+                        Keys.onUpPressed: { const p = entries.itemAt(index - 1); if (p) p.forceActiveFocus() }
+                        ColumnLayout {
+                            id: entryCol
+                            anchors.left: parent.left; anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.leftMargin: 8; anchors.rightMargin: 8
+                            spacing: 2
+                            RowLayout {
+                                spacing: 6
+                                Text {
+                                    textFormat: Text.PlainText   // Titel kommen von Programmen
+                                    text: entry.modelData.title
+                                    color: Theme.textBright
+                                    font.pixelSize: 12
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+                                Text {
+                                    visible: entry.group.length > 0
+                                    textFormat: Text.PlainText
+                                    text: entry.group
+                                    color: Theme.textDim
+                                    font.pixelSize: 11
+                                    elide: Text.ElideRight
+                                    Layout.maximumWidth: 140
+                                }
+                                Text {
+                                    textFormat: Text.PlainText
+                                    text: "#" + entry.modelData.sessionId
+                                    color: Theme.textDim
+                                    font.pixelSize: 10
+                                    font.family: root.monoFamily
+                                }
                             }
                             Text {
-                                visible: entry.group.length > 0
                                 textFormat: Text.PlainText
-                                text: entry.group
+                                objectName: "restoreReason" + entry.index
+                                text: root.reasonOf(entry.modelData)
                                 color: Theme.textDim
                                 font.pixelSize: 11
-                                elide: Text.ElideRight
-                                Layout.maximumWidth: 140
-                            }
-                            Text {
-                                textFormat: Text.PlainText
-                                text: "#" + entry.modelData.sessionId
-                                color: Theme.textDim
-                                font.pixelSize: 10
-                                font.family: root.monoFamily
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
                             }
                         }
-                        Text {
-                            textFormat: Text.PlainText
-                            text: root.reasonText(entry.modelData.outcome)
-                            color: Theme.textDim
-                            font.pixelSize: 11
-                            wrapMode: Text.WordWrap
-                            Layout.fillWidth: true
-                        }
+                        HoverHandler { id: entryHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: { list.close(); root.sessionChosen(entry.modelData.sessionId) } }
                     }
-                    HoverHandler { id: entryHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: { list.close(); root.sessionChosen(entry.modelData.sessionId) } }
                 }
             }
             Rectangle {
@@ -216,6 +235,7 @@ Rectangle {
             }
             Text {
                 textFormat: Text.PlainText
+                objectName: "restoreFoot"
                 // Nur das Belegte (Entscheid 7).
                 text: (root.report.exact || 0) > 0
                       ? qsTr("Klicken öffnet das Terminal. Alle übrigen Agenten haben ihr Gespräch zurück.")

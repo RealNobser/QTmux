@@ -1757,10 +1757,11 @@ ApplicationWindow {
     // --- Wiederherstellungsbericht (QTMUX-166, Entwurf Tafel 6) -----------------------
     // Zahlen und Einträge kommen aus sessions.restoreReport (Regeln: core/RestoreReport.h).
     // Die Hinweiszeile erscheint nur, wenn etwas anders kam, als vor dem Beenden angezeigt
-    // war; sie verschwindet mit × oder 15 s nach der ersten Eingabe. Der Zähler in der
+    // war oder sich ein früherer Verlauf nicht lesen ließ (QTMUX-238); sie verschwindet mit × oder 15 s nach der ersten Eingabe. Der Zähler in der
     // Statusleiste steht unabhängig davon, solange eine Sitzung betroffen ist; ein Klick
     // darauf holt die Zeile mit offener Liste zurück.
     property var restoreReport: ({})
+    readonly property int restoreEntries: (restoreReport.notExact || 0) + (restoreReport.historyUnread || 0)
     property bool restoreNoticeDismissed: false
     property bool restoreNoticeForced: false
     // Der Lauf davor endete hart (kein sauberes Beenden): eigener Anlass für die Zeile.
@@ -1770,10 +1771,11 @@ ApplicationWindow {
         !window._starting
         && (((restoreReport.notExact || 0) > 0
              && (restoreNoticeForced || (restoreReport.showsNotice === true && !restoreNoticeDismissed)))
+            || ((restoreReport.historyUnread || 0) > 0 && (restoreNoticeForced || !restoreNoticeDismissed))
             || (restoreHardEnd && !restoreNoticeDismissed))
     function refreshRestoreReport() {
         window.restoreReport = sessions.restoreReport(window.resumeAgentMode, window.restoreAgents)
-        if ((window.restoreReport.notExact || 0) === 0) window.restoreNoticeForced = false
+        if (window.restoreEntries === 0) window.restoreNoticeForced = false
     }
     function dismissRestoreNotice() {
         window.restoreNoticeDismissed = true
@@ -1783,7 +1785,7 @@ ApplicationWindow {
     // Den Bericht (wieder) zeigen: Zähler der Statusleiste und Befehlspalette — die
     // Palette ist der Tastaturweg, weil Tab im Terminal landet.
     function showRestoreReport() {
-        const n = window.restoreReport.notExact || 0
+        const n = window.restoreEntries
         if (n === 0 && !window.restoreHardEnd) {
             window.notifyToast(qsTr("Nichts zu berichten: Alle Agenten sind exakt zurück."))
             return

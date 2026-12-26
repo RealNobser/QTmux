@@ -72,7 +72,8 @@ inline constexpr int kBusyWaitMs = 500;
 using Reader = std::function<Result(const QString &, qint64)>;
 /// Wie `read`, versucht es aber erneut, solange ein anderer Prozess die Datei gesperrt hält (`busy`), höchstens
 /// `kBusyWaitMs` lang. Jeder andere Fehler kommt sofort zurück. Blockiert den Aufrufer; für Dateien, deren Inhalt
-/// sonst bis zum nächsten Start fehlt. `reader` nur für Tests.
-[[nodiscard]] Result readWaiting(const QString &path, qint64 maxBytes, const Reader &reader = read);
+/// sonst bis zum nächsten Start fehlt. `reader` nur für Tests. `leftMs`: gemeinsame Wartezeit für mehrere Dateien. Statt
+/// `kBusyWaitMs` gilt, was darin noch übrig ist, und das Gewartete geht davon ab.
+[[nodiscard]] Result readWaiting(const QString &path, qint64 maxBytes, const Reader &reader = read, int *leftMs = nullptr);
 
 }  // namespace qtmux::safefile
