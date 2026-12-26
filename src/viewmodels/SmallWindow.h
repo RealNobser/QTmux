@@ -81,7 +81,7 @@ protected:
 /// (Update-Hinweis da), hintClosable, hintTextFull, hintTextShort (gemessen); dazu freiwillig jedes
 /// Maß aus `barplan::HeaderMetrics` unter seinem Namen.
 /// `plan`: step, need, shows {ssh, serial, connections, vault, closeSession, splitH, splitV,
-/// broadcast, design, mcp, about: bool}, more, dot („none“ | „accent“ | „warn“), mcpLabel,
+/// broadcast, overview, design, mcp, about: bool}, more, dot („none“ | „accent“ | „warn“), mcpLabel,
 /// searchAsButton, searchWidth, searchShortText, hint („none“ | „full“ | „short“ | „icon“), hintWidth.
 class HeaderBarPlan : public BarPlanBase {
     Q_OBJECT

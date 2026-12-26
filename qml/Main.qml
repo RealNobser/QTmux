@@ -3108,7 +3108,7 @@ ApplicationWindow {
             // Unter macOS stehen beide im Programm-Menü statt hier: Qt erkennt sie am Text
             // (QQuickNativeMenuItem setzt TextHeuristicRole, qcocoamenuitem.mm vergleicht). Das gilt für
             // jeden Eintrag dieser Leiste, dessen Text so beginnt wie eines der Wörter dort. Gewollt sind nur
-            // Einstellungen, Beenden, Über und die vier Einträge zum Bearbeiten; Wächter: test_menuroles.
+            // Einstellungen, Beenden, Über und die drei Einträge zum Bearbeiten; Wächter: test_menuroles.
             ShortcutMenuItem { action: actSettings; icon.source: window.icon("gear"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
             ShortcutMenuItem { action: actQuit }
         }
