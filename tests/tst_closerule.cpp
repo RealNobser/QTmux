@@ -254,7 +254,7 @@ private slots:
                 program.clear();
                 return workOf(s.closeFacts(&program)) == want && (name.isEmpty() || program == name);
             }, 10000);
-            if (!ok) qInfo() << "gemessen" << int(workOf(s.closeFacts())) << program;
+            if (!ok) qInfo().noquote() << "gemessen" << int(workOf(s.closeFacts())) << program << "\nBildschirm:\n" + s.screenText();
             return ok;
         };
         Session shell;
@@ -277,10 +277,14 @@ private slots:
         QCOMPARE(workOf(shell.closeFacts()), Work::Busy);
         shell.screen()->inputWrite("\x1b]133;D;0\x07");
         QCOMPARE(workOf(shell.closeFacts()), Work::Idle);
-        shell.write(QByteArray(1, 3));
-        // Ein Skript heißt im Vordergrund selbst `sh` und ist doch kein wartender Prompt.
-        shell.write("sh " + script.fileName().toUtf8() + "\r");
-        QVERIFY(becomes(shell, Work::Busy));
+
+        // Ein Skript heißt im Vordergrund selbst `sh` und ist doch kein wartender Prompt. In einer eigenen Sitzung: Ein
+        // Kommando gleich nach Strg+C an die Schleife oben verliert unter Linux (dash) sein erstes Zeichen an `read`.
+        Session scripted;
+        QVERIFY(open(scripted, QStringLiteral("/bin/sh")));
+        QVERIFY(becomes(scripted, Work::Idle));
+        scripted.write("sh " + script.fileName().toUtf8() + "\r");
+        QVERIFY(becomes(scripted, Work::Busy));
 
         // Das Programm der Sitzung selbst ist keine Shell am Prompt.
         for (const QString &program : {QStringLiteral("/bin/sleep 30"), QStringLiteral("/bin/sh ") + script.fileName(),
