@@ -51,7 +51,7 @@ Right-click a tile to open its menu.
   the sign by which an agent shows whether it is working stays visible.
 - **Open working directory** shows the folder in the file manager, **Copy path** puts it on the clipboard.
 - **Waiting messages …** and **Release input** belong to the [queue](agents.md).
-- **Close Window** ends all sessions in it.
+- **Close Window** ends all sessions in it; QTmux [asks first](#closing).
 
 ![Renaming a window](../images/windows/rename-en.png)
 
@@ -78,6 +78,26 @@ panes, grab one by the six dots on the left of its header and drop it on the oth
 
 **Session › Close Session** (⌘W / Ctrl+W) closes the active pane, or the whole window if it is the last
 pane. Closing the last window quits QTmux.
+
+## Closing
+
+Before a window, a pane or a session closes, QTmux asks and names every session that ends with it: the
+agent or program in it, the role and an open task.
+
+![Question before closing](../images/windows/close-ask-en.png)
+
+Enter and Esc cancel. If something changes while the question is open, it shows the new state and asks you
+to check the list again.
+
+Choose how often QTmux asks under **Settings › General › Ask before closing**:
+
+- **Always** is the default.
+- **Only if something is running** asks for an agent, a running program, an open connection and an open
+  task, and when QTmux cannot tell. On Windows that is always the case. A program started in the background
+  (`command &`) does not count as running.
+- **Never** closes at once.
+
+When an agent closes a session over MCP, QTmux does not ask.
 
 ## Switching between windows
 

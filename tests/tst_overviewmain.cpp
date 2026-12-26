@@ -502,6 +502,7 @@ private slots:
         {
             QSettings s;
             s.setValue(QStringLiteral("window/confirmQuit"), false);
+            s.setValue(QStringLiteral("window/confirmClose"), 2);   // die Rückfrage prüft tst_closeask.cpp
             s.setValue(QStringLiteral("window/width"), 300);    // ein Stand ohne Mindestgröße
             s.setValue(QStringLiteral("window/height"), 200);
             s.setValue(QStringLiteral("window/restoreSessionMode"), 0);
@@ -3603,7 +3604,7 @@ private slots:
                 QStringLiteral("updateDialog"), QStringLiteral("proxyAuthDialog"), QStringLiteral("projectDialog"),
                 QStringLiteral("roleSetDialog"), QStringLiteral("roleDialog"), QStringLiteral("familyDialog"),
                 QStringLiteral("projectSettingsDialog"), QStringLiteral("decisionDialog"), QStringLiteral("taskCloseDialog"),
-                QStringLiteral("projectDeleteDialog")};
+                QStringLiteral("projectDeleteDialog"), QStringLiteral("closeAskDialog")};
     }
     // Kennung in Main.qml; was in eigenen Dateien steht (qml/bars/), trägt denselben Namen als objectName.
     QObject *byId(const QString &id) const

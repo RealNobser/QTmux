@@ -11,6 +11,7 @@
 #include "PromptQueue.h"
 #include "StallDetector.h"
 #include "AgentPresence.h"
+#include "CloseRule.h"
 #include <memory>
 
 #include "ITerminalBackend.h"
@@ -277,6 +278,10 @@ public:
     bool agentStateKnown() const { return m_agentStateKnown; }
     /// Wer hält das Terminal gerade? Nur für lokale Shells feststellbar.
     Foreground foreground() const;
+    /// Was mit dieser Sitzung endete, wenn man sie jetzt schließt (QTMUX-221); `openTask` weiß nur das
+    /// Auftragsbuch. Strenger als `foreground()`: Auch eine zweite Shell im Vordergrund zählt als Programm,
+    /// denn ein laufendes Skript heißt ebenso. `program`: Name des Vordergrundprogramms, falls messbar.
+    closerule::Facts closeFacts(QString *program = nullptr) const;
     /// Im Takt des Modells aufrufen: stellt fest, ob der vermerkte Agent noch läuft,
     /// und vergisst ihn, wenn die Shell zurück ist und er fort ist.
     void refreshAgentPresence();

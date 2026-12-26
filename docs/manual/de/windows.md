@@ -54,7 +54,7 @@ Ein Rechtsklick auf eine Kachel öffnet ihr Menü.
 - **Arbeitsverzeichnis öffnen** zeigt den Ordner im Dateimanager, **Pfad kopieren** legt ihn in die
   Zwischenablage.
 - **Wartende Nachrichten …** und **Eingabe freigeben** gehören zur [Warteschlange](agents.md).
-- **Fenster schließen** beendet alle Sessions darin.
+- **Fenster schließen** beendet alle Sessions darin; vorher [fragt QTmux nach](#schließen).
 
 ![Fenster umbenennen](../images/windows/rename-de.png)
 
@@ -83,6 +83,26 @@ los.
 
 **Session › Session schließen** (⌘W / Strg+W) schließt das aktive Pane, beim letzten Pane das ganze
 Fenster. Schließen Sie das letzte Fenster, beendet sich QTmux.
+
+## Schließen
+
+Bevor ein Fenster, ein Pane oder eine Session schließt, fragt QTmux nach und nennt jede Session, die
+dabei endet: den Agenten oder das Programm darin, die Rolle und einen offenen Auftrag.
+
+![Rückfrage vor dem Schließen](../images/windows/close-ask-de.png)
+
+Die Eingabetaste und Esc brechen ab. Ändert sich etwas, während die Rückfrage offen ist, zeigt sie den
+neuen Stand und bittet Sie, die Liste noch einmal zu prüfen.
+
+Wie oft QTmux fragt, wählen Sie unter **Einstellungen › Allgemein › Vor dem Schließen nachfragen**:
+
+- **Immer** ist die Vorgabe.
+- **Nur wenn etwas läuft** fragt bei einem Agenten, einem laufenden Programm, einer offenen Verbindung und
+  einem offenen Auftrag, und wenn QTmux es nicht feststellen kann. Unter Windows ist das immer so. Ein im
+  Hintergrund gestartetes Programm (`befehl &`) zählt nicht als laufend.
+- **Nie** schließt sofort.
+
+Schließt ein Agent über MCP eine Session, fragt QTmux nicht.
 
 ## Zwischen Fenstern wechseln
 

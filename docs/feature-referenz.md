@@ -631,6 +631,16 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   beim nächsten Start, läuft QTmux korrekt und ist trotzdem **unsichtbar**. Ein paar Pixel
   Überlappung reichen als Kriterium NICHT (ein Fenster, das mit 5 px am Rand klebt, ist
   genauso unbedienbar) — daher die 120-px-Schwelle.
+- **Rückfrage vor dem Schließen (QTMUX-221):** Jeder Weg des Menschen (× an Kachel und Pane, Menüs,
+  Kopfleiste, Kürzel, Palette) geht über `askCloseWindow`/`askClosePane` in `Main.qml`; die Handler der
+  MCP-Werkzeuge schließen weiter ohne Frage. Wächter: `test_closerule` sucht in `qml/` nach direkten
+  Aufrufen. `window/confirmClose`: 0 immer (Vorgabe, auch bei unbekanntem Wert), 1 nur wenn etwas läuft,
+  2 nie. Was „läuft“ heißt, entscheidet Gui-frei `closerule` (`src/core/CloseRule.h`) aus
+  `Session::closeFacts`: Agent, offene Verbindung, offener Auftrag oder ein anderes Programm im
+  Vordergrund des PTY als die gestartete Shell. Hintergrundjobs zählen nicht; ist der Vordergrund nicht
+  feststellbar (Windows), wird gefragt. `CloseAskDialog` merkt sich Kennungen, keine Zeilen, und liest
+  vor dem Schließen neu: Hat sich Wesentliches geändert, bleibt er offen und zeigt den neuen Stand.
+  Beim letzten Fenster fragt nur einer: die Beenden-Rückfrage, wenn sie an ist, sonst dieser Dialog.
 - **Beenden mit Rückfrage (QTMUX-41):** Dialog listet die offenen Sitzungen auf, bevor
   alles geschlossen wird; abschaltbar (`window/confirmQuit`, **Vorgabe an**; Einstellungen →
   **Allgemein**, Abschnitt „Fenster" — dazu Datei-Menü und Palette, QTMUX-46).

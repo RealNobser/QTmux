@@ -197,6 +197,7 @@ Item {
 
                     // Schließen-Knopf des Panes.
                     Rectangle {
+                        objectName: "paneClose"
                         anchors.right: parent.right
                         anchors.rightMargin: 2
                         anchors.verticalCenter: parent.verticalCenter
@@ -212,7 +213,7 @@ Item {
                             id: closeMA
                             anchors.fill: parent
                             hoverEnabled: true
-                            onClicked: { win.setActivePaneById(pane.paneId, paneTerm); win.closePane() }
+                            onClicked: { win.setActivePaneById(pane.paneId, paneTerm); win.askClosePane(pane.paneId) }
                         }
                     }
                 }

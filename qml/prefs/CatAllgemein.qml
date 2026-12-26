@@ -100,6 +100,24 @@ CatPage {
                 }
             }
             PrefRow {
+                title: qsTr("Vor dem Schließen nachfragen")
+                description: {
+                    switch (page.host.app.closeAskMode) {
+                    case 1: return qsTr("Fenster, Panes und Sessions: gefragt wird bei einem laufenden Agenten oder "
+                                      + "Programm, einer offenen Verbindung oder einem offenen Auftrag, und wenn QTmux es "
+                                      + "nicht feststellen kann (unter Windows immer).")
+                    case 2: return qsTr("Fenster, Panes und Sessions schließen sofort, samt allem, was darin läuft.")
+                    default: return qsTr("Fenster, Panes und Sessions: Die Rückfrage nennt, was darin läuft.")
+                    }
+                }
+                SegmentedControl {
+                    objectName: "confirmCloseChoice"
+                    model: [qsTr("Immer"), qsTr("Nur wenn etwas läuft"), qsTr("Nie")]
+                    currentIndex: page.host.app.closeAskMode
+                    onActivated: (i) => page.host.app.confirmClose = i
+                }
+            }
+            PrefRow {
                 title: qsTr("Quake-Modus")
                 description: Qt.platform.os === "osx"
                              ? qsTr("Globaler Hotkey Strg+^ blendet QTmux überall ein und aus.")

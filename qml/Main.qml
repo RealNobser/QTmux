@@ -572,6 +572,8 @@ ApplicationWindow {
     // die Abfrage grundsätzlich nicht), der Schalter betrifft also nur das Schreiben.
     property bool appClipboardWrite: true
     property bool confirmQuit: true         // Vor dem Beenden nachfragen (QTMUX-41)
+    property int confirmClose: 0            // Vor dem Schließen nachfragen: 0 immer · 1 nur wenn etwas läuft · 2 nie (QTMUX-221)
+    readonly property int closeAskMode: closeCheck.knownMode(confirmClose)   // Unbekanntes gilt als „immer“
     // Mausrad in einer Vollbild-App, die die Maus nicht greift: 0 = nur wenn die App es
     // per DECSET 1007 verlangt (Vorgabe), 1 = immer. Regeln in src/core/AltScroll.h.
     property int altScrollMode: 0
@@ -778,7 +780,65 @@ ApplicationWindow {
         return row
     }
     // „Session schließen" = aktives Pane schließen (beim letzten Pane das ganze Window).
-    function closeCurrent() { window.closePane() }
+    function closeCurrent() { window.askClosePane(window.activePaneId) }
+
+    // --- Schließen durch den Menschen (QTMUX-221) --------------------------
+    // 🔑 JEDER Weg des Menschen, der eine Sitzung schließt, geht über `askClose`; MCP ruft `closeWindowRow`
+    // und `closePane` wie bisher direkt. Ein Wächter (tst_closeask.cpp) meldet jede Stelle in qml/, die
+    // daran vorbeigeht. Gemerkt werden Kennungen, nie Zeilen: Bis zur Antwort kann sich alles verschieben.
+    function askCloseWindow(windowId) { askClose(windowId, -1) }
+    function askClosePane(paneId) {     // ein Pane des vorderen Fensters
+        const f = findLeaf(paneId)
+        if (f) askClose(window.activeWindowId, f.leaf.sessionId)
+    }
+    // Was schlösse jetzt? `sid` < 0 meint das ganze Fenster; ein Pane, das allein darin steht, nimmt es mit.
+    // null: Es gibt das Ziel nicht mehr.
+    function closeTarget(windowId, sid) {
+        const w = windows.windowById(windowId)
+        if (!w) return null
+        const ids = w.sessionIds()
+        if (sid >= 0 && ids.indexOf(sid) < 0) return null
+        const whole = sid < 0 || ids.length <= 1
+        return { sids: whole ? ids : [sid], whole: whole, last: whole && windows.count <= 1 }
+    }
+    function askClose(windowId, sid) {
+        if (closeAskDialog.visible || quitConfirmDialog.visible) return
+        const t = closeTarget(windowId, sid)
+        if (!t) return
+        // Das letzte Fenster beendet QTmux. Fragt schon das Beenden, fragt nur es.
+        if (t.last && window.confirmQuit) { window.requestQuit(); return }
+        if (!closeCheck.mustAsk(window.confirmClose, t.sids)) { closeNow(windowId, sid); return }
+        if (t.last && window.draftHoldsWindow()) return
+        closeAskDialog.openFor(windowId, sid)
+    }
+    // Ohne weitere Rückfrage. Auch das letzte Fenster: Zugestimmt hat der Mensch dann schon dem Beenden.
+    function closeNow(windowId, sid) {
+        const t = closeTarget(windowId, sid)
+        if (!t) return
+        if (t.last) {
+            if (window.draftHoldsWindow()) return
+            window.quitConfirmed = true
+            window.close()
+        } else if (t.whole) {
+            window.closeWindowRow(windows.rowForId(windowId))
+        } else if (windowId === window.activeWindowId) {
+            forEachLeaf(window.layout, function(l) { if (l.sessionId === sid) window.activePaneId = l.paneId })
+            window.closePane()
+        } else {
+            const r = window.rowForSessionId(sid)
+            if (r >= 0) sessions.closeSession(r)
+        }
+    }
+    CloseCheck { id: closeCheck; sessions: sessions; board: taskBoard }
+    CloseAskDialog {
+        id: closeAskDialog
+        check: closeCheck
+        targetOf: window.closeTarget
+        revision: window.sessionsRevision + "/" + window.windowsRevision
+        onConfirmed: (windowId, sid) => window.closeNow(windowId, sid)
+        onClosed: window.focusAfterDialog()
+    }
+
     // Kurzer, selbstverschwindender Hinweis unten im Fenster (z. B. nach „Neues Fenster").
     function notifyToast(msg) { toast.text = msg; toast.restart() }
     function typeLabel(t) {
@@ -2275,6 +2335,7 @@ ApplicationWindow {
         property alias altScrollMode: window.altScrollMode
         property alias appClipboardWrite: window.appClipboardWrite
         property alias confirmQuit: window.confirmQuit
+        property alias confirmClose: window.confirmClose
         property alias restoreSessionMode: window.restoreSessionMode
         property alias preventSleep: window.preventSleep
         property alias stallMinutes: window.stallMinutes
@@ -2333,6 +2394,7 @@ ApplicationWindow {
         case "mcp/bindAddress": mcp.reloadNetworkConfig(); break
 
         case "window/confirmQuit":          window.confirmQuit = b(true); break
+        case "window/confirmClose":         window.confirmClose = i(0); break
         case "window/restoreSessionMode":   window.restoreSessionMode = i(2); break
         case "window/quakeMode":            window.quakeMode = b(false); break
         case "window/preventSleep":         window.preventSleep = b(false); break
@@ -2538,7 +2600,7 @@ ApplicationWindow {
         text: qsTr("Pane schließen")
         shortcut: Hotkeys.bindings["actClosePane"]
         enabled: window.paneCount > 1 && !prefs.capturing && !window.overviewVisible
-        onTriggered: window.closePane()
+        onTriggered: window.askClosePane(window.activePaneId)
     }
     Action {
         id: actNextPane
@@ -2855,7 +2917,7 @@ ApplicationWindow {
             { title: qsTr("Session schließen"),          sub: window.paletteKeys("actCloseSession"), icon: "x",               run: function(){ window.closeCurrent() } },
             { title: qsTr("Nebeneinander teilen"),       sub: window.paletteKeys("actSplitH"), icon: "split-h",         run: function(){ window.splitPane(Qt.Horizontal) } },
             { title: qsTr("Untereinander teilen"),       sub: window.paletteKeys("actSplitV"), icon: "split-v",         run: function(){ window.splitPane(Qt.Vertical) } },
-            { title: qsTr("Pane schließen"),             sub: window.paletteKeys("actClosePane"), icon: "x",               run: function(){ window.closePane() } },
+            { title: qsTr("Pane schließen"),             sub: window.paletteKeys("actClosePane"), icon: "x",               run: function(){ window.askClosePane(window.activePaneId) } },
             { title: qsTr("Schrift vergrößern"),         sub: "",             icon: "plus",            run: function(){ window.zoomTerminal(1) } },
             { title: qsTr("Schrift verkleinern"),        sub: "",             icon: "x",               run: function(){ window.zoomTerminal(-1) } },
             { title: qsTr("Schriftgröße zurücksetzen"),  sub: window.paletteKeys("actZoomReset"), icon: "gear",            run: function(){ window.resetTerminalZoom() } },
@@ -2902,6 +2964,9 @@ ApplicationWindow {
             { safe: true, title: qsTr("Mausrad in Vollbild-Anwendungen: nur auf Anforderung"), sub: "", icon: "terminal-window", run: function(){ window.altScrollMode = 0 } },
             { safe: true, title: qsTr("Mausrad in Vollbild-Anwendungen: immer"), sub: "", icon: "terminal-window", run: function(){ window.altScrollMode = 1 } },
             { safe: true, title: qsTr("Vor dem Beenden nachfragen"),  sub: "",             icon: "info",            run: function(){ window.confirmQuit = !window.confirmQuit } },
+            { safe: true, title: qsTr("Vor dem Schließen nachfragen: immer"), sub: "",     icon: "info",            run: function(){ window.confirmClose = 0 } },
+            { safe: true, title: qsTr("Vor dem Schließen nachfragen: nur wenn etwas läuft"), sub: "", icon: "info", run: function(){ window.confirmClose = 1 } },
+            { safe: true, title: qsTr("Vor dem Schließen nachfragen: nie"), sub: "",       icon: "info",            run: function(){ window.confirmClose = 2 } },
             { safe: true, title: qsTr("Sessions wiederherstellen: gar nicht"), sub: "",    icon: "terminal-window", run: function(){ window.restoreSessionMode = 0 } },
             { safe: true, title: qsTr("Sessions wiederherstellen: ohne Verlauf"), sub: "", icon: "terminal-window", run: function(){ window.restoreSessionMode = 1 } },
             { safe: true, title: qsTr("Sessions wiederherstellen: alles"), sub: "",        icon: "terminal-window", run: function(){ window.restoreSessionMode = 2 } },
@@ -3314,7 +3379,7 @@ ApplicationWindow {
             onGroupMoveRequested: (name, row) => window.moveGroupToRow(name, row)
             // P1: Ein Klick zeigt gezielt dieses Fenster; die Übersicht geht vorher zu.
             onWindowActivated: (row) => { window.leaveOverview(); window.loadWindowRow(row); window.focusActivePane() }
-            onWindowCloseRequested: (row) => window.closeWindowRow(row)
+            onWindowCloseRequested: (row) => { const w = windows.windowAt(row); if (w) window.askCloseWindow(w.windowId) }
             onWindowMoveRequested: (from, to) => window.moveWindowRow(from, to)
             // Rechtsklick: Window-Kontextmenü. Was die Kachel bisher im Moment des
             // Klicks rechnete, wird auch jetzt im Moment des Klicks gerechnet.
@@ -4642,7 +4707,7 @@ ApplicationWindow {
             if (w && w.sessionIds().indexOf(sid) >= 0) window.moveSessionToNode(sid, windows.rowForId(windowId), kind, id)
         }
         onRoleRequested: (sid) => roleDialog.openFor(roleOverview.uidForId(sid))
-        onCloseRequested: (id) => window.closeWindowRow(windows.rowForId(id))
+        onCloseRequested: (id) => window.askCloseWindow(id)
         onClearControllerRequested: (windowId) => {
             const w = windows.windowById(windowId)
             if (!w) return
@@ -4693,6 +4758,7 @@ ApplicationWindow {
         width: 420
         title: qsTr("QTmux beenden?")
         standardButtons: Dialog.Ok | Dialog.Cancel
+        onAboutToShow: closeAskDialog.close()   // nie beide Rückfragen: Das Beenden schließt auch, wonach jene fragt
         // `quitConfirmed` verhindert, dass der onClosing-Wächter gleich noch einmal fragt.
         onAccepted: { window.quitConfirmed = true; window.close() }
         ColumnLayout {

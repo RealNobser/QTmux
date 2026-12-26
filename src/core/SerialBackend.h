@@ -23,6 +23,7 @@ public:
     void resize(int cols, int rows) override;   // No-Op
     void terminate() override;
 
+    bool isOpen() const;
     QString portName() const { return m_portName; }
 
 private:

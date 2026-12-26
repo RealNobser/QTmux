@@ -3,6 +3,7 @@
 #include "TerminalGrid.h"
 #include "VtScreen.h"
 #include "PtyBackend.h"
+#include "SerialBackend.h"
 #include "AgentRegistry.h"
 #include "GitInfo.h"
 #include "AgentEventHub.h"
@@ -918,6 +919,28 @@ Foreground Session::foreground() const {
     // Kein Agent vermerkt: Eine verschachtelte Shell am Prompt erkennt man am Namen.
     // Jedes andere Programm kann selbst einen Prompt tragen — nicht messbar.
     return isShellProcessName(Pty::processName(fg)) ? Foreground::Shell : Foreground::Unknown;
+}
+
+closerule::Facts Session::closeFacts(QString *program) const {
+    closerule::Facts f;
+    const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get());
+    const auto *serial = qobject_cast<const SerialBackend *>(m_backend.get());
+    // Ein Start, der scheiterte, hat nichts, was enden könnte. Bei einem Plugin sagt „Fehler“ das nicht.
+    f.ended = state() == BackendState::Closed
+              || (state() == BackendState::Error && (pty || (serial && !serial->isOpen())));
+    f.connection = m_type != Type::Shell;
+    f.agent = !m_agentId.isEmpty();
+    if (m_presenceForTest) { f.foreground = m_fgForTest; return f; }
+    if (f.connection || !pty) return f;
+    const qint64 pid = pty->processId(), fg = pty->foregroundProcessGroup();
+    if (pid <= 0 || fg <= 0) return f;
+    const QString name = Pty::processName(fg);
+    // `exec` tauscht das Programm unter derselben Nummer aus, darum zählt auch der Name von jetzt.
+    const bool atPrompt = fg == pid && pty->startedPlainShell() && !m_commandRunning
+                          && (name.isEmpty() || isShellProcessName(name));
+    f.foreground = atPrompt ? Foreground::Shell : Foreground::Other;
+    if (program && !atPrompt) *program = name;
+    return f;
 }
 
 InputGate Session::inputGate() const {

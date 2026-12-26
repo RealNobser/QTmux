@@ -39,6 +39,8 @@ bool SerialBackend::start(int, int) {
     return true;
 }
 
+bool SerialBackend::isOpen() const { return m_port && m_port->isOpen(); }
+
 void SerialBackend::write(const QByteArray &data) {
     if (m_port && m_port->isOpen()) m_port->write(data);
 }

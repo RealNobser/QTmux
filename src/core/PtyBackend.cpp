@@ -1,9 +1,12 @@
 #include "PtyBackend.h"
+#include "AgentPresence.h"
 
 #include <QProcessEnvironment>
 #include <QProcess>
 #include <QDir>
 #include <QFileInfo>
+
+#include <algorithm>
 
 namespace qtmux {
 
@@ -96,6 +99,12 @@ bool PtyBackend::start(int cols, int rows) {
     QString argv0;
     if (m_loginShell && args.isEmpty())
         argv0 = QStringLiteral("-") + QFileInfo(program).fileName();
+
+    // Ein Wort ohne `-` ist ein Skript, ein kurzer Schalter mit `c` ein Kommando.
+    m_plainShell = isShellProcessName(QFileInfo(program).fileName())
+                   && std::none_of(args.cbegin(), args.cend(), [](const QString &a) {
+                          return !a.startsWith(QLatin1Char('-')) || (!a.startsWith(QLatin1String("--")) && a.contains(QLatin1Char('c')));
+                      });
 
     m_cols = cols;
     m_rows = rows;

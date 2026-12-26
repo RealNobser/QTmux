@@ -213,6 +213,7 @@ Window {
             { cat: "allgemein",        key: "allgemein.general",     label: qsTr("Design"),                            keywords: "design darstellung hell dunkel system theme modus" },
             { cat: "allgemein",        key: "allgemein.general",     label: qsTr("Sprache"),                           keywords: "sprache language deutsch englisch locale" },
             { cat: "allgemein",        key: "allgemein.window",      label: qsTr("Vor dem Beenden nachfragen"),        keywords: "beenden quit schließen rückfrage confirm warnung" },
+            { cat: "allgemein",        key: "allgemein.window",      label: qsTr("Vor dem Schließen nachfragen"),      keywords: "schließen fenster pane session terminal rückfrage close confirm warnung versehentlich" },
             { cat: "allgemein",        key: "allgemein.window",      label: qsTr("Sessions beim Start wiederherstellen"), keywords: "sessions sitzungen wiederherstellen restore start neustart layout fenster panes verlauf scrollback leer" },
             { cat: "allgemein",        key: "allgemein.window",      label: qsTr("Quake-Modus"),                       keywords: "quake hotkey einblenden ausblenden global" },
             { cat: "allgemein",        key: "allgemein.energie",     label: qsTr("Ruhezustand verhindern"),            keywords: "ruhezustand schlaf sleep energie akku wach standby agenten arbeiten" },

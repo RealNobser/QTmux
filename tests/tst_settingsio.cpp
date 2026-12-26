@@ -102,6 +102,7 @@ void tst_settingsio::allowlistCoversSettingsAndExcludesState() {
     const QStringList settings = {
         QStringLiteral("ui/language"), QStringLiteral("ui/themeMode"),
         QStringLiteral("window/confirmQuit"), QStringLiteral("window/restoreSessionMode"),
+        QStringLiteral("window/confirmClose"),
         QStringLiteral("window/quakeMode"), QStringLiteral("window/preventSleep"),
         QStringLiteral("window/terminalFontFamily"), QStringLiteral("window/terminalFontSize"),
         QStringLiteral("window/terminalLigatures"), QStringLiteral("window/terminalGpuRendering"),

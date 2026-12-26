@@ -17,7 +17,7 @@ Tippen Sie oben ins Suchfeld (⌘F / Strg+F). Ein Klick auf einen Treffer spring
 
 | Seite | Inhalt |
 |---|---|
-| Allgemein | Design, Sprache, Wiederherstellung, Rückfrage beim Beenden, Quake-Modus, Ruhezustand |
+| Allgemein | Design, Sprache, Wiederherstellung, Rückfrage beim Beenden und beim Schließen, Quake-Modus, Ruhezustand |
 | Updates | Prüfung beim Start, installierte Version, [Proxy](updates.md#proxy) |
 | Erscheinungsbild | Farbschemata für helles und dunkles Design |
 | Darstellung & Shell | Schrift, Ligaturen, Rendering, Hyperlinks, unter Windows die Standard-Shell |

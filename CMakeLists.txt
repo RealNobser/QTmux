@@ -154,6 +154,8 @@ add_library(qtmux_core STATIC
     src/core/AgentRegistry.cpp
     src/core/AgentPresence.h
     src/core/AgentPresence.cpp
+    src/core/CloseRule.h
+    src/core/CloseRule.cpp
     src/core/ShellRegistry.h
     src/core/ShellRegistry.cpp
     src/core/SerialBackend.h
@@ -516,6 +518,7 @@ qt_add_qml_module(qtmux_app
         qml/dialogs/TaskDecisionDialog.qml
         qml/dialogs/TaskCloseDialog.qml
         qml/dialogs/ProjectDeleteDialog.qml
+        qml/dialogs/CloseAskDialog.qml
         qml/overview/OverviewView.qml
         qml/overview/OverviewFocusGuard.qml
         qml/overview/OverviewCard.qml
@@ -579,6 +582,8 @@ target_sources(qtmux_app PRIVATE
     src/viewmodels/ProjectSettingsDraft.cpp
     src/viewmodels/ProjectSettingsSetup.h
     src/viewmodels/ProjectSettingsSetup.cpp
+    src/viewmodels/CloseCheck.h
+    src/viewmodels/CloseCheck.cpp
     src/viewmodels/RoleRights.h
     src/viewmodels/RoleRights.cpp
 )

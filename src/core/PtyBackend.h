@@ -40,6 +40,9 @@ public:
     /// virtuelle Methode in ITerminalBackend: die gehoert zum Plugin-SDK.
     qint64 foregroundProcessGroup() const { return m_pty->foregroundProcessGroup(); }
 
+    /// Wurde eine Shell ohne eigene Aufgabe gestartet (`zsh`, `bash -l`, nicht `bash bauen.sh` oder `sh -c …`)?
+    bool startedPlainShell() const { return m_plainShell; }
+
     bool hidesInput() const { return m_pty->hidesInput(); }
 
     /// Ersatzprogramm nach dem Ende (QTMUX-166): Endet das Programm von selbst, wird
@@ -66,6 +69,7 @@ private:
     QStringList m_env;
     QString m_workingDir;   // leer => Home (siehe start())
     bool m_loginShell = false;
+    bool m_plainShell = false;
 };
 
 } // namespace qtmux

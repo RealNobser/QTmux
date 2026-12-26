@@ -17,7 +17,7 @@ Type into the search field at the top (⌘F / Ctrl+F). Click a result to jump to
 
 | Page | Contents |
 |---|---|
-| General | theme, language, restoring, question before quitting, Quake mode, sleep |
+| General | theme, language, restoring, question before quitting and before closing, Quake mode, sleep |
 | Updates | check at startup, installed version, [proxy](updates.md#proxy) |
 | Appearance | color schemes for the light and the dark theme |
 | Appearance & shell | font, ligatures, rendering, hyperlinks, on Windows the default shell |

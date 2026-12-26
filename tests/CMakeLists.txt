@@ -1513,6 +1513,22 @@ if(WIN32)
     set_target_properties(test_menuroles PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# QTMUX-221: Rückfrage vor dem Schließen. Regel, Messung an der Sitzung und Wächter über qml/ ohne Oberfläche; die Abläufe
+# am echten Main.qml, je Fall ein eigener Programmstart.
+qt_add_executable(test_closerule tst_closerule.cpp)
+target_compile_definitions(test_closerule PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_link_libraries(test_closerule PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_closerule COMMAND test_closerule)
+set_tests_properties(test_closerule PROPERTIES TIMEOUT 120)
+qt_add_executable(test_closeask tst_closeask.cpp UnseenMain.h)
+target_compile_definitions(test_closeask PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+target_link_libraries(test_closeask PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+add_test(NAME test_closeask COMMAND test_closeask)
+set_tests_properties(test_closeask PROPERTIES TIMEOUT 120 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    set_target_properties(test_closerule test_closeask PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
 # Das wirkliche native Menü (QTMUX-225), gelesen aus NSApp.mainMenu, am echten Main.qml. Braucht das Plugin cocoa; das
 # Hauptfenster bleibt dabei unsichtbar, und der Prozess bekommt kein Dock-Symbol und nicht den Fokus.
 if(APPLE)

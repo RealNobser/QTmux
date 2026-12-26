@@ -211,6 +211,7 @@ private slots:
         {
             QSettings s;
             s.setValue(QStringLiteral("window/confirmQuit"), false);
+            s.setValue(QStringLiteral("window/confirmClose"), 2);   // die Rückfrage prüft tst_closeask.cpp
             s.setValue(QStringLiteral("window/restoreSessionMode"), 0);
             s.setValue(QStringLiteral("window/defaultShellProgram"),
                        QLatin1Char('"') + QCoreApplication::applicationFilePath() + QStringLiteral("\" --test-shell"));

@@ -102,6 +102,7 @@ QStringList SettingsIo::patternsFor(const QString &category) {
         return { QStringLiteral("ui/language"),
                  QStringLiteral("ui/themeMode"),
                  QStringLiteral("window/confirmQuit"),
+                 QStringLiteral("window/confirmClose"),
                  QStringLiteral("window/restoreSessionMode"),
                  QStringLiteral("window/quakeMode"),
                  QStringLiteral("window/preventSleep") };

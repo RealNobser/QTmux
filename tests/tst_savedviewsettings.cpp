@@ -91,7 +91,7 @@ private slots:
     /// Sicht und Export: Ein neuer Schlüssel gehört bewusst eingeordnet, hier oder in die Erlaubnisliste.
     void bothListsBelongTogether()
     {
-        const QStringList exportedOnly{"window/confirmQuit", "window/restoreSessionMode", "window/quakeMode", "window/preventSleep",
+        const QStringList exportedOnly{"window/confirmQuit", "window/confirmClose", "window/restoreSessionMode", "window/quakeMode", "window/preventSleep",
                                        "window/defaultShellProgram", "window/restoreAgents", "window/resumeAgentMode", "window/stallMinutes",
                                        "mcp/port", "mcp/bindAddress", "roles/roleSetTemplate", "roles/suggestMode", "profiles/"};
         QStringList exported;
