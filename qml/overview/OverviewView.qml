@@ -57,14 +57,18 @@ FocusScope {
     signal projectMenuRequested(string projectId)   // Rechtsklick auf die Karte
 
     // --- Daten ------------------------------------------------------------------------
-    // Nachbesserung P7: Ändert sich EIN Eintrag eines Array-Modells, baut der Repeater ALLE
-    // Delegates neu (gemessen: measureRepeaterRebuildsAllOnOneChange). Darum übernimmt die
-    // Übersicht nichts, solange gezogen wird oder der Dialog offen ist: Sonst verschwände bei
-    // einem fremden Titelwechsel die Karte unter der Maus, und das Ziehen bliebe hängen. Was in
-    // der Zeit auflief, kommt danach als ein Schritt. Ein inhaltsgleicher Stand wird gar nicht
-    // erst zugewiesen; das spart nur das Neurechnen der Bindungen.
+    // 🔑 Ändert sich EIN Eintrag eines Array-Modells, baut der Repeater ALLE Delegates neu (gemessen:
+    // measureRepeaterRebuildsAllOnOneChange): Die Fläche wird kurz niedriger, springt nach oben, und der Fokus ist fort.
+    // Listen, deren Einträge sich im Betrieb ändern, hängen hier darum an `KeyedListModel` (QTMUX-220).
+    // Trotzdem übernimmt die Übersicht nichts, solange gezogen oder gerollt wird oder der Dialog offen ist: Die Karte unter
+    // der Maus könnte verschwinden oder verrutschen. Was in der Zeit auflief, kommt danach als ein Schritt. Ein
+    // inhaltsgleicher Stand wird gar nicht erst zugewiesen; das spart nur das Neurechnen der Bindungen.
     property bool dialogOpen: false
-    readonly property bool frozen: dragging || dialogOpen
+    readonly property bool scrolling: flick.moving || flickBar.pressed || panel.scrolling
+    readonly property bool frozen: dragging || dialogOpen || scrolling
+    // Beide Flächen behalten bei einer Änderung ihre Stelle.
+    function keepPlace(change) { panel.keepPlace(() => keeper.keep(change)) }
+    ScrollKeeper { id: keeper; area: flick }
     property int boardRev: 0
     property bool boardStale: false
     property var st: ({})
@@ -79,13 +83,13 @@ FocusScope {
         const j = JSON.stringify(s)
         if (j === stJson) return
         stJson = j
-        st = s
+        keepPlace(() => { st = s })
         rebuilds++
     }
     function boardTick() {
         if (frozen) { boardStale = true; return }
         boardStale = false
-        boardRev++
+        keepPlace(() => { boardRev++ })
     }
     onFrozenChanged: if (!frozen) { if (stStale) refresh(); if (boardStale) boardTick() }
     Connections {
@@ -180,7 +184,7 @@ FocusScope {
             // Nachbesserung P8: die freigebende Stelle aus dem Kern (Kachel `releaseBy`), nicht
             // aus der Projektzeile, die eine eigene Regel hatte.
             if (ts[k].waitsForOthers)
-                out.push({ taskId: ts[k].taskId,
+                out.push({ taskId: ts[k].taskId, node: ts[k].node, number: ts[k].number,
                            text: qsTr("%1 · Freigabe durch %2").arg(ts[k].title).arg(ts[k].releaseBy.join(", ")) })
         }
         return out
@@ -230,6 +234,7 @@ FocusScope {
     property int collapsedRev: 0
     function isCollapsed(key) { collapsedRev; return collapsedKeys[key] === true }
     function toggleCollapsed(key) {
+        keeper.release()
         collapsedKeys[key] = !collapsedKeys[key]
         collapsedRev++
     }
@@ -249,6 +254,7 @@ FocusScope {
         return true
     }
     function setAllCollapsed(on) {
+        keeper.release()
         const keys = allKeys()
         const c = {}
         for (let i = 0; i < keys.length; ++i) c[keys[i]] = on
@@ -260,7 +266,7 @@ FocusScope {
     property real zoom: 1.0
     // Linie „steuert“: nach der Skalierung mindestens ein Bildpunkt (bei 50 % sonst ein halber).
     readonly property real hairline: 1 / Math.min(1, zoom)
-    function setZoom(z) { zoom = Math.max(0.5, Math.min(1.5, Math.round(z * 10) / 10)) }
+    function setZoom(z) { keeper.release(); zoom = Math.max(0.5, Math.min(1.5, Math.round(z * 10) / 10)) }
 
     // --- Schmale Fläche (R9) ------------------------------------------------------------
     // Das Hauptfenster hat keine Mindestbreite, und die Seitenleiste nimmt bis zu 420 px. Unter
@@ -294,6 +300,7 @@ FocusScope {
         }
         dragCancelled = false
         dragForbidden = false
+        keeper.release()
         ghost.x = p.x - ghost.width / 2
         ghost.y = p.y - ghost.height / 2
         dragging = true
@@ -549,7 +556,7 @@ FocusScope {
         contentHeight: canvas.implicitHeight * ovRoot.zoom + 40
         boundsBehavior: Flickable.StopAtBounds
         interactive: !ovRoot.dragging
-        ScrollBar.vertical: ScrollBar {}
+        ScrollBar.vertical: ScrollBar { id: flickBar; onPressedChanged: keeper.release() }
 
         Item {
             id: canvas
@@ -603,7 +610,7 @@ FocusScope {
                             height: 26; verticalAlignment: Text.AlignVCenter
                         }
                             Repeater {
-                                model: (ovRoot.st.unassigned || []).concat(ovRoot.st.orphans || []).filter(s => ovRoot.matches(s))
+                                model: KeyedListModel { keys: ["uid"]; items: (ovRoot.st.unassigned || []).concat(ovRoot.st.orphans || []).filter(s => ovRoot.matches(s)) }
                                 delegate: OverviewCard {
                                     required property var modelData
                                     entry: modelData
@@ -748,7 +755,7 @@ FocusScope {
 
                 // Familien
                 Repeater {
-                    model: (ovRoot.st.families || []).filter(f => ovRoot.familyVisible(f))
+                    model: KeyedListModel { keys: ["id"]; items: (ovRoot.st.families || []).filter(f => ovRoot.familyVisible(f)) }
                     delegate: FamilyFrame {
                         required property var modelData
                         family: modelData
@@ -815,7 +822,7 @@ FocusScope {
                     columnSpacing: 24
                     rowSpacing: 24
                     Repeater {
-                        model: (ovRoot.st.projects || []).filter(p => ovRoot.projectVisible(p))
+                        model: KeyedListModel { keys: ["id"]; items: (ovRoot.st.projects || []).filter(p => ovRoot.projectVisible(p)) }
                         delegate: ProjectCard {
                             required property var modelData
                             project: modelData

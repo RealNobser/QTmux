@@ -22,6 +22,7 @@ Rectangle {
     readonly property var visibleCheckers: project.checkers.filter(s => view.matchesIn(s, project))
     readonly property var visibleOthers: project.others.filter(s => view.matchesIn(s, project))
     readonly property var tasks: view.tasksOf("project", project.id)
+    readonly property bool keepsPlace: true   // ScrollKeeper
     property string dropText: ""
     property bool dropAllowed: false
     // Nachbesserung P10: Ablegen öffnet den Dialog ohne Rolle (die bisherige geht hier nicht).
@@ -186,7 +187,7 @@ Rectangle {
                 verticalAlignment: Text.AlignVCenter
             }
             Repeater {
-                model: pc.project.gates
+                model: KeyedListModel { keys: ["key"]; items: pc.project.gates }
                 delegate: Rectangle {
                     required property var modelData
                     height: 18
@@ -254,7 +255,7 @@ Rectangle {
 
         // Befunde aus Hierarchy::check
         Repeater {
-            model: pc.collapsed ? [] : pc.project.findings
+            model: KeyedListModel { keys: ["kind", "text"]; items: pc.collapsed ? [] : pc.project.findings }
             delegate: Text {
                 required property var modelData
                 Layout.fillWidth: true
@@ -269,7 +270,7 @@ Rectangle {
 
         // Coordinator
         Repeater {
-            model: pc.collapsed ? [] : pc.visibleCoordinators
+            model: KeyedListModel { keys: ["uid"]; items: pc.collapsed ? [] : pc.visibleCoordinators }
             delegate: OverviewCard {
                 required property var modelData
                 entry: modelData
@@ -312,7 +313,7 @@ Rectangle {
                         font.pixelSize: 11
                     }
                     Repeater {
-                        model: pc.visibleDoers
+                        model: KeyedListModel { keys: ["uid"]; items: pc.visibleDoers }
                         delegate: OverviewCard {
                             required property var modelData
                             entry: modelData
@@ -330,7 +331,7 @@ Rectangle {
                         topPadding: 4
                     }
                     Repeater {
-                        model: pc.visibleCheckers
+                        model: KeyedListModel { keys: ["uid"]; items: pc.visibleCheckers }
                         delegate: OverviewCard {
                             required property var modelData
                             entry: modelData
@@ -357,7 +358,7 @@ Rectangle {
                         topPadding: 4
                     }
                     Repeater {
-                        model: pc.visibleOthers
+                        model: KeyedListModel { keys: ["uid"]; items: pc.visibleOthers }
                         delegate: OverviewCard {
                             required property var modelData
                             entry: modelData
