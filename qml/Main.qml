@@ -492,8 +492,9 @@ ApplicationWindow {
             onTriggered: App.revealInFileManager(termContextMenu.linkTarget)
         }
         MenuSeparator { visible: termContextMenu.linkTarget !== "" }
-        AppMenuItem { action: actCopy;  icon.source: window.icon("copy") }
-        AppMenuItem { action: actPaste; icon.source: window.icon("clipboard") }
+        // Kürzel wie im Menü „Bearbeiten“: Außerhalb von macOS hängt Strg+C/V am Terminal, nicht an der Aktion.
+        AppMenuItem { action: actCopy;  icon.source: window.icon("copy");      shortcutOverride: Qt.platform.os === "osx" ? "" : "Ctrl+C" }
+        AppMenuItem { action: actPaste; icon.source: window.icon("clipboard"); shortcutOverride: Qt.platform.os === "osx" ? "" : "Ctrl+V" }
         MenuSeparator {}
         AppMenuItem { action: actSplitH;    icon.source: window.icon("split-h") }
         AppMenuItem { action: actSplitV;    icon.source: window.icon("split-v") }
@@ -2795,6 +2796,7 @@ ApplicationWindow {
         onCloseRequested: window.closeCurrent()
         onSplitRequested: (orientation) => window.splitPane(orientation)
         onBroadcastToggleRequested: window.broadcastInput = !window.broadcastInput
+        onOverviewToggleRequested: actOverview.trigger()
         onThemeToggleRequested: Theme.toggle()
         onMcpToggleRequested: mcp.listening ? mcp.stop() : mcp.start()
         onSettingsRequested: prefs.open()
@@ -3103,11 +3105,10 @@ ApplicationWindow {
             ShortcutMenuItem { action: actConnections; icon.source: window.icon("bookmark"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
             ShortcutMenuItem { action: actVault;      icon.source: window.icon("key");      icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
             MenuSeparator {}
-            // ⚠️ Bleibt auf ALLEN Plattformen sichtbar — auch auf macOS. Die Arbeits-
-            // anweisung wollte den Eintrag dort per `MenuItem.role: PreferencesRole` ins
-            // App-Menü schieben; QtQuick.Controls kennt aber keine Menü-Rollen (nur das
-            // veraltete Qt.labs.platform), und QQuickNativeMenuItem ruft `setRole` nie
-            // auf. Ausblenden würde ihn auf macOS also NUR entfernen, nicht verschieben.
+            // Unter macOS stehen beide im Programm-Menü statt hier: Qt erkennt sie am Text
+            // (QQuickNativeMenuItem setzt TextHeuristicRole, qcocoamenuitem.mm vergleicht). Das gilt für
+            // jeden Eintrag dieser Leiste, dessen Text so beginnt wie eines der Wörter dort. Gewollt sind nur
+            // Einstellungen, Beenden, Über und die vier Einträge zum Bearbeiten; Wächter: test_menuroles.
             ShortcutMenuItem { action: actSettings; icon.source: window.icon("gear"); icon.color: Theme.menuIcon; icon.width: 16; icon.height: 16 }
             ShortcutMenuItem { action: actQuit }
         }
@@ -4597,6 +4598,7 @@ ApplicationWindow {
     // Rechtsklick auf ein Projekt oder eine Familie, in Seitenleiste und Übersicht (QTMUX-168).
     NodeContextMenu {
         id: nodeMenu
+        overviewShortcut: window.overviewVisible ? "" : Hotkeys.bindings["actOverview"]
         onOverviewRequested: if (!window.overviewVisible) window.toggleOverview()
         onToggleRequested: (kind, id) => sidebarModel.toggleCollapsed(kind, id)
         onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)
@@ -4615,6 +4617,9 @@ ApplicationWindow {
     // die Handler sind der Code, der vorher in den Einträgen stand.
     WindowContextMenu {
         id: windowMenu
+        // „Session schließen“ schließt das vordere Fenster nur, wenn es ein einziges Pane hat und keine Übersicht darüberliegt.
+        closeShortcut: windowMenu.windowId === window.activeWindowId && window.paneCount === 1 && !window.overviewVisible
+                       ? Hotkeys.bindings["actCloseSession"] : ""
         onQueueViewRequested: (sid) => queueViewDialog.start(sid)
         onReleaseDraftRequested: (sid) => {
             const row = window.rowForSessionId(sid)

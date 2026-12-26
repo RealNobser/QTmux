@@ -57,8 +57,8 @@ language and the light or dark theme of your system; you change both under **Set
 
 1. **Menu bar.** All commands. On a Mac it is at the top of the screen.
 2. **Toolbar.** From the left: new session and its type, SSH, serial, connections, Secrets Vault, close
-   session, split side by side and top and bottom, input to all sessions. On the right: toggle theme, MCP
-   server, settings, About QTmux.
+   session, split side by side and top and bottom, input to all sessions. On the right: overview, toggle
+   theme, MCP server, settings, About QTmux.
 3. **Command search.** Type to find any command. ⌘K / Ctrl+K puts the cursor here.
 4. **Sidebar.** Your windows, in groups if you like. At the bottom, **+ Shell** creates a new session; the
    arrow next to it picks the type.

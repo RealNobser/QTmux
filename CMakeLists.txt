@@ -386,6 +386,8 @@ endif()
 # Das QML-Modul „QTmux“ wird dadurch ein statisches Plugin: main.cpp holt es mit
 # Q_IMPORT_QML_PLUGIN(QTmuxPlugin) herein.
 qt_add_library(qtmux_app STATIC
+    src/app/AppLanguage.h
+    src/app/AppLanguage.cpp
     src/app/UpdateQuit.h
     src/app/UpdateQuit.cpp
     src/app/UpdateSelfTest.h
@@ -746,7 +748,7 @@ add_subdirectory(plugins/macpcan)
 # korrekt "Abbrechen" liefert — genau der Knopf, um den es in QTMUX-117 ging. Sichtbar
 # wurde es nur nicht, weil Qt die Translator in umgekehrter Installationsreihenfolge
 # befragt und qtbase zuletzt installiert wird; ein Vertauschen der beiden Zeilen in
-# main.cpp haette QTMUX-117 still zurueckgedreht.
+# AppLanguage.cpp haette QTMUX-117 still zurueckgedreht.
 # 🔑 Die Plugin-Adapterschicht (plugins/macpcan, z. B. CanText.h/MacPcanPlugin.cpp)
 # muss mitgescannt werden: Das Target existiert nur bedingt (macOS + gefundene
 # PCBUSB), darum bedingte Aufnahme — ein Build ohne Plugin darf nicht brechen.

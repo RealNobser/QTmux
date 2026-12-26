@@ -115,7 +115,7 @@ StatusPlan statusPlan(const StatusState &s, const TextWidth &text, qreal width,
 /// etwas gewichen ist) Mehr stehen immer da und fehlen darum hier.
 enum class Button {
     Ssh, Serial, Connections, Vault, CloseSession, SplitH, SplitV, Broadcast,
-    Design, Mcp, About
+    Overview, Design, Mcp, About
 };
 inline constexpr int kButtonCount = int(Button::About) + 1;
 
@@ -132,6 +132,7 @@ struct HeaderState {
     McpState mcp = McpState::Off;
     bool vaultOpen = false;
     bool broadcast = false;
+    bool overviewOpen = false;
     bool statusBarHidden = false;   ///< dann steht „LAN“ am MCP-Knopf
     bool hint = false;              ///< Update-Hinweis da
     bool hintClosable = false;      ///< mit Schließkreuz

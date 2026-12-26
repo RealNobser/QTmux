@@ -171,6 +171,7 @@ const Exception kExceptions[] = {
     {"qml/bars/HeaderBar.qml", "bar.buttonName(btn.key)", "feste Namen der Knöpfe (buttonName)"},
     {"qml/bars/HeaderBar.qml", "moreMenu.visible ? \"\" : fullName", "feste Namen der Knöpfe (buttonName)"},
     {"qml/bars/HeaderBar.qml", "bar.searchShortcutText.length > 0 ?", "Kürzel aus QKeySequence, keine Auszeichnung möglich"},
+    {"qml/bars/HeaderBar.qml", "shortcut.length > 0 ? what +", "zwei feste Sätze und ein Kürzel aus QKeySequence"},
     {"qml/Ui/UpdateHint.qml", "tip", "Satz und Tooltip des Hinweises, beide aus dem Katalog des Updaters"},
     {"qml/Ui/UpdateHint.qml", "root.h.", "feste Texte aus dem Katalog des Updaters (n.dismiss, n.tip.avail)"},
     {"qml/dialogs/UpdateNotes.qml", "root.styled(", "Teilset aus <b>, <a>, <code>; der Hub maskiert alles Übrige (ReleaseNotes.cpp)"},

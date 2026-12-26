@@ -46,6 +46,7 @@ ToolBar {
     signal closeRequested()
     signal splitRequested(int orientation)
     signal broadcastToggleRequested()
+    signal overviewToggleRequested()
     signal themeToggleRequested()
     signal mcpToggleRequested()
     signal settingsRequested()
@@ -103,7 +104,7 @@ ToolBar {
     // Alles, wovon Breiten abhängen, in EINEM Wert; gemessen wird im Handler, nicht in dieser Bindung (Schleife,
     // siehe StatusBar.qml).
     readonly property var facts: ({
-        state: { mcp: bar.mcpState, vaultOpen: bar.vaultUnlocked, broadcast: bar.broadcastOn,
+        state: { mcp: bar.mcpState, vaultOpen: bar.vaultUnlocked, broadcast: bar.broadcastOn, overviewOpen: bar.overviewOpen,
                  statusBarHidden: !bar.statusBarShown, hint: updateHint.shown, hintClosable: updateHint.closable },
         full: updateHint.fullText, short: updateHint.shortText, lan: qsTr("LAN"), measure: bar.textWidth
     })
@@ -139,6 +140,7 @@ ToolBar {
         case "splitH":       return qsTr("Nebeneinander teilen")
         case "splitV":       return qsTr("Untereinander teilen")
         case "broadcast":    return qsTr("Eingabe an alle Sessions")
+        case "overview":     return qsTr("Übersicht")
         case "mcp":          return qsTr("MCP-Server")
         case "design":       return qsTr("Design umschalten")
         case "about":        return qsTr("Über QTmux")
@@ -147,7 +149,7 @@ ToolBar {
     }
     function buttonShortcut(key) {
         const actions = { ssh: "actNewSsh", serial: "actNewSerial", connections: "actConnections", vault: "actVault",
-                          closeSession: "actCloseSession", splitH: "actSplitH", splitV: "actSplitV", broadcast: "actBroadcast",
+                          closeSession: "actCloseSession", splitH: "actSplitH", splitV: "actSplitV", broadcast: "actBroadcast", overview: "actOverview",
                           mcp: "actMcpToggle", design: "actToggleTheme", about: "actAbout" }
         return bar.shortcutOf(actions[key])
     }
@@ -160,12 +162,13 @@ ToolBar {
     function buttonState(key) {
         return key === "vault" ? (bar.vaultUnlocked ? qsTr("offen") : "")
              : key === "broadcast" ? (bar.broadcastOn ? qsTr("an") : "")
+             : key === "overview" ? (bar.overviewOpen ? qsTr("geöffnet") : "")
              : key === "mcp" ? (bar.mcpState === "lan" ? qsTr("LAN") : bar.mcpState === "local" ? qsTr("an") : "") : ""
     }
     // Vorgelesen auch, dass etwas aus ist.
     function buttonSpoken(key) {
         const state = bar.buttonState(key)
-        const off = key === "vault" ? qsTr("zu") : key === "broadcast" || key === "mcp" ? qsTr("aus") : ""
+        const off = key === "vault" ? qsTr("zu") : key === "overview" ? qsTr("geschlossen") : key === "broadcast" || key === "mcp" ? qsTr("aus") : ""
         const words = state.length > 0 ? state : off
         return words.length > 0 ? bar.buttonName(key) + ", " + words : bar.buttonName(key)
     }
@@ -180,6 +183,7 @@ ToolBar {
         case "splitH":       bar.splitRequested(Qt.Horizontal); break
         case "splitV":       bar.splitRequested(Qt.Vertical); break
         case "broadcast":    bar.broadcastToggleRequested(); break
+        case "overview":     bar.overviewToggleRequested(); break
         case "mcp":          bar.mcpToggleRequested(); break
         case "design":       bar.themeToggleRequested(); break
         case "about":        bar.aboutRequested(); break
@@ -193,7 +197,7 @@ ToolBar {
         enabled: bar.buttonEnabled(btn.key)
         tip: bar.buttonName(btn.key)
         // Ein Schalter sagt auch, dass er aus ist; das Aussehen sagt es einem Vorleseprogramm nicht.
-        Accessible.name: ["vault", "broadcast", "mcp"].indexOf(btn.key) >= 0 ? bar.buttonSpoken(btn.key) : btn.tip
+        Accessible.name: ["vault", "broadcast", "overview", "mcp"].indexOf(btn.key) >= 0 ? bar.buttonSpoken(btn.key) : btn.tip
         onClicked: if (btn.key.length > 0) bar.act(btn.key)
         function trigger() { btn.clicked() }
         Keys.onPressed: (e) => { e.accepted = barStation.press(btn, e) }
@@ -304,6 +308,18 @@ ToolBar {
             }
         }
 
+        // Gedrückt, solange die Übersicht offen ist, egal womit sie auf- oder zuging: Es zählt `overviewOpen`.
+        BarButton {
+            key: "overview"
+            objectName: "tbOverview"
+            icon.source: bar.iconSrc("eye")
+            active: bar.overviewOpen
+            readonly property string shortcut: bar.buttonShortcut("overview")
+            readonly property string what: bar.overviewOpen ? qsTr("Übersicht schließen") : qsTr("Übersicht öffnen")
+            tip: shortcut.length > 0 ? what + " (" + shortcut + ")" : what
+            Accessible.checkable: true
+            Accessible.checked: bar.overviewOpen
+        }
         BarButton {
             key: "design"
             objectName: "tbDesign"
@@ -340,7 +356,7 @@ ToolBar {
             visible: bar.plan.more === true
             readonly property string dot: bar.plan.dot || "none"
             // Welche eingeschalteten Knöpfe darin liegen, sagt auch der vorgelesene Name.
-            readonly property var inside: ["vault", "broadcast", "mcp"].filter(k => !bar.shows(k) && (k !== "mcp" || bar.mcpState === "lan")
+            readonly property var inside: ["vault", "broadcast", "overview", "mcp"].filter(k => !bar.shows(k) && (k !== "mcp" || bar.mcpState === "lan")
                                                                                     && bar.buttonState(k).length > 0)
             icon.source: bar.iconSrc("dots-three-bold")
             tip: moreMenu.visible ? "" : fullName

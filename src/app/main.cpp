@@ -2,7 +2,6 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
-#include <QTranslator>
 #include <QQmlContext>
 #include <QQuickWindow>
 #include <QSettings>
@@ -36,6 +35,7 @@
 #include "qtmux_version.h"   // generiert aus cmake/Version.h.in (PROJECT_VERSION)
 
 #include "AppController.h"
+#include "AppLanguage.h"
 #include "SessionModel.h"
 #include "AgentEventHub.h"
 #include "ShellIntegration.h"
@@ -66,36 +66,6 @@
 Q_IMPORT_QML_PLUGIN(QTmuxPlugin)
 
 namespace {
-
-// Tauscht EINEN installierten Translator gegen die .qm `<basis>_<lang>` aus :/i18n.
-// Liegt keine vor (z. B. Quellsprache), wird der bisherige entfernt statt beibehalten —
-// sonst bliebe beim Wechsel de->en die deutsche Übersetzung aktiv.
-void swapTranslator(QGuiApplication &app, QTranslator *&active,
-                    const QString &base, const QString &lang) {
-    auto *next = new QTranslator(&app);
-    if (next->load(QStringLiteral("%1_%2").arg(base, lang), QStringLiteral(":/i18n"))) {
-        if (active) { app.removeTranslator(active); active->deleteLater(); }
-        app.installTranslator(next);
-        active = next;
-        return;
-    }
-    next->deleteLater();
-    if (active) { app.removeTranslator(active); active->deleteLater(); active = nullptr; }
-}
-
-// Setzt die Sprache und stößt die Neuübersetzung aller QML-Bindings an.
-// 🔑 ZWEI Translator (QTMUX-117): `qtmux_<lang>` trägt unsere eigenen Texte,
-// `qtbase_<lang>` die von Qt selbst gestellten — vor allem die Beschriftungen der
-// Standardknöpfe (Kontext QPlatformTheme: "OK", "Cancel", "Save"…). Ohne den zweiten
-// heißt der Abbrechen-Knopf jedes AppDialog auch auf Deutsch "Cancel", egal wie
-// vollständig unsere .ts sind. Die Datei liegt eingebettet vor (s. CMakeLists),
-// damit sie in der gepackten App genauso da ist wie im Entwickler-Build.
-void applyLanguage(QGuiApplication &app, QQmlApplicationEngine &engine,
-                   QTranslator *&active, QTranslator *&activeQt, const QString &lang) {
-    swapTranslator(app, active, QStringLiteral("qtmux"), lang);
-    swapTranslator(app, activeQt, QStringLiteral("qtbase"), lang);
-    engine.retranslate();
-}
 
 // `--install-shell-integration [ZIEL]` (QTMUX-38): schreibt die mitgelieferten Helfer an
 // einen stabilen Ort und nennt die Zeile, die in einen Stop-Hook gehört.
@@ -538,11 +508,10 @@ int main(int argc, char *argv[])
     // späteres engine.retranslate() aktualisiert gerade diese promoteten App-Menü-
     // Einträge nicht mehr (die regulären File/Edit/View-Menüs schon). singletonInstance
     // erzeugt den AppController-Singleton bereits vor dem Laden von Main.qml.
-    static QTranslator *active = nullptr;    // eigene Texte (qtmux_<lang>)
-    static QTranslator *activeQt = nullptr;  // Qt-Standardtexte (qtbase_<lang>)
+    qtmux::AppLanguage appLanguage(&engine);
     auto *appc = engine.singletonInstance<qtmux::AppController *>("QTmux", "App");
     if (appc)
-        applyLanguage(app, engine, active, activeQt, appc->language());
+        appLanguage.apply(appc->language());
 
     // Den Bestand erst NACH der ersten Spracheinstellung laden (QTMUX-167, N1): Eine Meldung
     // über eine unlesbare oder verweigerte Datei entsteht beim Laden (Log-Zeile und
@@ -716,12 +685,12 @@ int main(int argc, char *argv[])
     // Laufzeitwechsel über das Sprachmenü neu laden.
     if (appc) {
         QObject::connect(appc, &qtmux::AppController::languageChanged, &app,
-                         [&app, &engine](const QString &lang) {
+                         [&appLanguage](const QString &lang) {
                              // Erst den Hub-Katalog tauschen, dann neu übersetzen:
                              // retranslate() wertet die Bindungen mit dem dann
                              // geladenen Katalog aus.
                              updates.setLanguage(lang);
-                             applyLanguage(app, engine, active, activeQt, lang);
+                             appLanguage.apply(lang);
                          });
     }
 

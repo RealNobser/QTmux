@@ -91,14 +91,15 @@ private slots:
         QTest::newRow("voll, mit Hinweis") << true << QStringList{
             "|Feld|full|none", "design about|Feld|full|none", "ssh serial connections - design about|Feld|full|none",
             "ssh serial connections - design about|Knopf|full|none", "ssh serial connections - splitH splitV - design about|Knopf|full|none",
-            "ssh serial connections - splitH splitV - design about|Knopf|short|none", "ssh serial connections - splitH splitV - design about|Knopf|icon|none",
-            "ssh serial connections - closeSession - splitH splitV - design about|Knopf|icon|none",
-            "ssh serial connections vault - closeSession - splitH splitV - broadcast mcp - design about|Knopf|icon|warn"};
+            "ssh serial connections - splitH splitV - design about|Knopf|short|none",
+            "ssh serial connections - splitH splitV - overview design about|Knopf|short|none", "ssh serial connections - splitH splitV - overview design about|Knopf|icon|none",
+            "ssh serial connections - closeSession - splitH splitV - overview design about|Knopf|icon|none",
+            "ssh serial connections vault - closeSession - splitH splitV - broadcast mcp - overview design about|Knopf|icon|warn"};
         QTest::newRow("ruhig, ohne Hinweis") << false << QStringList{
             "|Feld|none|none", "design about|Feld|none|none", "ssh serial connections - design about|Feld|none|none",
             "ssh serial connections - design about|Knopf|none|none", "ssh serial connections - splitH splitV - design about|Knopf|none|none",
-            "ssh serial connections vault - splitH splitV - broadcast mcp - design about|Knopf|none|none",
-            "ssh serial connections vault - closeSession - splitH splitV - broadcast mcp - design about|Knopf|none|none"};
+            "ssh serial connections vault - splitH splitV - broadcast mcp - overview design about|Knopf|none|none",
+            "ssh serial connections vault - closeSession - splitH splitV - broadcast mcp - overview design about|Knopf|none|none"};
     }
     void everyStepShowsItsButtons()
     {
@@ -107,7 +108,7 @@ private slots:
         auto b = m_env.load(header(kFixed + (busy ? kBusy : QByteArray("mcpListening: true;"))));
         QVERIFY(b.bar);
         if (busy) hint(b, news("Available", QStringLiteral("Update 1.12.1 verfügbar"), true));
-        const QStringList keys{"ssh", "serial", "connections", "vault", "closeSession", "splitH", "splitV", "broadcast", "design", "mcp", "about"};
+        const QStringList keys{"ssh", "serial", "connections", "vault", "closeSession", "splitH", "splitV", "broadcast", "overview", "design", "mcp", "about"};
         QStringList seen;
         int last = -1;
         for (int w = 1400; w >= 190; w -= 4) {
@@ -225,7 +226,7 @@ private slots:
         BarTestEnv::Told told(b.bar);
         const QList<QPair<QString, QString>> cases{{"ssh", "ssh"}, {"serial", "serial"}, {"connections", "connections"}, {"vault", "vault"},
             {"closeSession", "close"}, {"splitH", "split 1"}, {"splitV", "split 2"}, {"broadcast", "broadcastToggle"}, {"mcp", "mcpToggle"},
-            {"design", "themeToggle"}, {"about", "about"}};
+            {"overview", "overviewToggle"}, {"design", "themeToggle"}, {"about", "about"}};
         for (const auto &[key, says] : cases) {
             b.click(more);
             QVERIFY(open(b));
@@ -310,7 +311,7 @@ private slots:
         const struct { const char *name; QStringList says; } stops[] = {
             {"tbNew", {"newSession"}}, {"tbType", {"typeMenu"}}, {"tbSsh", {"ssh"}}, {"tbSerial", {"serial"}}, {"tbConnections", {"connections"}},
             {"tbVault", {"vault"}}, {"tbCloseSession", {"close"}}, {"tbSplitH", {"split 1"}}, {"tbSplitV", {"split 2"}},
-            {"tbBroadcast", {"broadcastToggle"}}, {"tbDesign", {"themeToggle"}}, {"tbMcp", {"mcpToggle"}}, {"tbSettings", {"settings"}}};
+            {"tbBroadcast", {"broadcastToggle"}}, {"tbOverview", {"overviewToggle"}}, {"tbDesign", {"themeToggle"}}, {"tbMcp", {"mcpToggle"}}, {"tbSettings", {"settings"}}};
         for (const auto &s : stops) {
             const QString name = QString::fromLatin1(s.name);
             QCOMPARE(focusName(b), name);
@@ -373,7 +374,7 @@ private slots:
         QVERIFY(enter());
         QStringList way{focusName(b)};
         for (int i = 0; i < 14; ++i) if (const QString n = key(Qt::Key_Right); n != way.last()) way << n;
-        QCOMPARE(way, (QStringList{"tbNew", "tbType", "tbSsh", "tbSerial", "tbConnections", "tbVault", "tbDesign", "tbMcp", "tbSettings", "tbAbout"}));
+        QCOMPARE(way, (QStringList{"tbNew", "tbType", "tbSsh", "tbSerial", "tbConnections", "tbVault", "tbOverview", "tbDesign", "tbMcp", "tbSettings", "tbAbout"}));
     }
 
     // Wird der Halt mit der Tastatur gesperrt, geht es am nächsten weiter; sie steht nie auf der Leiste selbst.
@@ -382,9 +383,9 @@ private slots:
         QTest::addColumn<QString>("from");
         QTest::addColumn<QByteArray>("what");
         QTest::addColumn<QString>("to");
-        QTest::newRow("teilen") << "tbSplitH" << QByteArray("overviewOpen") << "tbDesign";
-        QTest::newRow("Broadcast") << "tbBroadcast" << QByteArray("overviewOpen") << "tbDesign";
-        QTest::newRow("schließen, Übersicht") << "tbCloseSession" << QByteArray("overviewOpen") << "tbDesign";
+        QTest::newRow("teilen") << "tbSplitH" << QByteArray("overviewOpen") << "tbOverview";
+        QTest::newRow("Broadcast") << "tbBroadcast" << QByteArray("overviewOpen") << "tbOverview";
+        QTest::newRow("schließen, Übersicht") << "tbCloseSession" << QByteArray("overviewOpen") << "tbOverview";
         QTest::newRow("schließen, keine Sitzung") << "tbCloseSession" << QByteArray("hasSession") << "tbSplitH";
     }
     void aLockedStopHandsOn()
@@ -723,7 +724,7 @@ private slots:
         for (QQuickItem *r : menuItems(b)) if (r->property("key").isValid()) spoken << accessible(r);
         QCOMPARE(spoken, (QStringList{"Neue SSH-Verbindung …", "Neue serielle Verbindung …", "Verbindungen verwalten …", "Secrets-Vault …, zu",
                                       "Session schließen", "Nebeneinander teilen", "Untereinander teilen", "Eingabe an alle Sessions, aus", "MCP-Server, an",
-                                      "Design umschalten", "Über QTmux"}));
+                                      "Übersicht, geschlossen", "Design umschalten", "Über QTmux"}));
         QTest::keyClick(b.win, Qt::Key_Escape);
         QVERIFY(shut(b));
         more->forceActiveFocus(Qt::TabFocusReason);
@@ -785,6 +786,35 @@ private slots:
         QCOMPARE(b.updates->property("told").toString(), QStringLiteral("auf "));
     }
 
+    // Offen oder zu sagen Strich, Tooltip, vorgelesener Name und die Zeile im Menü; alles aus `overviewOpen`.
+    void theOverviewButtonShowsItsState()
+    {
+        auto b = m_env.load(header(kFixed), 1400);
+        QVERIFY(b.bar);
+        QQuickItem *btn = named(b, QStringLiteral("tbOverview")), *more = named(b, QStringLiteral("tbMore"));
+        const auto name = [](QQuickItem *i) { return QAccessible::queryAccessibleInterface(i)->text(QAccessible::Name); };
+        for (const bool open : {false, true, false}) {
+            b.bar->setWidth(1400);
+            b.bar->setProperty("overviewOpen", open);
+            QVERIFY(btn->isVisible() && btn->isEnabled());
+            QCOMPARE(itemStroke(btn)->isVisible(), open);
+            QCOMPARE(btn->property("tip").toString(), open ? QStringLiteral("Übersicht schließen (⇧⌘S)") : QStringLiteral("Übersicht öffnen (⇧⌘S)"));
+            QCOMPARE(name(btn), open ? QStringLiteral("Übersicht, geöffnet") : QStringLiteral("Übersicht, geschlossen"));
+            QCOMPARE(QAccessible::queryAccessibleInterface(btn)->state().checked, open);
+            b.bar->setWidth(421);                       // die schmalste Leiste, in der sie offen noch dasteht
+            QCOMPARE(btn->isVisible(), open);
+            b.bar->setWidth(200);
+            QVERIFY(!btn->isVisible());
+            QCOMPARE(named(b, QStringLiteral("moreDot"))->isVisible(), open);
+            QCOMPARE(more->property("fullName").toString(), open ? QStringLiteral("Weitere Knöpfe, darin aktiv: Übersicht") : QStringLiteral("Weitere Knöpfe"));
+            QVERIFY(QMetaObject::invokeMethod(menuOf(b), "toggle", Q_ARG(QVariant, false)));
+            QVERIFY(this->open(b));
+            QCOMPARE(row(b, QStringLiteral("overview"))->property("value").toString(), open ? QStringLiteral("geöffnet") : QString());
+            QVERIFY(QMetaObject::invokeMethod(menuOf(b), "close"));
+            QVERIFY(shut(b));
+        }
+    }
+
     void lanStandsAtTheButtonWithoutTheStatusBar()
     {
         auto b = m_env.load(header(kFixed + kBusy), 1400);
@@ -817,12 +847,12 @@ private slots:
         auto b = m_env.load("header: HeaderBar { id: bar; hasSession: true; newTypeLabel: \"Shell\" }");
         QVERIFY(b.bar);
         BarTestEnv::Told told(b.bar);
-        QCOMPARE(told.count(), 15);   // ein neues Signal gehört unten in die Liste
+        QCOMPARE(told.count(), 16);   // ein neues Signal gehört unten in die Liste
         const struct { const char *tip; const char *says; bool locked; } cases[] = {
             {"Neue Session: Shell", "newSession", false}, {"Session-Typ wählen", "typeMenu", false}, {"Neue SSH-Verbindung", "ssh", false},
             {"Neue serielle Verbindung", "serial", false}, {"Verbindungen verwalten", "connections", false}, {"Secrets-Vault", "vault", false},
             {"Session schließen", "close", true}, {"Nebeneinander teilen", "split 1", true}, {"Untereinander teilen", "split 2", true},
-            {"Eingabe an alle Sessions", "broadcastToggle", true}, {"Dunkles Design", "themeToggle", false}, {"MCP-Server: aus", "mcpToggle", false},
+            {"Eingabe an alle Sessions", "broadcastToggle", true}, {"Übersicht ", "overviewToggle", false}, {"Dunkles Design", "themeToggle", false}, {"MCP-Server: aus", "mcpToggle", false},
             {"Einstellungen", "settings", false}, {"Über QTmux", "about", false}};
         for (const bool open : {false, true}) {   // bei offener Übersicht ist gesperrt, was auf ein Terminal wirkt
             b.bar->setProperty("overviewOpen", open);
@@ -834,6 +864,7 @@ private slots:
             }
         }
         b.bar->setProperty("overviewOpen", false);
+        QCOMPARE(named(b, QStringLiteral("tbOverview"))->property("tip").toString(), QStringLiteral("Übersicht öffnen"));   // ohne Kürzel keine leere Klammer
         b.bar->setProperty("hasSession", false);
         QVERIFY(!b.with("tip", QStringLiteral("Session schließen"))->isEnabled());
     }

@@ -59,8 +59,8 @@ Oberfläche folgt der Sprache und dem hellen oder dunklen Design Ihres Systems; 
 
 1. **Menüleiste.** Alle Befehle. Auf einem Mac steht sie oben am Bildschirmrand.
 2. **Werkzeugleiste.** Von links: neue Session und ihr Typ, SSH, seriell, Verbindungen, Secrets-Vault,
-   Session schließen, nebeneinander und untereinander teilen, Eingabe an alle Sessions. Rechts: Design
-   umschalten, MCP-Server, Einstellungen, Über QTmux.
+   Session schließen, nebeneinander und untereinander teilen, Eingabe an alle Sessions. Rechts:
+   Übersicht, Design umschalten, MCP-Server, Einstellungen, Über QTmux.
 3. **Befehlssuche.** Hier finden Sie jeden Befehl, indem Sie tippen. ⌘K / Strg+K setzt den Cursor
    hinein.
 4. **Seitenleiste.** Ihre Fenster, auf Wunsch in Gruppen. Unten legt **+ Shell** eine neue Session an,

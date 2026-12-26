@@ -92,6 +92,7 @@ HeaderState fullHeader()
     h.mcp = McpState::Lan;
     h.vaultOpen = true;
     h.broadcast = true;
+    h.overviewOpen = true;
     return h;
 }
 
@@ -163,15 +164,15 @@ private slots:
         QTest::addColumn<int>("textFull");
         QTest::addColumn<QList<int>>("table");
         QTest::newRow("verfügbar DE") << true << true << 134
-            << QList<int>{1000, 961, 911, 794, 700, 606, 514, 0, 437, 382, 233};
+            << QList<int>{1039, 1000, 950, 833, 739, 645, 553, 0, 476, 421, 233};
         QTest::newRow("available EN") << true << true << 128
-            << QList<int>{994, 955, 905, 788, 694, 600, 514, 0, 437, 382, 233};
+            << QList<int>{1033, 994, 944, 827, 733, 639, 553, 0, 476, 421, 233};
         QTest::newRow("wird geladen DE") << true << false << 160
-            << QList<int>{999, 960, 910, 793, 699, 605, 487, 0, 437, 382, 233};
+            << QList<int>{1038, 999, 949, 832, 738, 644, 526, 0, 476, 421, 233};
         QTest::newRow("fehlgeschlagen DE") << true << true << 154
-            << QList<int>{1020, 981, 931, 814, 720, 626, 514, 0, 437, 382, 233};
+            << QList<int>{1059, 1020, 970, 853, 759, 665, 553, 0, 476, 421, 233};
         QTest::newRow("ohne Hinweis") << false << false << 0
-            << QList<int>{795, 756, 706, 589, 495, 401, 0, 0, 0, 346, 197};
+            << QList<int>{834, 795, 745, 628, 534, 440, 0, 0, 0, 385, 197};
     }
     void headerTable()
     {
@@ -215,22 +216,23 @@ private slots:
 
         HeaderState s;
         HeaderMetrics m;
-        HeaderPlan h = headerPlan(s, m, 720);          // ruhig: Suchfeld kurz, zwei Knöpfe im Menü
-        QCOMPARE(h.step, int(SearchShort));
-        QVERIFY(h.more && !h.shows(Button::Design) && !h.shows(Button::About) && h.shows(Button::Ssh));
-        QVERIFY(h.searchShortText);
+        HeaderPlan h = headerPlan(s, m, 720);          // ruhig: Verbindungen, Hell/Dunkel und Über im Menü
+        QCOMPARE(h.step, int(ConnectionsGone));
+        QVERIFY(h.more && !h.shows(Button::Design) && !h.shows(Button::About) && !h.shows(Button::Ssh));
+        QVERIFY(h.shows(Button::Overview) && h.shows(Button::SplitH) && h.shows(Button::Vault));
+        QVERIFY(!h.searchShortText);
         QCOMPARE(h.dot, MoreDot::None);
         s = fullHeader();
         s.hint = s.hintClosable = true;
         m.hintTextFull = 134;
         m.hintTextShort = 42;
         h = headerPlan(s, m, 720);
-        QCOMPARE(h.step, int(SearchButton));
-        QVERIFY(h.searchAsButton && !h.shows(Button::Ssh) && h.shows(Button::Vault));
+        QCOMPARE(h.step, int(SplitGone));
+        QVERIFY(h.searchAsButton && !h.shows(Button::Ssh) && !h.shows(Button::SplitH) && h.shows(Button::Vault) && h.shows(Button::Overview));
         QCOMPARE(h.hint, HintForm::Full);
         h = headerPlan(s, m, 1100);
         QVERIFY(!h.more);
-        QCOMPARE(h.searchWidth, 280.0);
+        QCOMPARE(h.searchWidth, 241.0);
         QCOMPARE(headerPlan(s, m, 1400).searchWidth, 340.0);
     }
 
@@ -256,8 +258,8 @@ private slots:
         QCOMPARE(statusPlan(f, de, 710, WaitingIcon).step, int(WaitingIcon));
         QCOMPARE(statusPlan(f, de, 711, WaitingIcon).step, int(OwnerWaitsIcon));
         const HeaderState s = fullHeader();
-        QCOMPARE(headerPlan(s, {}, 729, ConnectionsGone).step, int(ConnectionsGone));
-        QCOMPARE(headerPlan(s, {}, 730, ConnectionsGone).step, int(SearchShort));
+        QCOMPARE(headerPlan(s, {}, 768, ConnectionsGone).step, int(ConnectionsGone));
+        QCOMPARE(headerPlan(s, {}, 769, ConnectionsGone).step, int(SearchShort));
     }
 
     // Eine Zahl für alles erst ab zwei Arten von Meldungen; eine allein behält ihr Zeichen.
@@ -288,6 +290,13 @@ private slots:
         QVERIFY(!headerAt(QuietGone, s, m).shows(Button::Mcp));
         QCOMPARE(headerAt(QuietGone, s, m).dot, MoreDot::None);
         QCOMPARE(headerAt(ActiveGone, s, m).dot, MoreDot::Accent);
+        // Die Übersicht: geschlossen weicht sie mit dem Ruhenden, offen zuletzt, dann mit Punkt.
+        s = {};
+        QVERIFY(headerAt(HintShort, s, m).shows(Button::Overview) && !headerAt(QuietGone, s, m).shows(Button::Overview));
+        QCOMPARE(headerAt(ActiveGone, s, m).dot, MoreDot::None);
+        s.overviewOpen = true;
+        QVERIFY(headerAt(CloseGone, s, m).shows(Button::Overview) && !headerAt(ActiveGone, s, m).shows(Button::Overview));
+        QCOMPARE(headerAt(ActiveGone, s, m).dot, MoreDot::Accent);
         // „LAN“ am Knopf nur bei ausgeblendeter Statusleiste, und das kostet 26 Punkte.
         s = fullHeader();
         const qreal before = headerAt(0, s, m).need;
@@ -297,8 +306,8 @@ private slots:
         QVERIFY(!headerAt(ActiveGone, s, m).mcpLabel);
         // Weichen die Verbindungsknöpfe, passt der ganze Suchtext wieder ins Feld.
         s.statusBarHidden = false;
-        QVERIFY(headerPlan(s, m, 710).searchShortText);
-        const HeaderPlan h = headerPlan(s, m, 700);
+        QVERIFY(headerPlan(s, m, 749).searchShortText);
+        const HeaderPlan h = headerPlan(s, m, 739);
         QCOMPARE(h.step, int(ConnectionsGone));
         QCOMPARE(h.searchWidth, 241.0);
         QVERIFY(!h.searchShortText);
@@ -360,6 +369,7 @@ private slots:
             HeaderState h;
             h.mcp = s.mcp;
             h.vaultOpen = s.vaultOpen;
+            h.overviewOpen = coin();
             h.broadcast = s.broadcast;
             h.statusBarHidden = coin();
             h.hint = coin();
@@ -375,7 +385,7 @@ private slots:
                 QVERIFY(q.need - floor + q.searchWidth <= width);
             }
             QCOMPARE(q.more, q.inBar.contains(false));
-            const bool activeInMenu = (h.vaultOpen && !q.shows(Button::Vault))
+            const bool activeInMenu = (h.vaultOpen && !q.shows(Button::Vault)) || (h.overviewOpen && !q.shows(Button::Overview))
                 || (h.broadcast && !q.shows(Button::Broadcast))
                 || (h.mcp == McpState::Lan && !q.shows(Button::Mcp));
             QCOMPARE(q.dot != MoreDot::None, activeInMenu);

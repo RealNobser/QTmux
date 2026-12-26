@@ -1502,3 +1502,26 @@ if(WIN32)
         endif()
     endforeach()
 endif()
+
+# Menüeinträge, die Qt unter macOS am Text erkennt und ins Programm-Menü legt (QTMUX-225): der Wächter über die Texte beider
+# Sprachen, auf jeder Plattform.
+qt_add_executable(test_menuroles tst_menuroles.cpp UnseenMain.h)
+target_link_libraries(test_menuroles PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+add_test(NAME test_menuroles COMMAND test_menuroles)
+set_tests_properties(test_menuroles PROPERTIES TIMEOUT 120 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    set_target_properties(test_menuroles PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
+# Das wirkliche native Menü (QTMUX-225), gelesen aus NSApp.mainMenu, am echten Main.qml. Braucht das Plugin cocoa; das
+# Hauptfenster bleibt dabei unsichtbar, und der Prozess bekommt kein Dock-Symbol und nicht den Fokus.
+if(APPLE)
+    enable_language(OBJCXX)
+    find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
+    qt_add_executable(test_nativemenu tst_nativemenu.mm UnseenMain.h)
+    target_link_libraries(test_nativemenu PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick Qt6::GuiPrivate
+        "-framework AppKit")
+    add_test(NAME test_nativemenu COMMAND test_nativemenu)
+    set_tests_properties(test_nativemenu PROPERTIES TIMEOUT 120
+        ENVIRONMENT "QT_QPA_PLATFORM=cocoa;QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM=1")
+endif()
