@@ -1135,7 +1135,9 @@ void SessionModel::saveHistoryFor(int row, int key) const {
     // heisst: der Stand auf der Platte gilt unveraendert weiter.
     if (!s || s->hasPendingHistory()) return;
     const QByteArray head = historydump::header(s->cols());   // QTMUX-130: Breite festhalten
-    const QByteArray dump = s->screen() ? historydump::newestOf(s->screen()->serializeAnsi(), historyLimit() - head.size()) : QByteArray();
+    const QByteArray whole = s->screen() ? s->screen()->serializeAnsi() : QByteArray();
+    const QByteArray dump = historydump::newestOf(whole, historyLimit() - head.size());
+    if (dump.size() < whole.size() && !historydump::hasText(dump)) return;   // Leeres ersetzt keinen Verlauf
     const QString path = historyPath(key);
     if (dump.isEmpty()) { QFile::remove(path); return; }
     // Ganz oder gar nicht (QTMUX-239): Schlägt ein Schritt fehl, bleibt die alte Datei. Einen nur teilweise geschriebenen

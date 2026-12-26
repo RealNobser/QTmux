@@ -13,10 +13,12 @@
 
 #include <QElapsedTimer>
 #include <QQmlExpression>
+#include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QtQml/QQmlExtensionPlugin>
 
+#include <array>
 #ifndef Q_OS_WIN
 #include <csignal>
 #include <sys/resource.h>
@@ -454,17 +456,252 @@ private slots:
         m.pruneHistoryExcept({});
     }
 
+    // Eine einzige Zeile, länger als die Grenze, so wie `serializeAnsi` sie wirklich liefert: Dahinter stehen immer ein
+    // Umbruch und das Ende von Farbe und Link. Das allein ist kein Verlauf.
+    void oneLongLineKeepsItsEnd_data()
+    {
+        QTest::addColumn<QByteArray>("before");
+        QTest::addColumn<bool>("styled");
+        QTest::addColumn<bool>("links");
+        const QByteArray link("\x1b]8;;https://example.org/ziel\x1b\\");
+        QTest::newRow("Farbwechsel") << QByteArray() << true << false;
+        QTest::newRow("Farbwechsel, offener Link") << link << true << false;
+        QTest::newRow("nur Text") << QByteArray() << false << false;
+        QTest::newRow("nur Text, offener Link") << link << false << false;
+        QTest::newRow("viele Links") << QByteArray() << false << true;
+    }
+    void oneLongLineKeepsItsEnd()
+    {
+        QFETCH(QByteArray, before);
+        QFETCH(bool, styled);
+        QFETCH(bool, links);
+        const auto back = qScopeGuard([] { SessionModel::setHistoryLimitForTest(0); });
+        QDir().mkpath(m_folder);
+        SessionModel m;
+        const int row = m.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+        VtScreen *screen = m.sessions().at(row)->screen();
+        screen->inputWrite(before);
+        for (int i = 0; i < 300; ++i) {
+            if (styled) screen->inputWrite(i % 2 ? "\x1b[1m" : "\x1b[22m");
+            if (links) screen->inputWrite("\x1b]8;;https://example.org/" + QByteArray::number(i) + "\x1b\\");
+            screen->inputWrite("w" + QByteArray::number(1000 + i));
+        }
+        const QByteArray whole = screen->serializeAnsi();
+        QCOMPARE(whole.count("\r\n"), 1);
+        QVERIFY(whole.endsWith("\x1b[0m"));
+        const auto plain = [](const QByteArray &ansi) {
+            VtScreen s(24, 80);
+            s.inputWrite(ansi);
+            return s.screenText().remove(u'\n').trimmed();
+        };
+        const QString all = plain(whole);
+        for (int most = 400; most < 480; ++most) {                       // jede Stelle, auch mitten in Farbe und Link
+            SessionModel::setHistoryLimitForTest(most);
+            m.saveHistoryFor(row, 963);
+            QByteArray saved = bytesOf(fileOf(963));
+            QVERIFY2(!saved.isEmpty() && saved.size() <= most, qPrintable(QString::number(saved.size())));
+            QVERIFY(historydump::takeHeader(saved) > 0);
+            const QString text = plain(saved);
+            QVERIFY2(text.endsWith(QStringLiteral("w1299")) && all.endsWith(text), qPrintable(QString::number(most) + u' ' + text));
+        }
+        m.pruneHistoryExcept({});
+    }
+
+    // Der Platz wird genutzt: Eine überlange Zeile bleibt zum Teil, auch wenn nach ihr noch kurze kommen.
+    void theRoomIsUsed_data()
+    {
+        QTest::addColumn<bool>("styled");
+        QTest::addColumn<int>("letters");
+        QTest::addColumn<QByteArray>("after");
+        QTest::newRow("bunt, ohne Umbruch") << true << 6000 << QByteArray();
+        QTest::newRow("bunt, mit Zeilenende") << true << 6000 << QByteArray("\r\n");
+        QTest::newRow("schlicht") << false << 48000 << QByteArray();
+        QTest::newRow("schlicht, mit Zeilenende") << false << 48000 << QByteArray("\r\n");
+        QTest::newRow("schlicht, letztes Wort bunt") << false << 48000 << QByteArray("\x1b[31mFEHLER\x1b[0m");
+        QTest::newRow("schlicht, letztes Wort ein Link") << false << 48000 << QByteArray("\x1b]8;;https://example.org/ziel\x1b\\hier\x1b]8;;\x1b\\");
+        QTest::newRow("bunt, danach drei kurze") << true << 6000 << QByteArray("\r\nkurz 1\r\nkurz 2\r\nkurz 3\r\n");
+        QTest::newRow("schlicht, danach drei kurze") << false << 48000 << QByteArray("\r\nkurz 1\r\nkurz 2\r\nkurz 3\r\n");
+    }
+    void theRoomIsUsed()
+    {
+        QFETCH(bool, styled);
+        QFETCH(int, letters);
+        QFETCH(QByteArray, after);
+        const auto back = qScopeGuard([] { SessionModel::setHistoryLimitForTest(0); });
+        SessionModel::setHistoryLimitForTest(20000);
+        QDir().mkpath(m_folder);
+        SessionModel m;
+        const int row = m.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+        VtScreen *screen = m.sessions().at(row)->screen();
+        QByteArray in;
+        for (int i = 0; i < letters; ++i) {
+            if (styled) in += i % 2 ? "\x1b[38;2;200;30;30m" : "\x1b[38;2;30;200;30m";
+            in += char('a' + i % 26);
+        }
+        screen->inputWrite(in + after);
+        const auto plain = [](const QByteArray &ansi) {
+            VtScreen s(24, 80);
+            s.inputWrite(ansi);
+            QByteArray out;
+            const QByteArray all = s.serializeAnsi();
+            for (qsizetype i = 0; i < all.size(); ++i) {
+                if (all.at(i) == '\x1b') i = all.indexOf('m', i);
+                else out += all.at(i);
+            }
+            return out;
+        };
+        const QByteArray whole = screen->serializeAnsi();
+        QVERIFY2(whole.size() > 40000, qPrintable(QString::number(whole.size())));
+        m.saveHistoryFor(row, 966);
+        QByteArray saved = bytesOf(fileOf(966));
+        QVERIFY2(saved.size() <= 20000 && saved.size() > 14000, qPrintable(QString::number(saved.size())));
+        QVERIFY(historydump::takeHeader(saved) > 0);
+        QVERIFY(plain(whole).endsWith(plain(saved)));
+        QCOMPARE(saved.count("kurz"), after.count("kurz"));
+        m.pruneHistoryExcept({});
+    }
+
+    /// Jedes Zeichen des Stroms mit dem, was dort gilt: Farbangabe und Linkangabe im Wortlaut.
+    static QList<std::array<QByteArray, 3>> letters(const QByteArray &ansi)
+    {
+        QList<std::array<QByteArray, 3>> out;
+        QByteArray style = "\x1b[0m", link = "\x1b]8;;\x1b\\";
+        for (qsizetype i = 0; i < ansi.size();) {
+            if (ansi.at(i) == '\x1b') {
+                const bool isLink = ansi.at(i + 1) == ']';
+                const qsizetype to = isLink ? ansi.indexOf("\x1b\\", i + 1) + 2 : ansi.indexOf('m', i) + 1;
+                (isLink ? link : style) = ansi.mid(i, to - i);
+                i = to;
+                continue;
+            }
+            qsizetype n = 1;
+            while (i + n < ansi.size() && (uchar(ansi.at(i + n)) & 0xc0) == 0x80) ++n;
+            out << std::array<QByteArray, 3>{ansi.mid(i, n), style, link};
+            i += n;
+        }
+        return out;
+    }
+    // Zufällige Verläufe mit festem Startwert, jede vierte Zeile überlang: Der Rest ist nie zu groß, nutzt mindestens die
+    // Hälfte dessen, was die Regel lässt, und ist Zeichen für Zeichen das Ende des Ganzen, samt Farbe und Link.
+    void anyHistoryKeepsItsEnd()
+    {
+        QRandomGenerator random(239);
+        const auto below = [&random](int n) { return int(random.bounded(n)); };
+        int shortened = 0;
+        for (int round = 0; round < 400; ++round) {
+            VtScreen screen(24, 80);
+            const int rows = 1 + below(12);
+            for (int l = 0; l < rows; ++l) {
+                const int length = below(4) == 0 ? 2000 + below(6000) : below(200);
+                const int changes = below(3) == 0 ? 0 : 1 + below(40);       // im Mittel nach so vielen Zeichen
+                QByteArray in;
+                for (int i = 0; i < length; ++i) {
+                    if (changes && below(changes) == 0) {
+                        switch (below(5)) {
+                        case 0: in += "\x1b[0m"; break;
+                        case 1: in += "\x1b[1m"; break;
+                        case 2: in += "\x1b[38;2;" + QByteArray::number(below(256)) + ";30;30m"; break;
+                        case 3: in += "\x1b]8;;https://example.org/" + QByteArray::number(below(50)) + "\x1b\\"; break;
+                        default: in += "\x1b]8;;\x1b\\"; break;
+                        }
+                    }
+                    const int kind = below(20);
+                    in += kind == 0 ? QByteArray("ä") : kind == 1 ? QByteArray("漢") : kind < 5 ? QByteArray(" ") : QByteArray(1, char('a' + below(26)));
+                }
+                if (below(3) == 0) in += "\x1b[1;31mFEHLER\x1b[0m";
+                screen.inputWrite(in + (l + 1 < rows || below(2) ? "\r\n" : ""));
+            }
+            const QByteArray whole = screen.serializeAnsi();
+            const int most = 1000 + below(8000);
+            const QByteArray rest = historydump::newestOf(whole, most);
+            const QByteArray at = "Runde " + QByteArray::number(round) + ", Grenze " + QByteArray::number(most) + ", " + QByteArray::number(rest.size()) + " von " + QByteArray::number(whole.size());
+            if (whole.size() <= most) { QCOMPARE(rest, whole); continue; }
+            ++shortened;
+            QVERIFY2(rest.size() <= most && rest.size() >= (most - most / 4) / 2, at.constData());
+            const auto all = letters(whole), left = letters(rest);
+            QVERIFY2(!left.isEmpty() && left.size() < all.size() && left == all.last(left.size()), at.constData());
+            QVERIFY2(historydump::hasText(rest) || !historydump::hasText(whole.right(most / 4)), at.constData());
+        }
+        QVERIFY2(shortened > 150, qPrintable(QString::number(shortened)));
+    }
+
+    // Kopfzeile und Verlauf zusammen genau an der Grenze: nichts fällt weg, und der nächste Start liest es. Ein Byte weniger
+    // Platz, und die älteste Zeile geht.
+    void exactlyAtTheLimit()
+    {
+        const auto back = qScopeGuard([] { SessionModel::setHistoryLimitForTest(0); });
+        QDir().mkpath(m_folder);
+        SessionModel m;
+        const int row = m.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+        Session *s = m.sessions().at(row);
+        for (int i = 0; i < 100; ++i) s->screen()->inputWrite("Zeile " + QByteArray::number(i) + "\r\n");
+        const QByteArray whole = historydump::header(s->cols()) + s->screen()->serializeAnsi();
+        SessionModel::setHistoryLimitForTest(whole.size());
+        m.saveHistoryFor(row, 964);
+        QCOMPARE(bytesOf(fileOf(964)), whole);
+        SessionModel again;
+        const int next = again.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+        again.loadHistoryFor(next, 964);
+        QCOMPARE(again.restoreReport(3, true).value("historyUnread").toInt(), 0);
+        SessionModel::setHistoryLimitForTest(whole.size() - 1);
+        m.saveHistoryFor(row, 964);
+        const QByteArray less = bytesOf(fileOf(964));
+        QVERIFY(less.size() < whole.size() && less.contains("Zeile 99\r\n") && !less.contains("Zeile 0\r\n"));
+        m.pruneHistoryExcept({});
+    }
+
+    // Passt nur Leeres hinein, bleibt der alte Verlauf.
+    void nothingLeftKeepsTheOld_data()
+    {
+        QTest::addColumn<bool>("links");
+        QTest::newRow("Farben") << false;
+        QTest::newRow("Links") << true;
+    }
+    void nothingLeftKeepsTheOld()
+    {
+        QFETCH(bool, links);
+        const auto back = qScopeGuard([] { SessionModel::setHistoryLimitForTest(0); });
+        QDir().mkpath(m_folder);
+        SessionModel m;
+        const int row = m.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+        VtScreen *screen = m.sessions().at(row)->screen();
+        screen->inputWrite("ALT\r\n");
+        m.saveHistoryFor(row, 965);
+        const QByteArray old = bytesOf(fileOf(965));
+        QVERIFY(old.contains("ALT"));
+        if (links) screen->inputWrite("\x1b[48;2;10;20;30m");            // sonst fielen Leerzeichen am Zeilenende weg
+        for (int i = 0; i < 300; ++i)
+            screen->inputWrite(links ? "\x1b]8;;https://example.org/" + QByteArray::number(i) + "\x1b\\ " : QByteArray(i % 2 ? "\x1b[48;2;10;20;30m " : "\x1b[48;2;30;20;10m "));
+        SessionModel::setHistoryLimitForTest(600);
+        QVERIFY(screen->serializeAnsi().size() > 2000);
+        m.saveHistoryFor(row, 965);
+        QCOMPARE(bytesOf(fileOf(965)), old);
+        m.pruneHistoryExcept({});
+    }
+
     void newestOfCutsWhereItMay()
     {
         const auto cut = [](const QByteArray &d, qsizetype most) { return historydump::newestOf(d, most); };
         QCOMPARE(cut("a\r\nb\r\n", 6), QByteArray("a\r\nb\r\n"));               // genau so viel: unverändert
-        const QByteArray lines = QByteArray("\x1b[0;1m") + QByteArray("abcdefgh\r\n").repeated(100);
+        const QByteArray lines = QByteArray("\x1b[0;1m") + QByteArray("abcdefghi\r\n").repeated(100);
         const QByteArray left = cut(lines, 200);
-        QVERIFY(left.size() <= 200 && left.startsWith("\x1b[0;1mabcdefgh\r\n") && left.endsWith("abcdefgh\r\n"));
+        QVERIFY(left.size() <= 200 && left.startsWith("\x1b[0;1mabcdefghi\r\n") && left.endsWith("abcdefghi\r\n"));
         const QByteArray one = cut(QByteArray("ä").repeated(500), 201);           // eine Zeile ohne Ende: an ganzen Zeichen
         QVERIFY(!one.isEmpty() && one.size() <= 201 && one.startsWith("ä"));
         const QByteArray styled = cut(QByteArray("\x1b[0;1mxx\x1b[0;3myy").repeated(200) + "\r\n", 400);
         QVERIFY(!styled.isEmpty() && styled.size() <= 400 && styled.startsWith("\x1b[0;"));
+        // Ohne Umbruch: genau dort, wo der Platz beginnt (ein Viertel bleibt frei für das, was davor stehen muss).
+        const QByteArray colors = "\x1b[0;1m" + QByteArray(60, 'y') + "\x1b[0;3m" + QByteArray(60, 'z');
+        QCOMPARE(cut(QByteArray(1000, 'x') + colors, 200), QByteArray(150 - colors.size(), 'x') + colors);
+        const QByteArray linked = "\x1b]8;;a:1\x1b\\" + QByteArray(60, 'y') + "\x1b]8;;a:2\x1b\\" + QByteArray(60, 'z');
+        QCOMPARE(cut(QByteArray(1000, 'x') + linked, 200), QByteArray(150 - linked.size(), 'x') + linked);
+        const QByteArray edge = QByteArray(1000, 'x') + "\r\n" + QByteArray(148, 'y') + "\r\n";   // der Platz beginnt genau am Zeilenanfang
+        QCOMPARE(cut(edge, 200), edge.right(150));
+        const QByteArray inside = QByteArray(1000, 'x') + "\r\n" + QByteArray(147, 'y') + "\r\n";  // und hier zwischen den zwei Zeichen des Umbruchs
+        QCOMPARE(cut(inside, 200), inside.right(149));
+        const QByteArray target = "vorn\x1b]8;id=q1;https://example.org/" + QByteArray(300, 'z') + "\x1b\\hallo\r\n\x1b]8;;\x1b\\\x1b[0m";
+        for (int most = 60; most < 300; ++most)                                   // mitten in einem langen Link: erst dahinter
+            QVERIFY2(cut(target, most).startsWith("hallo\r\n"), cut(target, most).constData());
     }
 
 #ifndef Q_OS_WIN
