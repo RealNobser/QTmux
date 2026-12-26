@@ -17,7 +17,8 @@ Der CI-Runner hat keine Schriftfamilie (jedes Zeichen 12 × 12), und ein Fenster
 `NEEDS_ACTIVE_WINDOW(w)`: unter Windows Überspringen mit Satz, sonst ein Fehler. Es bindet
 [TestSpeaks.h](TestSpeaks.h) ein. `QTMUX_TEST_WIDE_FONT=1` stellt breite Zeichen überall nach, `QTMUX_TEST_BOX_FONT=1` die Kästen des Runners
 (gegen Qt ohne Schriften geeicht: 12 px je Zeichen); beide zusammen ergeben dort den Lauf mit Sperrung. Linux hat eigene
-Schriften: DejaVu ist 7 px breiter als die Mac-Schrift, und daran hing der rote Lauf 51874222332. Setzt ein Fall die Schrift selbst, überschreibt er das; er
+Schriften: Mit DejaVu Sans ist eine Zeile 7 px breiter als mit der Mac-Schrift, und damit ließ sich der rote Lauf 51874222332
+unter macOS nachstellen. Dass der Linux-Runner DejaVu benutzt, ist daraus erschlossen, nicht gemessen. Setzt ein Fall die Schrift selbst, überschreibt er das; er
 braucht eigene Zeilen mit `AbsoluteSpacing`. ⚠️ Ohne Schriften meldet `QFontInfo::pixelSize()` −1: „Größe + 4“ ergab
 eine Schrift von 3 px. Ein
 neues Testprogramm mit QML braucht unter Windows `WIN32_EXECUTABLE FALSE`, sonst scheitert es stumm;

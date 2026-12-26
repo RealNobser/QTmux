@@ -5352,7 +5352,7 @@ Nicht angetastet werden: die offenen Fenster und Sessions sowie der Secrets-Vaul
     </message>
     <message>
         <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="433"/>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="816"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="820"/>
         <source>Projekt anlegen</source>
         <translation>Projekt anlegen</translation>
     </message>
@@ -5382,129 +5382,129 @@ Nicht angetastet werden: die offenen Fenster und Sessions sowie der Secrets-Vaul
         <translation>Bitte entscheiden Sie noch einmal.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="479"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="480"/>
         <source>Voriger Vorschlag</source>
         <translation>Voriger Vorschlag</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="486"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="487"/>
         <source>Nächster Vorschlag</source>
         <translation>Nächster Vorschlag</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="500"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="501"/>
         <source>Aus diesem Verzeichnis wird gerade kein Projekt.</source>
         <translation>Aus diesem Verzeichnis wird gerade kein Projekt.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="502"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="503"/>
         <source>Gerade gibt es keinen Vorschlag. Wählen Sie mit „Anderes Verzeichnis …“ ein Verzeichnis, aus dem ein Projekt werden soll.</source>
         <translation>Gerade gibt es keinen Vorschlag. Wählen Sie mit „Anderes Verzeichnis …“ ein Verzeichnis, aus dem ein Projekt werden soll.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="503"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="504"/>
         <source>Gerade gibt es keinen Vorschlag. QTmux schlägt ein Projekt vor, sobald Sitzungen in einem Git-Projekt oder in einer Gruppe arbeiten, die noch zu keinem Projekt gehören.</source>
         <translation>Gerade gibt es keinen Vorschlag. QTmux schlägt ein Projekt vor, sobald Sitzungen in einem Git-Projekt oder in einer Gruppe arbeiten, die noch zu keinem Projekt gehören.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="516"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="517"/>
         <source>Die Gruppe „%1“ passt zu einem Projekt, das es schon gibt.</source>
         <translation>Die Gruppe „%1“ passt zu einem Projekt, das es schon gibt.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="517"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="518"/>
         <source>Die Gruppe „%1“ kann ein Projekt werden.</source>
         <translation>Die Gruppe „%1“ kann ein Projekt werden.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="521"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="522"/>
         <source>QTmux hat in %1 ein Git-Projekt erkannt.</source>
         <translation>QTmux hat in %1 ein Git-Projekt erkannt.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="533"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="534"/>
         <source>Zum vorhandenen Projekt „%1“ hinzufügen, statt ein neues anzulegen</source>
         <translation>Zum vorhandenen Projekt „%1“ hinzufügen, statt ein neues anzulegen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="544"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="545"/>
         <source>Nur der Name passt; kein Verzeichnis dieser Auswahl gehört bisher dorthin. Ohne das Häkchen entsteht ein zweites Projekt.</source>
         <translation>Nur der Name passt; kein Verzeichnis dieser Auswahl gehört bisher dorthin. Ohne das Häkchen entsteht ein zweites Projekt.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="561"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="562"/>
         <source>Name</source>
         <translation>Name</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="578"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="579"/>
         <source>Kürzel</source>
         <translation>Kürzel</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="592"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="593"/>
         <source>Verzeichnisse</source>
         <translation>Verzeichnisse</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="596"/>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="636"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="597"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="637"/>
         <source>Keine</source>
         <translation>Keine</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="623"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="624"/>
         <source>Worktree</source>
         <translation>Worktree</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="623"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="624"/>
         <source>Git-Wurzel</source>
         <translation>Git-Wurzel</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="632"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="633"/>
         <source>Sitzungen, die dazugehören würden</source>
         <translation>Sitzungen, die dazugehören würden</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="699"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="700"/>
         <source>Die Sitzungen bekommen noch keine Rolle. Rollen vergeben Sie danach hier im Kontextmenü oder in der Übersicht.</source>
         <translation>Die Sitzungen bekommen noch keine Rolle. Rollen vergeben Sie danach hier im Kontextmenü oder in der Übersicht.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="708"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="709"/>
         <source>Nicht mehr vorgeschlagen</source>
         <translation>Nicht mehr vorgeschlagen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="737"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="739"/>
         <source>Wieder vorschlagen</source>
         <translation>Wieder vorschlagen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="750"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="754"/>
         <source>Anderes Verzeichnis …</source>
         <translation>Anderes Verzeichnis …</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="795"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="799"/>
         <source>Nicht mehr vorschlagen</source>
         <translation>Nicht mehr vorschlagen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="806"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="810"/>
         <source>Später</source>
         <translation>Später</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="444"/>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="816"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="820"/>
         <source>Schließen</source>
         <translation>Schließen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="816"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="820"/>
         <source>Hinzufügen</source>
         <translation>Hinzufügen</translation>
     </message>
@@ -5596,17 +5596,17 @@ Nicht angetastet werden: die offenen Fenster und Sessions sowie der Secrets-Vaul
         <translation>„%1“ wird nicht mehr vorgeschlagen.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="519"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="520"/>
         <source>Aus %1 kann ein Projekt werden. Das Verzeichnis gehört zu keinem Git-Projekt.</source>
         <translation>Aus %1 kann ein Projekt werden. Das Verzeichnis gehört zu keinem Git-Projekt.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="622"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="623"/>
         <source>Verzeichnis</source>
         <translation>Verzeichnis</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="806"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="810"/>
         <source>Abbrechen</source>
         <translation>Abbrechen</translation>
     </message>
@@ -6521,109 +6521,109 @@ ame</translation>
         <translation type="vanished">Das Projekt bleibt, weil inzwischen andere Sitzungen darin stehen.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="204"/>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="531"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="205"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="533"/>
         <source>Rollensatz anlegen</source>
         <translation>Rollensatz anlegen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="216"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="217"/>
         <source>Legt für die Familie „%1“ den Meta-Coordinator an. Er verteilt Aufträge an die Coordinator der Projekte.</source>
         <translation>Legt für die Familie „%1“ den Meta-Coordinator an. Er verteilt Aufträge an die Coordinator der Projekte.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="217"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="218"/>
         <source>Legt für ein Verzeichnis je Rolle der Vorlage eine Sitzung mit ihrem Agenten und Modell an. Worker legt danach der Coordinator an.</source>
         <translation>Legt für ein Verzeichnis je Rolle der Vorlage eine Sitzung mit ihrem Agenten und Modell an. Worker legt danach der Coordinator an.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="229"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="230"/>
         <source>Mindestens eine Sitzung startet mit zusätzlichen Optionen; sie stehen unten bei der Sitzung.</source>
         <translation>Mindestens eine Sitzung startet mit zusätzlichen Optionen; sie stehen unten bei der Sitzung.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="242"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="243"/>
         <source>Verzeichnis</source>
         <translation>Verzeichnis</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="261"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="262"/>
         <source>Auswählen …</source>
         <translation>Auswählen …</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="276"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="277"/>
         <source>Das Verzeichnis gehört zum Projekt „%1“. Angelegt werden nur die Rollen, die dort noch fehlen.</source>
         <translation>Das Verzeichnis gehört zum Projekt „%1“. Angelegt werden nur die Rollen, die dort noch fehlen.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="286"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="287"/>
         <source>Neues Projekt</source>
         <translation>Neues Projekt</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="302"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="303"/>
         <source>Kürzel</source>
         <translation>Kürzel</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="348"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="349"/>
         <source>Sitzungen</source>
         <translation>Sitzungen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="386"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="387"/>
         <source>Modell des Agenten</source>
         <translation>Modell des Agenten</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="402"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="403"/>
         <source>Zusätzliche Optionen: %1</source>
         <translation>Zusätzliche Optionen: %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="403"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="404"/>
         <source>Startet mit: %1</source>
         <translation>Startet mit: %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="414"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="415"/>
         <source>Wird übersprungen: %1</source>
         <translation>Wird übersprungen: %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="414"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="415"/>
         <source>ohne Angabe</source>
         <translation>ohne Angabe</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="459"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="460"/>
         <source>Wählen Sie das Verzeichnis, in dem die Sitzungen arbeiten sollen.</source>
         <translation>Wählen Sie das Verzeichnis, in dem die Sitzungen arbeiten sollen.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="480"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="482"/>
         <source>Die Sitzungen werden angelegt …</source>
         <translation>Die Sitzungen werden angelegt …</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="520"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="522"/>
         <source>Abbrechen</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="319"/>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="327"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="320"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="328"/>
         <source>Familie</source>
         <translation>Familie</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="328"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="329"/>
         <source>keine</source>
         <translation>keine</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="340"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="341"/>
         <source>Familie: %1</source>
         <translation>Familie: %1</translation>
     </message>
