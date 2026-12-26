@@ -2394,10 +2394,30 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Ziehen ab** (auch das einer Gruppe); das Kürzel gilt nur, solange gezogen wird, sonst gehört Esc
   dem Terminal. Rückt das aktive Fenster an einen eingeklappten Knoten, klappt dessen Weg auf.
 
-### Gespeicherte Sicht, Kern (QTMUX-210, Teile 1 und 2, ohne Oberfläche)
+### Gespeicherte Sicht (QTMUX-210)
 
-Eine Sicht hält Fenster, Bereiche und Rollen unter einem Namen fest. Bisher gibt es nur den Kern: Nichts in der App
-ruft ihn auf, und das Speichern und Wiederherstellen beim Neustart ist unverändert.
+Eine Sicht hält Fenster, Bereiche und Rollen unter einem Namen fest. Das Speichern und Wiederherstellen beim Neustart ist
+davon unberührt. Wiederherstellen geht nur auf der Installation, die gespeichert hat; Sichern, Einlesen und Übernehmen des
+Aufbaus gibt es noch nicht.
+
+- **Oberfläche:** „Sicht speichern …“ und „Sichten …“ im Menü „Ansicht“ und in der Befehlssuche, ohne Kürzel und bewusst ohne
+  MCP-Werkzeug: Das ist Sache des Menschen. Die Entscheidungen trifft `viewmodels/SavedViews`; `Main.qml` liefert die Fenster
+  und die Einstellungen, die gerade gelten (`savedState()`; ⚠️ `Settings` schreibt verzögert, darum nicht aus `QSettings`),
+  und legt Sitzungen mit derselben Funktion an wie der Neustart (`_createSessionFromCfg`). Ein neuer Schlüssel `window/…`
+  der Sicht gehört auch in `savedState()`, sonst wird `test_viewsmain::windowSettingsAreLive` rot.
+- **Vorschau und Stempel:** `preview` rechnet, was geschähe, und gibt einen Abdruck davon mit. `restore` rechnet neu und
+  handelt nur bei gleichem Abdruck; sonst kommt die neue Vorschau mit einem Satz. Der Abdruck deckt Plan, Gründe,
+  Einstellungen, Ansicht und Aufbau, nicht die Zeit.
+- **Wiederherstellen ergänzt nur.** Läuft eine Sitzung noch, bleibt ihr Fenster, wie es ist; ihre fehlenden Nachbarn bekommen ein
+  eigenes. Die Zugehörigkeit steht vor dem Start fest, damit der Agent mit seinem Rollenbrief beginnt; entsteht die Sitzung
+  nicht, geht sie wieder. Ein gescheiterter Schritt steht im Bericht, die übrigen laufen weiter.
+- **Einstellungen:** Aussehen und Bedienung kommen mit einem Häkchen (vorab an, Unterschiede stehen darunter). Was den
+  Menschen schützt (`isProtection`), steht einzeln da, vorab aus. Gespeichert werden auch die festen Vorgaben
+  (`settingsToSave`), sonst käme eine später geänderte nicht zurück. ⚠️ Nie geänderte Tastenkürzel stehen nicht in der Sicht.
+- **Gleiches Gespräch:** Wählt eine Startzeile ihr Gespräch selbst (`codex resume --last`) und hat eine zweite Sitzung mit demselben
+  Agenten denselben Ordner, sagen Vorschau und Bericht, dass beide dasselbe bekommen können. Verhindern kann QTmux es nicht.
+- **Ordner** fragt die Vorschau je Verzeichnis einmal: Ein fehlendes Laufwerk antwortet langsam (gemessen: 256 fehlende Ordner
+  unter `/home` auf dem Mac, je einzeln gefragt, 3,8 s).
 
 - **Format** (`core/SavedView`, eine JSON-Datei je Sicht): Kennung, Name, Zeitpunkt, zufällige Kennung der
   Installation (nie der Rechnername), Fenster mit Teilungsbaum, je Bereich die Angaben aus

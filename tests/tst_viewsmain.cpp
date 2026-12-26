@@ -134,6 +134,13 @@ class TestViewsMain : public QObject {
         if (!r.value("ok").toBool()) qWarning() << r;
         return r.value("id").toString();
     }
+    /// Die Shell ist bereit, und auch danach kommt keine Startzeile (der Schirm bricht sie um, darum ohne Zwischenraum).
+    static bool noAgentStarts(Session *s)
+    {
+        const auto text = [s] { return s->screen()->screenText().simplified().remove(u' '); };
+        if (!QTest::qWaitFor([&] { return text().contains(QStringLiteral("bereit>")); })) return false;
+        return !QTest::qWaitFor([&] { return text().contains(QStringLiteral("claude")); }, 1500);
+    }
     /// Führt eine Vorschau sofort aus, ohne Dialog.
     QVariantMap run(const QString &id, bool look = false, const QStringList &protection = {}, bool agents = true)
     {
@@ -262,6 +269,32 @@ private slots:
         QCOMPARE(m_windows->count(), 2);
     }
 
+    // Zwei Fenster kommen zurück, nur eines wird gezeigt: Ein danach geteiltes Fenster nimmt keine Nummer des anderen.
+    void paneNumbersStayUnique()
+    {
+        start();
+        if (QTest::currentTestFailed()) return;
+        workWindow();
+        js(QStringLiteral("newSession(true)"));
+        js(QStringLiteral("splitPane(Qt.Horizontal, true)"));
+        js(QStringLiteral("openSessionById(%1)").arg(window(1)->sessionIds().constFirst()));
+        QTRY_COMPARE(m_windows->activeRow(), 1);
+        const QString id = save(QStringLiteral("A"));
+        js(QStringLiteral("closeWindowRow(2)"));
+        closeWork();
+        QVERIFY(!QTest::currentTestFailed());
+        js(QStringLiteral("viewRestoreDialog.openFor('%1')").arg(id));
+        QTRY_VERIFY(m_restore->property("opened").toBool());
+        click(m_restore, "viewRestoreNow");
+        QTRY_COMPARE(m_windows->count(), 3);
+        js(QStringLiteral("splitPane(Qt.Vertical, true)"));
+        QTRY_COMPARE(m_sessions->count(), 6);
+        QList<int> panes;
+        for (int i = 0; i < 3; ++i) panes += window(i)->paneIds();
+        QCOMPARE(panes.size(), 6);
+        QCOMPARE(QSet<int>(panes.begin(), panes.end()).size(), 6);
+    }
+
     // Eine Sitzung läuft noch in ihrem Fenster: Das Fenster bleibt, wie es ist, die fehlende bekommt ein eigenes.
     void aRunningWindowIsNotRebuilt()
     {
@@ -311,8 +344,7 @@ private slots:
         QVERIFY2(said.filter(QStringLiteral("schon vergeben ") + number).size() == 1, qPrintable(said.join('|')));
         QVERIFY(!hs->hierarchy().membershipOf(uids.at(0)));
         QCOMPARE(byUid(uids.at(0))->agentSessionRef(), QString());
-        QTest::qWait(300);
-        QVERIFY(!byUid(uids.at(0))->screen()->screenText().contains(QStringLiteral("claude")));
+        QVERIFY(noAgentStarts(byUid(uids.at(0))));
     }
 
     // Zwischen Vorschau und Klick ändert sich etwas: Nichts geschieht, die neue Vorschau steht da.
@@ -626,8 +658,7 @@ private slots:
         const QString id = save(QStringLiteral("A"));
         closeWork();
         QCOMPARE(run(id, false, {}, false).value("sessions").toInt(), 2);
-        QTest::qWait(300);
-        QVERIFY(!byUid(uids.at(0))->screen()->screenText().contains(QStringLiteral("--resume")));
+        QVERIFY(noAgentStarts(byUid(uids.at(0))));
         QCOMPARE(m_sessions->sessionConfig(m_sessions->rowForId(byUid(uids.at(0))->id())).value("agentSessionRef").toString(), kRef);
     }
 

@@ -361,6 +361,21 @@ rm -rf "$HOME/Library/Application Support/QTmux/QTmux-owner-int" "$T"
 - **Export/Import durch die echten Dateidialoge** ist auf keiner Maschine automatisierbar
   (Logik im Unit-Test bewiesen, Dialog-Öffnen per Screenshot) → gehört zwingend hierher.
 
+## Sicht speichern und wiederherstellen (QTMUX-210), macOS
+
+Isolierte Instanz (`QTMUX_PROFILE=sicht QTMUX_MCP_PORT=7346`), zwei Fenster, eines geteilt, mit Namen und Gruppe.
+
+1. Ansicht › Sicht speichern …: Name eintragen, Enter. Es kommt keine weitere Frage.
+2. Dasselbe noch einmal mit demselben Namen: Der Dialog fragt; Enter bricht ab, nur „Ersetzen“ ersetzt.
+3. Das geteilte Fenster schließen, Schriftgröße ändern, in den Einstellungen „Vor mehrzeiligem Einfügen warnen“ umschalten.
+4. Ansicht › Sichten … › Wiederherstellen …: Die Vorschau nennt, was läuft und was angelegt wird. Das Warnen beim Einfügen steht
+   einzeln da, ohne Häkchen.
+5. „Wiederherstellen“: Das Fenster ist mit Teilung, Namen und Gruppe zurück, die Schriftgröße auch, das Warnen beim Einfügen nicht.
+   Die übrigen Sitzungen liefen durch.
+6. Noch einmal wiederherstellen: „wird angelegt: 0“.
+
+Bewusst nicht enthalten: eine Sicht von einem anderen Rechner. Sie steht in der Liste, mit Grund, und lässt sich nicht wiederherstellen.
+
 ## Offen je Ticket (aus der `CLAUDE.md`, 2026-12-25)
 
 **Offen je Ticket.** Alle sind umgesetzt und selbst verifiziert; die Mechanik steht in der
