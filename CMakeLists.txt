@@ -585,6 +585,8 @@ target_sources(qtmux_app PRIVATE
     src/viewmodels/ProjectSettingsSetup.cpp
     src/viewmodels/CloseCheck.h
     src/viewmodels/CloseCheck.cpp
+    src/viewmodels/SavedViews.h
+    src/viewmodels/SavedViews.cpp
     src/viewmodels/RoleRights.h
     src/viewmodels/RoleRights.cpp
 )
