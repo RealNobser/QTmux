@@ -587,6 +587,34 @@ private slots:
         QCOMPARE(window(1)->sessionIds().size(), 1);
     }
 
+    // Zwei Agenten, deren Startzeile „das jüngste Gespräch hier“ nimmt: Beide können dasselbe bekommen. Die Zeile bleibt,
+    // wie der Mensch sie gestartet hat; Vorschau und Bericht nennen beide. Einer allein braucht keinen Hinweis.
+    void twoTimesTheLatest()
+    {
+        start();
+        if (QTest::currentTestFailed()) return;
+        const QStringList uids = workWindow();
+        for (const QString &u : uids)
+            m_sessions->seedAgentConfig(m_sessions->rowForId(byUid(u)->id()), QStringLiteral("codex"), QStringLiteral("codex resume --last"), QString());
+        const QString id = save(QStringLiteral("A"));
+        closeWork();
+        js(QStringLiteral("viewRestoreDialog.openFor('%1')").arg(id));
+        QTRY_VERIFY(m_restore->property("opened").toBool());
+        const auto warned = [&] { return texts(m_restore, "viewNote", "what").filter(QStringLiteral("kann dasselbe bekommen")).size(); };
+        QCOMPARE(warned(), 2);
+        click(m_restore, "viewRestoreNow");
+        for (const QString &u : uids) QTRY_VERIFY(byUid(u) && byUid(u)->screen()->screenText().contains(QStringLiteral("codex resume --last")));
+        QCOMPARE(warned(), 2);
+        js(QStringLiteral("viewRestoreDialog.close()"));
+        SavedView v;
+        QVERIFY(store().load(id, &v).ok());
+        v.windows[1].sessions[1].agentCommand.clear();
+        v.windows[1].sessions[1].agentId.clear();
+        QVERIFY(store().save(v).ok());
+        closeWork();
+        QCOMPARE(m_views->preview(id, true).value("notes").toList().size(), 0);
+    }
+
     // Ohne das Häkchen kommen die Agenten nicht; ihre Startzeile bleibt vorgemerkt.
     void withoutAgents()
     {

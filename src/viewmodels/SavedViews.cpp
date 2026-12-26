@@ -73,6 +73,7 @@ struct SavedViews::Prepared {
     Plan plan;
     SettingsComparison settings;
     QVariantList look;          ///< Ansicht des Fensters, die anders ist: {label, here, there}
+    QList<QPair<QString, int>> sameTalk;   ///< Sitzung und Fenster: könnte dasselbe Gespräch bekommen wie eine andere
     QString structure;
     QString stamp;
 };
@@ -298,6 +299,30 @@ SavedViews::Prepared SavedViews::prepare(const QString &id, bool startAgents) co
     in.installation = here.id;
     p.plan = planRestore(p.view, in);
 
+    // `codex resume --last` und Ähnliches: Welches Gespräch das ist, entscheidet erst der Agent. Zwei im selben Ordner,
+    // auch eine laufende, können dasselbe bekommen; QTmux kann das nur sagen.
+    const auto spot = [](const QString &agent, const QString &host, const QString &dir) { return agent + u'\n' + host + u'\n' + dir; };
+    QHash<QString, int> agentsAt;
+    QList<QPair<QString, QPair<QString, int>>> choosing;
+    for (const Session *s : m_sessions->sessions()) {
+        if (s->agentId().isEmpty()) continue;
+        const QVariantMap c = m_sessions->sessionConfig(m_sessions->rowForId(s->id()));
+        ++agentsAt[spot(s->agentId(), c.value("host").toString(), c.value("workingDir").toString())];
+    }
+    for (const PlannedWindow &w : p.plan.windows)
+        for (const PlannedPane &pane : w.panes) {
+            const SessionEntry &s = pane.session;
+            const QString line = s.agentCommand.isEmpty() ? s.program : s.agentCommand;
+            const AgentInfo *agent = pane.startAgent ? AgentRegistry::detect(line) : nullptr;
+            if (!agent) continue;
+            const QString at = spot(agent->id, s.host, s.workingDir);
+            ++agentsAt[at];
+            if (s.agentSessionRef.isEmpty() && AgentRegistry::conversationInLine(line).kind == LineConversation::Kind::Chosen)
+                choosing << qMakePair(at, qMakePair(s.uid, w.source));
+        }
+    for (const auto &[at, who] : std::as_const(choosing))
+        if (agentsAt.value(at) > 1) p.sameTalk << who;
+
     const SettingRules rules{HotkeyRegistry::instance()->actionIds(), ColorSchemeRegistry::instance()->names()};
     const QVariantMap st = state();
     p.settings = compareSettings(p.view, [&](const QString &k) { return settingHere(st, k); }, rules, false);
@@ -345,6 +370,7 @@ SavedViews::Prepared SavedViews::prepare(const QString &id, bool startAgents) co
             add(QJsonDocument(o).toJson(QJsonDocument::Compact) + QByteArray::number(pane.session.history.size()));
         }
     }
+    for (const auto &[uid, window] : std::as_const(p.sameTalk)) add("=" + uid.toUtf8());
     for (const Note &n : p.plan.notes) add(n.sessionUid.toUtf8() + QByteArray::number(int(n.reason)) + n.detail.toUtf8());
     for (const SettingDifference &d : p.settings.differences) add(QJsonDocument(QJsonArray{d.key, d.here, d.there}).toJson(QJsonDocument::Compact));
     add(QJsonDocument(QJsonArray::fromVariantList(p.look)).toJson(QJsonDocument::Compact));
@@ -400,6 +426,11 @@ QVariantList SavedViews::noteRows(const Prepared &p, int most) const
         }
         rows << QVariantMap{{"where", sessionPlace(p, n.sessionUid, n.window)}, {"text", t}, {"prevents", preventsSession(n.reason)}};
     }
+    for (const auto &[uid, window] : p.sameTalk) {
+        if (rows.size() >= most) break;
+        rows << QVariantMap{{"where", sessionPlace(p, uid, window)}, {"prevents", false},
+                            {"text", tr("Die Startzeile wählt ihr Gespräch selbst. Eine andere Sitzung mit diesem Agenten im selben Ordner kann dasselbe bekommen.")}};
+    }
     return rows;
 }
 
@@ -423,7 +454,7 @@ QVariantMap SavedViews::described(const Prepared &p) const
     }
     for (const Omission &o : p.settings.unusable) unusable << settingLabel(o.key, m_actionLabel) + QStringLiteral(": ") + o.message;
     out.insert({{"running", p.plan.kept.size()}, {"create", create}, {"impossible", impossible}, {"notes", noteRows(p, kMaxNotes)},
-                {"moreNotes", std::max<qsizetype>(0, p.plan.notes.size() - kMaxNotes)}, {"look", look}, {"protection", protection},
+                {"moreNotes", std::max<qsizetype>(0, p.plan.notes.size() + p.sameTalk.size() - kMaxNotes)}, {"look", look}, {"protection", protection},
                 {"unusable", unusable}, {"structure", p.structure}});
     return out;
 }
@@ -504,7 +535,7 @@ QVariantMap SavedViews::restore(const QString &id, const QString &stamp, bool st
         if (s->uid() == p.plan.focusSession) focus = s->id();
     const Appearance &a = p.view.appearance;
     return {{"done", true}, {"name", p.view.name}, {"windows", windows}, {"sessions", ids.size()}, {"sessionIds", ids}, {"running", p.plan.kept.size()},
-            {"notes", notes}, {"moreNotes", std::max<qsizetype>(0, p.plan.notes.size() - kMaxNotes)}, {"failed", failed}, {"settings", written},
+            {"notes", notes}, {"moreNotes", std::max<qsizetype>(0, p.plan.notes.size() + p.sameTalk.size() - kMaxNotes)}, {"failed", failed}, {"settings", written},
             {"focusSession", focus}, {"nextPaneId", paneId},
             {"look", !look ? QVariantMap()
                            : QVariantMap{{"sidebarWidth", a.sidebarWidth}, {"sidebarCollapsed", a.sidebarCollapsed}, {"statusBarVisible", a.statusBarVisible},
