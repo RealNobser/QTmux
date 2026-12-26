@@ -451,6 +451,9 @@ public:
     /// Zustand speichert, würde einen leeren Bildschirm sichern und den Dump auf der
     /// Platte damit vernichten — siehe `SessionModel::saveHistoryFor`.
     bool hasPendingHistory() const { return m_historyPending; }
+    /// Der zurückgehaltene Verlauf und die Breite, bei der er entstand (0 = unbekannt); leer, wenn keiner aussteht.
+    QByteArray pendingHistory() const { return m_historyPending ? m_pendingHistory : QByteArray(); }
+    int pendingHistoryCols() const { return m_pendingCols; }
 
     /// Ehrlichkeits-Marker für wiederhergestellte Sessions: schreibt eine sichtbare,
     /// gedimmt-kursive Trennzeile in den Terminal-Puffer — nach dem wiederhergestellten

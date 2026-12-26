@@ -829,6 +829,77 @@ ApplicationWindow {
             if (r >= 0) sessions.closeSession(r)
         }
     }
+    // --- Gespeicherte Sichten (QTMUX-210) ----------------------------------
+    SavedViews {
+        id: savedViews
+        sessions: sessions
+        windows: windows
+        settings: SettingsIo
+        createSession: (cfg, startAgent) => window._createSessionFromCfg(cfg, { agents: startAgent })
+        windowState: () => window.savedState()
+        actionLabel: (id) => window.hotkeyLabel(id)
+    }
+    /// Was `SavedViews` vom Fenster braucht; der Aufbau der Fenster wie in `autosaveWindows`.
+    function savedState() {
+        windowSettings.sync()                    // was eben geändert wurde, steht sonst noch nicht in den Einstellungen
+        captureSplitStates()
+        const wins = [], front = activeWindowObj()
+        let at = 0
+        for (let i = 0; i < windows.count; ++i) {
+            const w = windows.windowAt(i), isFront = w === front
+            if (isFront) at = i
+            wins.push({ name: w.name || "", group: w.group || "", activePaneId: isFront ? window.activePaneId : w.activePaneId,
+                        layoutJson: isFront ? JSON.stringify(serializeLayoutNode(window.layout)) : w.layoutJson })
+        }
+        return { windows: wins, activeWindow: at, nextPaneId: window.nextPaneId, sidebarWidth: window.sidebarWidth,
+                 sidebarCollapsed: window.sidebarCollapsed, statusBarVisible: window.statusBarVisible, collapsedGroups: window.collapsedGroups,
+                 x: window.x, y: window.y, width: window.width, height: window.height }
+    }
+    function afterViewRestored(report) {
+        window.nextPaneId = Math.max(window.nextPaneId, report.nextPaneId)
+        window.windowsRevision = window.nextRevision(window.windowsRevision)
+        const look = report.look
+        if (look.statusBarVisible !== undefined) {
+            window.statusBarVisible = look.statusBarVisible
+            if (look.sidebarWidth > 0) window.sidebarWidth = look.sidebarWidth
+            window.sidebarCollapsed = look.sidebarCollapsed
+            window.startSidebar()
+            window.collapsedGroups = look.collapsedGroups
+            window.collapsedGroupsJson = JSON.stringify(look.collapsedGroups)
+            // Nur die Größe und nur bis zum Rand dieses Bildschirms; ein Vollbild bleibt eines.
+            if (look.width > 0 && look.height > 0 && window.visibility === Window.Windowed) {
+                window.width = Math.max(window.minimumWidth, Math.min(look.width, Screen.desktopAvailableWidth))
+                window.height = Math.max(window.minimumHeight, Math.min(look.height, Screen.desktopAvailableHeight))
+            }
+        }
+        if (report.focusSession >= 0) { window.leaveOverview(); window.openSessionById(report.focusSession) }
+        window.refreshRestoreReport()
+        autosaveSoon.restart()
+    }
+    ViewSaveDialog {
+        id: viewSaveDialog
+        views: savedViews
+        onClosed: window.focusAfterDialog()
+    }
+    ViewsDialog {
+        id: viewsDialog
+        views: savedViews
+        onRestoreRequested: (id) => viewRestoreDialog.openFor(id)
+        onSaveRequested: viewSaveDialog.start()
+        onClosed: window.focusAfterDialog()
+    }
+    ViewRestoreDialog {
+        id: viewRestoreDialog
+        views: savedViews
+        agentItems: window.restoreReport.items || []
+        agentReason: (outcome) => restoreNotice.reasonText(outcome)
+        onRestored: (report) => window.afterViewRestored(report)
+        onBackRequested: viewsDialog.start()
+        onClosed: window.focusAfterDialog()
+    }
+    Action { id: actSaveView; text: qsTr("Sicht speichern …"); enabled: !prefs.capturing; onTriggered: viewSaveDialog.start() }
+    Action { id: actViews; text: qsTr("Sichten …"); enabled: !prefs.capturing; onTriggered: viewsDialog.start() }
+
     CloseCheck { id: closeCheck; sessions: sessions; board: taskBoard }
     CloseAskDialog {
         id: closeAskDialog
@@ -1642,15 +1713,19 @@ ApplicationWindow {
         return t + "|" + (cfg.host || "") + "|" + (cfg.user || "") + "|" + (cfg.workingDir || "")
                + "|" + sessions.agentIdOfCommand(line)
     }
-    function _createSessionFromCfg(cfg) {
+    // `how` (QTMUX-210, gespeicherte Sicht): {agents: Bool} statt der Einstellungen für den Neustart. Fortgesetzt wird
+    // dann genau das vermerkte Gespräch, sonst beginnt der Agent neu.
+    function _createSessionFromCfg(cfg, how) {
         // QTMUX-166: Die dauerhafte Kennung der Sitzung muss VOR dem Anlegen feststehen
         // (sie geht in die Umgebung der Shell). Danach in jedem Fall leeren: Scheitert
         // das Anlegen, darf die nächste, fremde Sitzung sie nicht erben.
         sessions.setNextSessionUid(cfg.sessionUid || "")
-        try { return window._createSessionFromCfgInner(cfg) }
+        try { return window._createSessionFromCfgInner(cfg, how) }
         finally { sessions.setNextSessionUid("") }
     }
-    function _createSessionFromCfgInner(cfg) {
+    function _createSessionFromCfgInner(cfg, how) {
+        const agents = how ? how.agents : window.restoreAgents
+        const mode = how ? 3 : window.resumeAgentMode          // 3 = genau die gemeldete Sitzung (ResumeMode::Reported)
         const t = cfg.type || 0                   // Session::Type: 0 Shell,1 Ssh,2 Serial,3 App
         if (t === 2) return sessions.createSerialSession(cfg.serialPort || "", cfg.baud || 115200)
         if (t === 3) return sessions.createPluginSession(cfg.pluginId || "", cfg.pluginType || "")
@@ -1662,11 +1737,11 @@ ApplicationWindow {
         // steht sie VOR dem Start fest. Nachträglich gesetzt kann der Prompt schon
         // durch sein, und der Fallback-Timer wird erst beim nächsten Output scharf —
         // bei einer wartenden Shell kommt der nie.
-        const wantsAgent = window.restoreAgents && !!cfg.agentCommand
+        const wantsAgent = agents && !!cfg.agentCommand
         let ref = cfg.agentSessionRef || ""
         // QTMUX-166: Der Agent kann auch das PROGRAMM der Sitzung sein (so startet ein
         // steuernder Agent seine Worker). Dann geht die Fortsetzung in die Programmzeile.
-        const progAgent = t === 0 && window.restoreAgents && !cfg.agentCommand
+        const progAgent = t === 0 && agents && !cfg.agentCommand
                           && sessions.isAgentCommand(cfg.program || "")
         // Wie der Agent zurückkommt, entscheidet EINE Stelle (AgentRegistry::restorePlan):
         // die bekannte Unterhaltung, ein frischer Start mit vorgegebener Kennung, im
@@ -1676,8 +1751,8 @@ ApplicationWindow {
         const counts = window._restoreAgentCounts
         const alone = !!counts && counts[window._agentDirKey(cfg)] === 1
         const plan = (wantsAgent || progAgent)
-            ? sessions.agentRestorePlan(agentLine, window.resumeAgentMode, ref,
-                                        window.resumeTransition && !!counts, alone)
+            ? sessions.agentRestorePlan(agentLine, mode, ref,
+                                        !how && window.resumeTransition && !!counts, alone)
             : null
         if (plan) ref = plan.ref
         // REAKTIVIERT 2026-08-13 (Owner-Entscheid Stufe 2b, QTMUX-132): Der Riegel vom
@@ -1729,7 +1804,7 @@ ApplicationWindow {
         // keinen Bericht.
         if (row >= 0 && plan)
             sessions.setRestoreOutcome(row, plan.outcome,
-                                       cfg.restorePredicted === undefined ? -1 : cfg.restorePredicted)
+                                       how ? 0 : cfg.restorePredicted === undefined ? -1 : cfg.restorePredicted)
         return row
     }
 
@@ -2318,6 +2393,7 @@ ApplicationWindow {
 
     // Fenstergeometrie + gewählter Session-Typ über Neustarts erhalten.
     Settings {
+        id: windowSettings
         category: "window"
         property alias x: window.x
         property alias y: window.y
@@ -2916,6 +2992,10 @@ ApplicationWindow {
             { shows: true, title: qsTr("Neue serielle Verbindung …"), sub: window.paletteKeys("actNewSerial"), icon: "usb",             run: function(){ serialDialog.openDialog() } },
             { safe: true, title: qsTr("Verbindungen verwalten …"),   sub: window.paletteKeys("actConnections"), icon: "bookmark",        run: function(){ prefs.open("verbindungen") } },
             { safe: true, title: qsTr("Secrets-Vault …"),            sub: window.paletteKeys("actVault"), icon: "key",             run: function(){ prefs.open("vault") } },
+            { safe: true, title: qsTr("Sicht speichern …"), sub: "", icon: "bookmark", keywords: "view save layout fenster speichern ansicht",
+              run: function(){ viewSaveDialog.start() } },
+            { safe: true, title: qsTr("Sichten …"), sub: "", icon: "bookmark", keywords: "view restore layout wiederherstellen gespeicherte sicht laden",
+              run: function(){ viewsDialog.start() } },
             { title: qsTr("Session schließen"),          sub: window.paletteKeys("actCloseSession"), icon: "x",               run: function(){ window.closeCurrent() } },
             { title: qsTr("Nebeneinander teilen"),       sub: window.paletteKeys("actSplitH"), icon: "split-h",         run: function(){ window.splitPane(Qt.Horizontal) } },
             { title: qsTr("Untereinander teilen"),       sub: window.paletteKeys("actSplitV"), icon: "split-v",         run: function(){ window.splitPane(Qt.Vertical) } },
@@ -3227,6 +3307,8 @@ ApplicationWindow {
             ShortcutMenuItem { action: actToggleSidebar }
             ShortcutMenuItem { action: actToggleStatusBar }
             ShortcutMenuItem { action: actOverview }   // QTMUX-168
+            ShortcutMenuItem { action: actSaveView }   // QTMUX-210, bewusst ohne Kürzel
+            ShortcutMenuItem { action: actViews }
             MenuSeparator {}
             // QTMUX-167: Projekt aus einem Vorschlag anlegen; abgelehnte zurückholen.
             ShortcutMenuItem {

@@ -221,6 +221,11 @@ public:
     /// Start „ohne Verlauf“ (RestoreMode::WithoutHistory): nur der Ehrlichkeits-Marker (Session::markRestored). Liegt für `key` schon ein
     /// Verlauf, überschreibt ihn dieser Lauf nicht (QTMUX-239), auch nicht nach dem Umstellen auf „Alles“.
     Q_INVOKABLE void skipHistoryFor(int row, int key);
+    /// Der Verlauf dieser Sitzung mit seiner Kopfzeile, höchstens `most` Bytes (dann fehlen die ältesten Zeilen); für
+    /// eine gespeicherte Sicht (QTMUX-210). Steht der wiederhergestellte noch aus, ist er es.
+    QByteArray historyOf(int row, qint64 most) const;
+    /// Gibt einer eben angelegten Sitzung diesen Verlauf und den Vermerk „wiederhergestellt“; leer = nur den Vermerk.
+    void giveHistory(int row, const QByteArray &history, const QDateTime &savedAt) const;
 
     /// „Bildschirm leeren" unter Erhalt des Scrollbacks (QTMUX-61). Wirkt direkt auf den
     /// Screen der Session — es wird **nichts** an die Shell geschickt: ein getipptes `clear`

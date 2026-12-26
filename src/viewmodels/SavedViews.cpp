@@ -3,7 +3,6 @@
 #include "AgentRegistry.h"
 #include "ColorScheme.h"
 #include "HierarchyStore.h"
-#include "HistoryDump.h"
 #include "HotkeyRegistry.h"
 #include "InstallationId.h"
 #include "PlainText.h"
@@ -168,7 +167,7 @@ QVariantMap SavedViews::save(const QString &nameIn, bool withHistory, const QStr
                     entry->role = m->role;
                     entry->reviewProfile = m->reviewProfile;
                 }
-            if (withHistory) entry->history = m_sessions->historyOf(row);
+            if (withHistory) entry->history = m_sessions->historyOf(row, limits::kMaxHistoryBytes);
             if (leaf.value(QLatin1String("paneId")).toInt() == activePane) w.activeSession = int(w.sessions.size());
             newIndex << int(w.sessions.size());
             w.sessions << *entry;
@@ -200,7 +199,7 @@ namespace {
 
 QString onOff(bool on) { return on ? SavedViews::tr("an") : SavedViews::tr("aus"); }
 
-QString settingLabel(const QString &key)
+QString settingLabel(const QString &key, QJSValue &actionLabel)
 {
     static const QHash<QString, const char *> names{
         {QStringLiteral("ui/language"), QT_TRANSLATE_NOOP("qtmux::SavedViews", "Sprache")},
@@ -222,7 +221,7 @@ QString settingLabel(const QString &key)
     if (const char *n = names.value(key, nullptr)) return SavedViews::tr(n);
     if (key.startsWith(QLatin1String("hotkeys/"))) {
         const QString action = key.mid(8);
-        const QString label = HotkeyRegistry::instance()->labelFor(action);
+        const QString label = actionLabel.isCallable() ? actionLabel.call({action}).toString() : QString();
         return SavedViews::tr("Tastenkürzel „%1“").arg(label.isEmpty() ? shown(action) : label);
     }
     return shown(key);
@@ -388,7 +387,7 @@ QVariantMap SavedViews::described(const Prepared &p) const
     const int impossible = int(std::count_if(p.plan.notes.begin(), p.plan.notes.end(), [](const Note &n) { return preventsSession(n.reason); }));
     QVariantList look = p.look, protection, unusable;
     for (const SettingDifference &d : p.settings.differences) {
-        QVariantMap row{{"key", d.key}, {"label", settingLabel(d.key)}, {"here", settingText(d.key, d.here)}, {"there", settingText(d.key, d.there)}};
+        QVariantMap row{{"key", d.key}, {"label", settingLabel(d.key, m_actionLabel)}, {"here", settingText(d.key, d.here)}, {"there", settingText(d.key, d.there)}};
         if (isProtection(d.key)) {
             row.insert("weaker", d.warn);
             protection << row;
@@ -396,7 +395,7 @@ QVariantMap SavedViews::described(const Prepared &p) const
             look << row;
         }
     }
-    for (const Omission &o : p.settings.unusable) unusable << settingLabel(o.key) + QStringLiteral(": ") + o.message;
+    for (const Omission &o : p.settings.unusable) unusable << settingLabel(o.key, m_actionLabel) + QStringLiteral(": ") + o.message;
     out.insert({{"running", p.plan.kept.size()}, {"create", create}, {"impossible", impossible}, {"notes", noteRows(p, kMaxNotes)},
                 {"moreNotes", std::max<qsizetype>(0, p.plan.notes.size() - kMaxNotes)}, {"look", look}, {"protection", protection},
                 {"unusable", unusable}, {"structure", p.structure}});

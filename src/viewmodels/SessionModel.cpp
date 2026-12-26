@@ -1145,6 +1145,23 @@ void SessionModel::saveHistoryFor(int row, int key) const {
     if (f.write(head) == head.size() && f.write(dump) == dump.size()) f.commit();
 }
 
+QByteArray SessionModel::historyOf(int row, qint64 most) const {
+    const Session *s = row >= 0 && row < m_sessions.size() ? m_sessions.at(row) : nullptr;
+    if (!s || !s->screen()) return {};
+    const bool waits = s->hasPendingHistory();
+    const QByteArray dump = waits ? s->pendingHistory() : s->screen()->serializeAnsi();
+    const QByteArray head = historydump::header(waits ? s->pendingHistoryCols() : s->cols());
+    return dump.isEmpty() ? QByteArray() : head + historydump::newestOf(dump, most - head.size());
+}
+
+void SessionModel::giveHistory(int row, const QByteArray &history, const QDateTime &savedAt) const {
+    if (row < 0 || row >= m_sessions.size()) return;
+    QByteArray dump = history;
+    const int cols = historydump::takeHeader(dump);
+    if (!dump.isEmpty()) m_sessions.at(row)->setPendingHistory(dump, cols);
+    m_sessions.at(row)->markRestored(dump.isEmpty() ? QDateTime() : savedAt);
+}
+
 void SessionModel::loadHistoryFor(int row, int key) {
     if (row < 0 || row >= m_sessions.size()) return;
     const QString path = historyPath(key);

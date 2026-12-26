@@ -31,6 +31,8 @@ class SavedViews : public QObject {
     Q_PROPERTY(QJSValue createSession MEMBER m_create NOTIFY changed)
     /// `function()`: der Zustand des Fensters, siehe `save`.
     Q_PROPERTY(QJSValue windowState MEMBER m_state NOTIFY changed)
+    /// `function(id)`: der Name einer Aktion mit Tastenkürzel.
+    Q_PROPERTY(QJSValue actionLabel MEMBER m_actionLabel NOTIFY changed)
 public:
     explicit SavedViews(QObject *parent = nullptr);
 
@@ -78,6 +80,7 @@ private:
     QPointer<SettingsIo> m_settings;
     mutable QJSValue m_create;
     mutable QJSValue m_state;
+    mutable QJSValue m_actionLabel;
     savedview::SavedViewStore m_store;
 };
 

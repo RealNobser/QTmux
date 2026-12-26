@@ -520,6 +520,9 @@ qt_add_qml_module(qtmux_app
         qml/dialogs/TaskCloseDialog.qml
         qml/dialogs/ProjectDeleteDialog.qml
         qml/dialogs/CloseAskDialog.qml
+        qml/dialogs/ViewSaveDialog.qml
+        qml/dialogs/ViewsDialog.qml
+        qml/dialogs/ViewRestoreDialog.qml
         qml/overview/OverviewView.qml
         qml/overview/OverviewFocusGuard.qml
         qml/overview/OverviewCard.qml
