@@ -113,8 +113,9 @@ AppDialog {
             Line {
                 objectName: "viewSame"
                 visible: !!dlg.same
-                text: !dlg.same ? "" : qsTr("„%1“ gibt es schon, gespeichert am %2.").arg(nameField.text.trim())
+                text: !dlg.same ? "" : qsTr("Schon am %1 gespeichert: „%2“.")   // der Name zuletzt, er kann „%2“ enthalten
                                              .arg(dlg.same.existsWhen.toLocaleString(Qt.locale(App.language), Locale.ShortFormat))
+                                             .arg(nameField.text.trim())
                                        + " " + (dlg.same.existsForeign ? qsTr("Sie stammt von einer anderen Installation und wird nicht ersetzt.")
                                                                        : qsTr("Beim Ersetzen geht der alte Stand verloren."))
             }

@@ -35,6 +35,8 @@ class SavedViews : public QObject {
     Q_PROPERTY(QJSValue actionLabel MEMBER m_actionLabel NOTIFY changed)
 public:
     explicit SavedViews(QObject *parent = nullptr);
+    /// Test-Naht: Ordner für die Sichten und die Kennung der Installation. Vor dem Laden des QML setzen.
+    static void setFolderForTest(const QString &dir);
 
     /// {entries: [{file, id, name, when, windows, sessions, history, foreign, readable, problem}], skipped}. Neueste
     /// zuerst, nicht lesbare am Ende mit ihrem Grund.

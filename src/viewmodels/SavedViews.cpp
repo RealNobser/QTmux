@@ -76,7 +76,21 @@ struct SavedViews::Prepared {
     QString stamp;
 };
 
-SavedViews::SavedViews(QObject *parent) : QObject(parent), m_store(SavedViewStore::profileFolder()) {}
+namespace {
+QString &testFolder()
+{
+    static QString dir;
+    return dir;
+}
+QString installationFile() { return testFolder().isEmpty() ? installationIdFile() : testFolder() + QStringLiteral("/installation-id"); }
+}  // namespace
+
+void SavedViews::setFolderForTest(const QString &dir) { testFolder() = dir; }
+
+SavedViews::SavedViews(QObject *parent)
+    : QObject(parent), m_store(testFolder().isEmpty() ? SavedViewStore::profileFolder() : testFolder() + QStringLiteral("/views"))
+{
+}
 
 QVariantMap SavedViews::state() const
 {
@@ -85,7 +99,7 @@ QVariantMap SavedViews::state() const
 
 QVariantMap SavedViews::list() const
 {
-    const QString installation = installationId(installationIdFile()).id;
+    const QString installation = installationId(installationFile()).id;
     const ViewList all = m_store.list();
     QVariantList entries;
     for (const ViewInfo &v : all.views)
@@ -107,7 +121,7 @@ QVariantMap SavedViews::save(const QString &nameIn, bool withHistory, const QStr
     const QString name = nameIn.trimmed();
     if (const QString why = savedview::nameProblem(name); !why.isEmpty()) return failed(why);
     if (!m_sessions) return failed(tr("Es ist nichts offen, was sich speichern ließe."));
-    const InstallationId here = installationId(installationIdFile());
+    const InstallationId here = installationId(installationFile());
     if (!here.ok()) return failed(here.message);
 
     // Ein vorhandener Name: Nur der Mensch entscheidet. Gefragt wird nach dem Stand auf der Platte, auch beim Ersetzen.
@@ -247,7 +261,7 @@ QString settingText(const QString &key, const QJsonValue &v)
 SavedViews::Prepared SavedViews::prepare(const QString &id, bool startAgents) const
 {
     Prepared p;
-    const InstallationId here = installationId(installationIdFile());
+    const InstallationId here = installationId(installationFile());
     if (const StoreResult r = m_store.load(id, &p.view); !r.ok()) {
         p.message = r.message;
         return p;

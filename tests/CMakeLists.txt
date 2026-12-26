@@ -1550,6 +1550,15 @@ if(WIN32)
     set_target_properties(test_historykept PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# QTMUX-210: gespeicherte Sichten am echten Main.qml, vom Speichern bis zum Bericht.
+qt_add_executable(test_viewsmain tst_viewsmain.cpp UnseenMain.h)
+target_link_libraries(test_viewsmain PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+add_test(NAME test_viewsmain COMMAND test_viewsmain)
+set_tests_properties(test_viewsmain PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    set_target_properties(test_viewsmain PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
 # Das wirkliche native Menü (QTMUX-225), gelesen aus NSApp.mainMenu, am echten Main.qml. Braucht das Plugin cocoa; das
 # Hauptfenster bleibt dabei unsichtbar, und der Prozess bekommt kein Dock-Symbol und nicht den Fokus.
 if(APPLE)
