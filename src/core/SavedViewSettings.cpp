@@ -37,6 +37,7 @@ std::optional<Rule> ruleOf(const QString &key)
         {QStringLiteral("window/copyOnSelect"), {Form::Truth, 0, 0, false}},
         {QStringLiteral("window/rightClickPaste"), {Form::Truth, 0, 0, false}},
         {QStringLiteral("window/pasteWarnMultiline"), {Form::Truth, 0, 0, true}},
+        {QStringLiteral("window/confirmClose"), {Form::Number, 0, 2, 0}},
         {QStringLiteral("window/altScrollMode"), {Form::Number, 0, 1, 0}},
         {QStringLiteral("window/appClipboardWrite"), {Form::Truth, 0, 0, true}},
         {QStringLiteral("colorSchemes/dark"), {Form::Scheme}},
@@ -94,7 +95,8 @@ bool fits(const QString &key, const Rule &r, const QJsonValue &v, const SettingR
 
 bool isProtection(const QString &key)
 {
-    return key == QLatin1String("window/pasteWarnMultiline") || key == QLatin1String("window/appClipboardWrite");
+    return key == QLatin1String("window/pasteWarnMultiline") || key == QLatin1String("window/appClipboardWrite")
+           || key == QLatin1String("window/confirmClose");
 }
 
 QString settingProblem(const QString &key, const QJsonValue &value, const SettingRules &rules)
@@ -152,8 +154,10 @@ SettingsComparison compareSettings(const SavedView &view, const std::function<QV
         QJsonValue here = storedSetting(key, current ? current(key) : QVariant());
         if (here.isUndefined()) here = rule.preset;
         if (here == there) continue;
-        // Warnen schützt eingeschaltet, Schreiben in die Zwischenablage ausgeschaltet.
-        const bool lowers = there.toBool() == (key == QLatin1String("window/appClipboardWrite"));
+        // Warnen schützt eingeschaltet, Schreiben in die Zwischenablage ausgeschaltet; „Vor dem Schließen nachfragen“
+        // schützt am meisten mit 0 (immer).
+        const bool lowers = key == QLatin1String("window/confirmClose") ? there.toInt() > here.toInt()
+                                                                        : there.toBool() == (key == QLatin1String("window/appClipboardWrite"));
         out.differences.append({key, here, there, isProtection(key) && (foreign || lowers)});
     }
     return out;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "SafeFileRead.h"
 #include "SavedView.h"
 
 /// Ablage der gespeicherten Sichten (QTMUX-210): eine Datei je Sicht in einem Ordner des Profils.
@@ -50,7 +51,9 @@ struct ViewList {
 /// nennt. Der Dateiname entsteht allein aus der geprüften Kennung (`isId`).
 class SavedViewStore {
 public:
-    explicit SavedViewStore(const QString &folder) : m_folder(folder) {}
+    /// `read` nur für Tests. Auf eine gesperrte Datei (Windows) wartet jeder Aufruf höchstens einmal
+    /// `safefile::kBusyWaitMs`, die Liste für alle Dateien zusammen.
+    explicit SavedViewStore(const QString &folder, const safefile::Reader &read = safefile::read) : m_folder(folder), m_read(read) {}
 
     /// Ordner des laufenden Profils, neben `hierarchy.json`.
     static QString profileFolder();
@@ -73,11 +76,12 @@ public:
 
 private:
     QString pathOf(const QString &fileName) const;
-    StoreResult read(const QString &fileName, SavedView *out) const;
+    StoreResult read(const QString &fileName, SavedView *out, int *leftMs = nullptr) const;
     /// `json` und `written` stammen aus `toJson` der Sicht `id`.
     StoreResult write(const QString &id, const QByteArray &json, const Result &written) const;
 
     QString m_folder;
+    safefile::Reader m_read;
 };
 
 }  // namespace qtmux::savedview

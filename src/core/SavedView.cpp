@@ -597,7 +597,7 @@ QStringList settingPatterns()
             QStringLiteral("window/terminalLigatures"), QStringLiteral("window/terminalGpuRendering"),
             QStringLiteral("window/announceHyperlinks"),
             QStringLiteral("window/copyOnSelect"), QStringLiteral("window/rightClickPaste"),
-            QStringLiteral("window/pasteWarnMultiline"), QStringLiteral("window/altScrollMode"),
+            QStringLiteral("window/pasteWarnMultiline"), QStringLiteral("window/confirmClose"), QStringLiteral("window/altScrollMode"),
             QStringLiteral("window/appClipboardWrite"),
             QStringLiteral("colorSchemes/"), QStringLiteral("hotkeys/")};
 }

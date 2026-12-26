@@ -50,6 +50,7 @@ private slots:
                                 "window/rightClickPaste", "window/pasteWarnMultiline", "window/appClipboardWrite"})
             row(key, {true, false}, notTruth);
         row("window/altScrollMode", {0, 1}, {2, -1, true});
+        row("window/confirmClose", {0, 1, 2}, {3, -1, true, "0"});
         row("colorSchemes/dark", {"QTmux Dunkel"}, {"gibt es nicht", "", 1});
         row("colorSchemes/light", {"QTmux Hell"}, {"gibt es nicht", "", 1});
         row("colorSchemes/imported", {QJsonArray{}, QJsonArray{kScheme}},
@@ -91,7 +92,7 @@ private slots:
     /// Sicht und Export: Ein neuer Schlüssel gehört bewusst eingeordnet, hier oder in die Erlaubnisliste.
     void bothListsBelongTogether()
     {
-        const QStringList exportedOnly{"window/confirmQuit", "window/confirmClose", "window/restoreSessionMode", "window/quakeMode", "window/preventSleep",
+        const QStringList exportedOnly{"window/confirmQuit", "window/restoreSessionMode", "window/quakeMode", "window/preventSleep",
                                        "window/defaultShellProgram", "window/restoreAgents", "window/resumeAgentMode", "window/stallMinutes",
                                        "mcp/port", "mcp/bindAddress", "roles/roleSetTemplate", "roles/suggestMode", "profiles/"};
         QStringList exported;
@@ -186,6 +187,26 @@ private slots:
         QVERIFY(warn(safe, true));
     }
 
+    /// „Vor dem Schließen nachfragen“ hat drei Stufen: 0 immer, 1 nur wenn etwas läuft, 2 nie.
+    void askingBeforeClosingIsAProtection()
+    {
+        const QString key = QStringLiteral("window/confirmClose");
+        QVERIFY(isProtection(key) && isSettingKey(key));
+        const auto diff = [&](const QVariant &here, int there, bool foreign) {
+            return compareSettings(viewOf({{key, there}}), [&](const QString &) { return here; }, m_rules, foreign).differences;
+        };
+        QVERIFY(diff({}, 0, false).isEmpty());                                     // nicht gespeichert heißt immer
+        for (int here : {0, 1, 2})
+            for (int there : {0, 1, 2}) {
+                const auto d = diff(QString::number(here), there, false);
+                QCOMPARE(d.size(), here == there ? 0 : 1);
+                if (here == there) continue;
+                QCOMPARE(d.first().warn, there > here);
+                QVERIFY(diff(here, there, true).first().warn);
+            }
+        QVERIFY(!settingProblem(key, 3, m_rules).isEmpty());
+    }
+
     /// Die Vorgaben stehen in Main.qml; weichen sie ab, meldete der Vergleich Falsches.
     void presetsMatchTheApp()
     {
@@ -202,7 +223,7 @@ private slots:
             QVERIFY(compareSettings(viewOf({{key, preset}}), {}, m_rules, true).differences.isEmpty());
             ++found;
         }
-        QCOMPARE(found, 9);
+        QCOMPARE(found, 10);
 
         // Das Design steht nicht in Main.qml: Vorgabe ist der erste Wert der Aufzählung.
         const auto textOf = [](const char *file) {

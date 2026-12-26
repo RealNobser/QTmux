@@ -725,7 +725,7 @@ private slots:
         for (const char *k : {"ui/language", "ui/themeMode", "colorSchemes/eigen", "hotkeys/newTab", "window/terminalFontFamily",
                               "window/terminalFontSize", "window/terminalLigatures", "window/terminalGpuRendering",
                               "window/announceHyperlinks", "window/copyOnSelect", "window/rightClickPaste",
-                              "window/pasteWarnMultiline", "window/altScrollMode", "window/appClipboardWrite"})
+                              "window/pasteWarnMultiline", "window/confirmClose", "window/altScrollMode", "window/appClipboardWrite"})
             QVERIFY2(isSettingKey(QLatin1String(k)), k);
         QJsonObject settings{{"ui/language", "en"}};
         for (const QString &k : never) {

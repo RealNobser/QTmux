@@ -119,6 +119,37 @@ private slots:
         QCOMPARE(store.remove(SavedViewStore::fileNameFor(uid(1))).error, SE::NotFound);
     }
 
+    /// Kurz gesperrt (Windows, gleich nach dem Schreiben) heißt nicht unlesbar; viele Sperren halten die Liste nicht lange auf.
+    void aShortLockIsWaitedFor()
+    {
+        const SavedViewStore plain(folder());
+        for (int i = 1; i <= 20; ++i) QVERIFY(plain.save(sample(i)).ok());
+        int busy = 3;
+        const auto reader = [&](const QString &path, qint64 most) {
+            if (busy == 0) return safefile::read(path, most);
+            if (busy > 0) --busy;
+            safefile::Result r;
+            r.busy = true;
+            r.error = QStringLiteral("gesperrt");
+            return r;
+        };
+        const SavedViewStore store(folder(), reader);
+        SavedView v;
+        QVERIFY(store.load(uid(1), &v).ok());
+        busy = 3;
+        QVERIFY(store.rename(uid(1), QStringLiteral("Neu")).ok());
+        busy = -1;
+        QElapsedTimer t;
+        t.start();
+        const ViewList l = store.list();
+        QVERIFY2(t.elapsed() < 4 * safefile::kBusyWaitMs, qPrintable(QString::number(t.elapsed())));
+        QCOMPARE(l.views.size(), 20);
+        QVERIFY(std::none_of(l.views.cbegin(), l.views.cend(), [](const ViewInfo &i) { return i.status.ok(); }));
+        const QByteArray before = readAll(file(2));
+        QCOMPARE(store.save(sample(2, "Anders")).error, SE::Unreadable);   // gesperrt wird nicht ersetzt
+        QCOMPARE(readAll(file(2)), before);
+    }
+
     void onlyTheUserMayRead()
     {
 #ifdef Q_OS_WIN

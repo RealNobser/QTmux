@@ -35,7 +35,7 @@ QString SavedViewStore::fileNameFor(const QString &id) { return isId(id) ? id + 
 
 QString SavedViewStore::pathOf(const QString &fileName) const { return m_folder + QLatin1Char('/') + fileName; }
 
-StoreResult SavedViewStore::read(const QString &fileName, SavedView *out) const
+StoreResult SavedViewStore::read(const QString &fileName, SavedView *out, int *leftMs) const
 {
     const QString id = fileName.chopped(qMin(fileName.size(), kSuffix.size()));
     if (fileNameFor(id) != fileName)
@@ -46,7 +46,7 @@ StoreResult SavedViewStore::read(const QString &fileName, SavedView *out) const
     // Ein Verweis führte aus dem Ordner hinaus, beim Lesen wie beim Ersetzen.
     if (fi.isSymLink() || !fi.isFile())
         return failure(E::NotRegular, QCoreApplication::translate("qtmux::savedview", "An der Stelle der Sicht liegt keine gewöhnliche Datei."));
-    const safefile::Result file = safefile::read(fi.filePath(), limits::kMaxFileBytes);
+    const safefile::Result file = safefile::readWaiting(fi.filePath(), limits::kMaxFileBytes, m_read, leftMs);
     if (!file.ok) return failure(E::Unreadable, file.error);
     SavedView view;
     const Result r = fromJson(file.data, &view);
@@ -62,11 +62,12 @@ ViewList SavedViewStore::list() const
     ViewList out;
     const QStringList files = candidates(m_folder);
     out.skipped = int(qMax(qsizetype(0), files.size() - kMaxViews));
+    int leftMs = safefile::kBusyWaitMs;
     for (const QString &fileName : files.first(qMin(files.size(), qsizetype(kMaxViews)))) {
         SavedView v;
         ViewInfo info;
         info.fileName = fileName;
-        info.status = read(fileName, &v);
+        info.status = read(fileName, &v, &leftMs);
         if (info.status.ok()) {
             info.id = v.id;
             info.name = v.name;
