@@ -974,10 +974,12 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     `AgentRegistry::cleanStartLine` nimmt heraus, was nur eine Unterhaltung auswählt
     (`AgentInfo::sessionFlags`, `sessionValueFlags` samt Wert); `sessionRefInLine` liest eine
     Kennung aus der Zeile (`sessionIdFlags`). Der Wert geht auch in Anführungszeichen, mit `=` und verklebt
-    (`-r<Kennung>`) mit seinem Schalter (QTMUX-224); vorher blieb er als Prompttext stehen. Beide und
-    `conversationInLine` zerlegen die Zeile an EINER Stelle (`splitWords`). Ein Prompttext bleibt Zeichen für Zeichen,
-    ebenso alles hinter `--` oder `|`, `;`, `&&`. Trägt eine gespeicherte Zeile den Rest schon (`claude "<Kennung>"`),
-    nimmt `withoutLeftOverRef` ihn beim Wiederherstellen heraus, nur bei genau der Kennung derselben Sitzung. `resumeCommand` bereinigt zuerst und fügt dann die
+    (`-r<Kennung>`) mit seinem Schalter (QTMUX-224); vorher blieb er als Prompttext stehen. Bereinigen, Einsetzen,
+    `conversationInLine` und `withoutLeftOverRef` lesen dieselbe Zerlegung (`AgentArgs`); sie allein sagt, wo die
+    Schalter des Agenten enden: bei `--`, `|`, `;`, `&` und Zeilenumbruch. Eine Umleitung (`2>&1`, `> datei`) beendet
+    das Kommando nicht und ist nie ein Wert. Ein Prompttext bleibt Zeichen für Zeichen, ebenso alles hinter dem Ende.
+    Trägt eine gespeicherte Zeile den Rest schon (`claude "<Kennung>"`), nimmt `withoutLeftOverRef` ihn beim
+    Wiederherstellen heraus, nur bei genau der Kennung derselben Sitzung. `resumeCommand` bereinigt zuerst und fügt dann die
     Vorlage des Modus ein. Vorher traf ein getipptes `--continue` auf die Vorlage `--resume
     <id>`, und eine vorgegebene `--session-id` ließ den Neustart scheitern. Leere Listen = die
     Zeile bleibt, wie sie ist (alle Agenten außer Claude Code, mangels Messung).
