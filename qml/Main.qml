@@ -841,7 +841,6 @@ ApplicationWindow {
     }
     /// Was `SavedViews` vom Fenster braucht; der Aufbau der Fenster wie in `autosaveWindows`.
     function savedState() {
-        windowSettings.sync()                    // was eben geändert wurde, steht sonst noch nicht in den Einstellungen
         captureSplitStates()
         const wins = [], front = activeWindowObj()
         let at = 0
@@ -851,7 +850,14 @@ ApplicationWindow {
             wins.push({ name: w.name || "", group: w.group || "", activePaneId: isFront ? window.activePaneId : w.activePaneId,
                         layoutJson: isFront ? JSON.stringify(serializeLayoutNode(window.layout)) : w.layoutJson })
         }
-        return { windows: wins, activeWindow: at, nextPaneId: window.nextPaneId, sidebarWidth: window.sidebarWidth,
+        // Was hier eben geändert wurde, schreibt QML erst verzögert in die Einstellungen; darum die Werte selbst.
+        const now = { "window/terminalFontFamily": window.terminalFontFamily, "window/terminalFontSize": window.terminalFontSize,
+                      "window/terminalLigatures": window.terminalLigatures, "window/terminalGpuRendering": window.terminalGpuRendering,
+                      "window/announceHyperlinks": window.announceHyperlinks, "window/copyOnSelect": window.copyOnSelect,
+                      "window/rightClickPaste": window.rightClickPaste, "window/pasteWarnMultiline": window.pasteWarnMultiline,
+                      "window/confirmClose": window.confirmClose, "window/altScrollMode": window.altScrollMode,
+                      "window/appClipboardWrite": window.appClipboardWrite }
+        return { settings: now, windows: wins, activeWindow: at, nextPaneId: window.nextPaneId, sidebarWidth: window.sidebarWidth,
                  sidebarCollapsed: window.sidebarCollapsed, statusBarVisible: window.statusBarVisible, collapsedGroups: window.collapsedGroups,
                  x: window.x, y: window.y, width: window.width, height: window.height }
     }
@@ -2393,7 +2399,6 @@ ApplicationWindow {
 
     // Fenstergeometrie + gewählter Session-Typ über Neustarts erhalten.
     Settings {
-        id: windowSettings
         category: "window"
         property alias x: window.x
         property alias y: window.y

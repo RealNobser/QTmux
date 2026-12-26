@@ -17,6 +17,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QJSEngine>
 #include <QLocale>
 #include <QScopeGuard>
 
@@ -95,6 +96,13 @@ SavedViews::SavedViews(QObject *parent)
 QVariantMap SavedViews::state() const
 {
     return m_state.isCallable() ? m_state.call().toVariant().toMap() : QVariantMap();
+}
+
+QVariant SavedViews::settingHere(const QVariantMap &state, const QString &key) const
+{
+    const QVariantMap now = state.value("settings").toMap();
+    if (now.contains(key)) return now.value(key);
+    return m_settings ? m_settings->valueFor(key) : QVariant();
 }
 
 QVariantMap SavedViews::list() const
@@ -194,7 +202,7 @@ QVariantMap SavedViews::save(const QString &nameIn, bool withHistory, const QStr
         v.windows << w;
     }
     if (v.windows.isEmpty()) return failed(tr("Es ist nichts offen, was sich speichern ließe."));
-    if (m_settings) v.settings = settingsToSave(m_settings->exportableKeys(), [this](const QString &k) { return settingHere(k); });
+    if (m_settings) v.settings = settingsToSave(m_settings->exportableKeys() + st.value("settings").toMap().keys(), [&](const QString &k) { return settingHere(st, k); });
 
     const StoreResult r = m_store.save(v);
     if (!r.ok()) return failed(r.message);
@@ -281,15 +289,19 @@ SavedViews::Prepared SavedViews::prepare(const QString &id, bool startAgents) co
     PlanInput in;
     for (const Session *s : m_sessions->sessions()) in.running << RunningSession{s->uid(), s->agentId(), s->agentSessionRef()};
     if (hs) in.structure = hs->hierarchy();
-    in.directoryExists = [](const QString &dir) { return QFileInfo(dir).isDir(); };
+    QHash<QString, bool> asked;   // je Ordner eine Frage: Ein Netzlaufwerk oder ein fehlendes Laufwerk antwortet langsam
+    in.directoryExists = [&asked](const QString &dir) {
+        const auto it = asked.constFind(dir);
+        return it != asked.cend() ? *it : *asked.insert(dir, QFileInfo(dir).isDir());
+    };
     in.startAgents = startAgents;
     in.installation = here.id;
     p.plan = planRestore(p.view, in);
 
     const SettingRules rules{HotkeyRegistry::instance()->actionIds(), ColorSchemeRegistry::instance()->names()};
-    p.settings = compareSettings(p.view, [this](const QString &k) { return settingHere(k); }, rules, false);
-
     const QVariantMap st = state();
+    p.settings = compareSettings(p.view, [&](const QString &k) { return settingHere(st, k); }, rules, false);
+
     const Appearance &a = p.view.appearance;
     const auto differs = [&p](const QString &label, const QString &now, const QString &then) {
         if (now != then) p.look << QVariantMap{{"label", label}, {"here", now}, {"there", then}};

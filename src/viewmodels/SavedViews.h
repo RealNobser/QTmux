@@ -28,15 +28,22 @@ class SavedViews : public QObject {
     Q_PROPERTY(qtmux::WindowModel *windows MEMBER m_windows NOTIFY changed)
     Q_PROPERTY(qtmux::SettingsIo *settings MEMBER m_settings NOTIFY changed)
     /// `function(cfg, startAgent)`: legt eine Sitzung an und liefert ihre Zeile, unter 0 bei Misserfolg.
-    Q_PROPERTY(QJSValue createSession MEMBER m_create NOTIFY changed)
+    Q_PROPERTY(QJSValue createSession READ createSession WRITE setCreateSession NOTIFY changed)
     /// `function()`: der Zustand des Fensters, siehe `save`.
-    Q_PROPERTY(QJSValue windowState MEMBER m_state NOTIFY changed)
+    Q_PROPERTY(QJSValue windowState READ windowState WRITE setWindowState NOTIFY changed)
     /// `function(id)`: der Name einer Aktion mit Tastenkürzel.
-    Q_PROPERTY(QJSValue actionLabel MEMBER m_actionLabel NOTIFY changed)
+    Q_PROPERTY(QJSValue actionLabel READ actionLabel WRITE setActionLabel NOTIFY changed)
 public:
     explicit SavedViews(QObject *parent = nullptr);
     /// Test-Naht: Ordner für die Sichten und die Kennung der Installation. Vor dem Laden des QML setzen.
     static void setFolderForTest(const QString &dir);
+
+    QJSValue createSession() const { return m_create; }
+    void setCreateSession(const QJSValue &f) { m_create = f; emit changed(); }
+    QJSValue windowState() const { return m_state; }
+    void setWindowState(const QJSValue &f) { m_state = f; emit changed(); }
+    QJSValue actionLabel() const { return m_actionLabel; }
+    void setActionLabel(const QJSValue &f) { m_actionLabel = f; emit changed(); }
 
     /// {entries: [{file, id, name, when, windows, sessions, history, foreign, readable, problem}], skipped}. Neueste
     /// zuerst, nicht lesbare am Ende mit ihrem Grund.
@@ -45,7 +52,7 @@ public:
     Q_INVOKABLE QString nameProblem(const QString &name) const { return savedview::nameProblem(name.trimmed()); }
 
     /// Speichert, was offen ist. `windowState` liefert {windows: [{name, group, activePaneId, layoutJson}],
-    /// activeWindow, nextPaneId, sidebarWidth, sidebarCollapsed, statusBarVisible, collapsedGroups, x, y, width, height}.
+    /// activeWindow, settings: {Schlüssel: Wert, wo er noch nicht gespeichert sein kann}, nextPaneId, sidebarWidth, sidebarCollapsed, statusBarVisible, collapsedGroups, x, y, width, height}.
     ///
     /// Heißt schon eine Sicht so, geschieht nichts, und die Antwort nennt sie: {ok: false, exists: id, existsForeign,
     /// existsWhen}. Dann entscheidet der Mensch: `replaceId` ersetzt genau diese, `asNew` legt eine zweite an.
@@ -75,7 +82,8 @@ private:
     QVariantList noteRows(const Prepared &p, int most) const;
     QString sessionPlace(const Prepared &p, const QString &uid, int window) const;
     QVariantMap state() const;
-    QVariant settingHere(const QString &key) const { return m_settings ? m_settings->valueFor(key) : QVariant(); }
+    /// Wert, der jetzt gilt: aus `state`, sonst der gespeicherte.
+    QVariant settingHere(const QVariantMap &state, const QString &key) const;
 
     QPointer<SessionModel> m_sessions;
     QPointer<WindowModel> m_windows;

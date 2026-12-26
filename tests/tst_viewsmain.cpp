@@ -194,7 +194,7 @@ private slots:
 
         js(QStringLiteral("actViews.trigger()"));
         QTRY_VERIFY(m_list->property("opened").toBool());
-        QCOMPARE(focused(), QStringLiteral("viewsList"));
+        QVERIFY(part(m_list, "viewsList")->hasActiveFocus());
         QVERIFY(dialogsSettled(m_list));
         key(Qt::Key_Return);
         QTRY_VERIFY(m_restore->property("opened").toBool());
@@ -453,6 +453,17 @@ private slots:
         for (auto it = kept.cbegin(); it != kept.cend(); ++it) QCOMPARE(s.value(it.key()), it.value());
     }
 
+    // Jede Einstellung des Fensters, die in eine Sicht gehört, kommt aus dem Fenster selbst: gespeichert ist sie erst später.
+    void windowSettingsAreLive()
+    {
+        start();
+        if (QTest::currentTestFailed()) return;
+        const QVariantMap now = js(QStringLiteral("savedState().settings")).toMap();
+        const QStringList keys = settingPatterns().filter(QStringLiteral("window/"));
+        QVERIFY(keys.size() > 5);
+        for (const QString &k : keys) QVERIFY2(now.contains(k), qPrintable(k));
+    }
+
     // Verlauf nur mit Häkchen; damit kommt er zurück.
     void historyOnlyWhenAsked()
     {
@@ -529,7 +540,7 @@ private slots:
         part(m_list, "viewNewName")->setProperty("text", QStringLiteral("Morgen"));
         key(Qt::Key_Return);
         QTRY_COMPARE(texts(m_list, "viewRowName").at(0), QStringLiteral("Morgen"));
-        QCOMPARE(focused(), QStringLiteral("viewsList"));
+        QVERIFY(part(m_list, "viewsList")->hasActiveFocus());
         QVERIFY(dialogsSettled(m_list));
         click(m_list, "viewRemove");
         QCOMPARE(focused(), QStringLiteral("viewsCancel"));
@@ -616,7 +627,7 @@ private slots:
             for (int k = 0; k < 4; ++k) {
                 SessionEntry s = sample;
                 s.uid = newId();
-                s.workingDir = k == 0 ? QStringLiteral("/home/anna/gibt-es-nicht/%1").arg(w) : m_dir.path();
+                s.workingDir = k == 0 ? m_dir.path() + QStringLiteral("/gibt-es-nicht/%1").arg(w) : m_dir.path();
                 s.history = QByteArray(20000, 'x');
                 sw.sessions << s;
             }
