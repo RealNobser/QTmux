@@ -1252,13 +1252,15 @@ qt_add_resources(test_roleui "test_roleui_res"
 )
 add_test(NAME test_roleui COMMAND test_roleui)
 add_test(NAME test_roleui_second COMMAND test_roleui)
+add_test(NAME test_roleui_third COMMAND test_roleui)
 # Die Prüfschritte eines Auftrags in Übersicht und Flyout mit breiten Zeichen (QTMUX-187).
 add_test(NAME test_taskchecks_wide COMMAND test_roleui pendingReviewsShowTheirChecks)
 add_test(NAME test_flyoutchecks_wide COMMAND test_sidebarqml tileRoleTaskProgress)
 set_tests_properties(test_taskchecks_wide test_flyoutchecks_wide PROPERTIES TIMEOUT 120
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_WIDE_FONT=1")
-set_tests_properties(test_roleui PROPERTIES TIMEOUT 120 ENVIRONMENT "QTMUX_TEST_HALF=1")
-set_tests_properties(test_roleui_second PROPERTIES TIMEOUT 120 ENVIRONMENT "QTMUX_TEST_HALF=2")
+set_tests_properties(test_roleui PROPERTIES TIMEOUT 120 ENVIRONMENT "QTMUX_TEST_THIRD=1")
+set_tests_properties(test_roleui_second PROPERTIES TIMEOUT 120 ENVIRONMENT "QTMUX_TEST_THIRD=2")
+set_tests_properties(test_roleui_third PROPERTIES TIMEOUT 120 ENVIRONMENT "QTMUX_TEST_THIRD=3")
 if(WIN32)
     set_target_properties(test_roleui PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()

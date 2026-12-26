@@ -29,8 +29,9 @@ from collections import Counter
 SLOW = {
     "test_sidebarmain": 82,
     "test_overviewmain_second": 63,
-    "test_roleui": 63,
-    "test_roleui_second": 56,
+    "test_roleui_third": 76,        # these three: estimated from macOS, in three parts since QTMUX-220
+    "test_roleui_second": 60,
+    "test_roleui": 52,
     "test_overviewmain": 37,
     "test_overviewmain_recipe_wide": 33,
     "test_overviewmain_recipe": 32,
