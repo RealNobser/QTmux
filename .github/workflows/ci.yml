@@ -37,10 +37,10 @@ jobs:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     # Ein Hänger soll an seinem Schritt enden, dann bleibt dessen Log (QTMUX-168). Darum liegt die
-    # Summe der Schrittgrenzen unter der des Jobs: Windows 30 + 5 + 5 + 17 + 3 = 60, dazu Einrichten.
-    # Gemessen am 2026-12-23: Bauen dort 21, die Testschritte 0,5, 4 und 8 Minuten; der mittlere ist seither
-    # um test_overviewmain kürzer (gerechnet 2,4). Am 2026-12-24 brauchte der letzte 550, 609 und 631 Sekunden.
-    timeout-minutes: 70
+    # Summe der Schrittgrenzen unter der des Jobs. Windows: Bauen 30, zwei laute Schritte je 5, sechs Teile
+    # je 5, sieben Uploads je 1, zwei Prüfungen je 1 = 79; Einrichten ohne eigene Grenze (gemessen 1 Minute).
+    # Gemessen in Lauf 51936156422 (2026-12-26): Bauen 15, laute Schritte 0,7 und 2,5, alle Tests 12,3 Minuten.
+    timeout-minutes: ${{ matrix.host == 'windows' && 90 || 70 }}
     strategy:
       fail-fast: false
       matrix:
@@ -160,8 +160,9 @@ jobs:
 
       # Die Dialog-Tests laut und VOR dem vollen Lauf (QTMUX-167): Unter Windows scheiterten zwei
       # von ihnen ohne ein Wort im Log. Nur zur Auskunft, darum continue-on-error: Dieselben Tests
-      # laufen im vollen Schritt noch einmal und machen ihn rot, wenn sie scheitern.
+      # laufen in den Teilen unten noch einmal und machen sie rot, wenn sie scheitern.
       - name: Dialog-Tests laut (Windows)
+        id: dialog_tests
         if: matrix.host == 'windows'
         continue-on-error: true
         timeout-minutes: 5
@@ -197,8 +198,8 @@ jobs:
       # gekostet (QTMUX-168).
       # test_procowner steht dabei, weil nur dieser Lauf zeigt, dass QTmux unter Windows die Startzeiten
       # der Prozesse liest (realChildFindsItsParent); „Passed“ allein nennt die gelaufenen Fälle nicht.
-      # test_overviewmain läuft nur im vollen Schritt: Er brauchte hier 94 der 237 s (Lauf 51295050602, Grenze
-      # 270) und lief danach ohnehin noch einmal. Was er auslässt, druckt der volle Schritt auch bei Erfolg.
+      # test_overviewmain läuft nur in den Teilen: Er brauchte hier 94 der 237 s (Lauf 51295050602, Grenze
+      # 270) und lief danach ohnehin noch einmal. Was er auslässt, druckt sein Teil auch bei Erfolg.
       - name: Rollen-Tests laut (Windows)
         id: role_tests
         if: matrix.host == 'windows'
@@ -210,41 +211,176 @@ jobs:
           & ./tools/ci-windows-tests.ps1 -BuildDir build -Include '^test_(qmltypecycles|themeroles|roleoverview|roleui|roleui_second|overviewmain_inactive|terminalligatures|procowner)$' -LogDir "$env:RUNNER_TEMP/tests-rollen" -TotalSeconds 270
           exit $LASTEXITCODE
 
+      # Jeder Testschritt unter Windows sichert seine Berichte sofort, auch wenn er rot ist oder der Lauf
+      # abgebrochen wird: Bleibt ein späterer Schritt stehen, läuft danach nichts mehr, auch kein always()
+      # (Läufe 51628874260, 51955748743). Kleine Textdateien; der Name trägt den Versuch, denn ein zweiter
+      # Versuch desselben Laufs darf keinen vorhandenen Namen treffen.
+      - name: Testberichte sichern (Windows, laute Schritte)
+        if: ${{ always() && matrix.host == 'windows' && (steps.dialog_tests.outcome != 'skipped' || steps.role_tests.outcome != 'skipped') }}
+        timeout-minutes: 1
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-testberichte-laut-versuch-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/tests-dialoge/*.txt
+            ${{ runner.temp }}/tests-rollen/*.txt
+          retention-days: 3
+          if-no-files-found: warn
+
       # Windows: test_pty braucht eine echte Konsole (ConPTY-Anbindung, siehe CLAUDE.md)
       # und fällt auf dem Runner umgebungsbedingt — genau dieser eine Test wird darum
       # ausgenommen. Vorher lief der GANZE Schritt mit continue-on-error und hat damit
       # auch die 18 übrigen Windows-Tests still durchgewinkt: ein echter Regressionsfund
       # dort wäre unsichtbar geblieben.
-      - name: Tests (Windows, ohne test_pty)
-        # Budget: gemessen am 2026-12-24 bis zu 631 s von damals 690 (Lauf 51473458379); 960 lässt rund die
-        # Hälfte Luft. Einen Hänger beendet nicht dieses Budget, sondern die Frist des einzelnen Tests.
-        # Läuft auch, wenn der laute Schritt davor rot war: sein Ergebnis soll den Rest nicht verdecken.
-        if: matrix.host == 'windows' && (success() || steps.role_tests.outcome == 'failure')
-        timeout-minutes: 17
+      #
+      # Alle übrigen Tests in sechs Teilen (QTMUX-223): Bleibt der Job stehen, ist sein Log nicht lesbar, Namen
+      # und Zeiten der Schritte sind es. Welcher Test in welchem Teil liegt, rechnet überall gleich nach:
+      #   python3 tools/ci/windows_test_parts.py part 6 test_session
+      # Budget: ein Teil braucht gerechnet rund 2 Minuten (alle zusammen 737 s in Lauf 51936156422), 255 Sekunden
+      # lassen Platz für einen Hänger, den die Frist des Tests nach 135 Sekunden beendet.
+      # Ein Teil läuft auch, wenn ein früherer oder der laute Schritt rot war; der Job bleibt dann rot.
+      - name: Tests (Windows, Teil 1 von 6, ohne test_pty)
+        id: teil_1
+        if: ${{ !cancelled() && matrix.host == 'windows' && (steps.role_tests.outcome == 'success' || steps.role_tests.outcome == 'failure') }}
+        timeout-minutes: 5
         env:
           QT_QPA_PLATFORM: offscreen
         shell: powershell
         run: |
-          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty$' -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-alle" -TotalSeconds 960
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty$' -Part 1 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-1" -TotalSeconds 255
           exit $LASTEXITCODE
+
+      - name: Testberichte sichern (Windows, Teil 1)
+        if: ${{ always() && matrix.host == 'windows' && steps.teil_1.outcome != 'skipped' }}
+        timeout-minutes: 1
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-testberichte-teil-1-versuch-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tests-teil-1/*.txt
+          retention-days: 3
+          if-no-files-found: warn
+
+      - name: Tests (Windows, Teil 2 von 6, ohne test_pty)
+        id: teil_2
+        if: ${{ !cancelled() && matrix.host == 'windows' && (steps.role_tests.outcome == 'success' || steps.role_tests.outcome == 'failure') }}
+        timeout-minutes: 5
+        env:
+          QT_QPA_PLATFORM: offscreen
+        shell: powershell
+        run: |
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty$' -Part 2 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-2" -TotalSeconds 255
+          exit $LASTEXITCODE
+
+      - name: Testberichte sichern (Windows, Teil 2)
+        if: ${{ always() && matrix.host == 'windows' && steps.teil_2.outcome != 'skipped' }}
+        timeout-minutes: 1
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-testberichte-teil-2-versuch-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tests-teil-2/*.txt
+          retention-days: 3
+          if-no-files-found: warn
+
+      - name: Tests (Windows, Teil 3 von 6, ohne test_pty)
+        id: teil_3
+        if: ${{ !cancelled() && matrix.host == 'windows' && (steps.role_tests.outcome == 'success' || steps.role_tests.outcome == 'failure') }}
+        timeout-minutes: 5
+        env:
+          QT_QPA_PLATFORM: offscreen
+        shell: powershell
+        run: |
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty$' -Part 3 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-3" -TotalSeconds 255
+          exit $LASTEXITCODE
+
+      - name: Testberichte sichern (Windows, Teil 3)
+        if: ${{ always() && matrix.host == 'windows' && steps.teil_3.outcome != 'skipped' }}
+        timeout-minutes: 1
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-testberichte-teil-3-versuch-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tests-teil-3/*.txt
+          retention-days: 3
+          if-no-files-found: warn
+
+      - name: Tests (Windows, Teil 4 von 6, ohne test_pty)
+        id: teil_4
+        if: ${{ !cancelled() && matrix.host == 'windows' && (steps.role_tests.outcome == 'success' || steps.role_tests.outcome == 'failure') }}
+        timeout-minutes: 5
+        env:
+          QT_QPA_PLATFORM: offscreen
+        shell: powershell
+        run: |
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty$' -Part 4 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-4" -TotalSeconds 255
+          exit $LASTEXITCODE
+
+      - name: Testberichte sichern (Windows, Teil 4)
+        if: ${{ always() && matrix.host == 'windows' && steps.teil_4.outcome != 'skipped' }}
+        timeout-minutes: 1
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-testberichte-teil-4-versuch-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tests-teil-4/*.txt
+          retention-days: 3
+          if-no-files-found: warn
+
+      - name: Tests (Windows, Teil 5 von 6, ohne test_pty)
+        id: teil_5
+        if: ${{ !cancelled() && matrix.host == 'windows' && (steps.role_tests.outcome == 'success' || steps.role_tests.outcome == 'failure') }}
+        timeout-minutes: 5
+        env:
+          QT_QPA_PLATFORM: offscreen
+        shell: powershell
+        run: |
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty$' -Part 5 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-5" -TotalSeconds 255
+          exit $LASTEXITCODE
+
+      - name: Testberichte sichern (Windows, Teil 5)
+        if: ${{ always() && matrix.host == 'windows' && steps.teil_5.outcome != 'skipped' }}
+        timeout-minutes: 1
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-testberichte-teil-5-versuch-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tests-teil-5/*.txt
+          retention-days: 3
+          if-no-files-found: warn
+
+      - name: Tests (Windows, Teil 6 von 6, ohne test_pty)
+        id: teil_6
+        if: ${{ !cancelled() && matrix.host == 'windows' && (steps.role_tests.outcome == 'success' || steps.role_tests.outcome == 'failure') }}
+        timeout-minutes: 5
+        env:
+          QT_QPA_PLATFORM: offscreen
+        shell: powershell
+        run: |
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty$' -Part 6 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-6" -TotalSeconds 255
+          exit $LASTEXITCODE
+
+      - name: Testberichte sichern (Windows, Teil 6)
+        if: ${{ always() && matrix.host == 'windows' && steps.teil_6.outcome != 'skipped' }}
+        timeout-minutes: 1
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-testberichte-teil-6-versuch-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tests-teil-6/*.txt
+          retention-days: 3
+          if-no-files-found: warn
+
+      # Zählt nach, was wirklich gestartet ist, gegen die Testliste von ctest: Fehlt ein Test oder lief er in
+      # zwei Teilen, ist der Job rot. Der Selbsttest davor zeigt, dass beides auffällt.
+      - name: Jeder Test in genau einem Teil? (Windows)
+        if: ${{ !cancelled() && matrix.host == 'windows' && (steps.role_tests.outcome == 'success' || steps.role_tests.outcome == 'failure') }}
+        timeout-minutes: 1
+        shell: bash
+        run: |
+          python tools/ci/windows_test_parts.py selftest .github/workflows/ci.yml
+          python tools/ci/windows_test_parts.py check 6 build '^test_pty$' "$RUNNER_TEMP/tests-teil-*/_summary.txt"
 
       # Wie unter macOS/Linux. Dass ein Fenster hier nicht aktiv wird, kam vor: Dann eine Warnung statt rot.
       - name: Tastatur-Fälle gelaufen? (Windows)
         if: matrix.host == 'windows'
         timeout-minutes: 1
         shell: bash
-        run: PYTHONUTF8=1 python tools/ci/keyboard_cases.py --allow-skipped "$RUNNER_TEMP/tests-alle/*.txt"
-
-      # Auch wenn ein Schritt stehen bleibt oder der Lauf abgebrochen wird: Hier steht, WO. Kleine Textdateien.
-      - name: Testberichte sichern (Windows)
-        if: ${{ always() && matrix.host == 'windows' }}
-        timeout-minutes: 3
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: windows-testberichte
-          path: ${{ runner.temp }}/tests-*/*.txt
-          retention-days: 3
-          if-no-files-found: warn
+        run: PYTHONUTF8=1 python tools/ci/keyboard_cases.py --allow-skipped "$RUNNER_TEMP/tests-teil-*/*.txt"
 
       # Linux-Installer: AppImage packen (QTMUX-10). Nutzt das bereits gebaute build/
       # (QTMUX_BUILD_DIR) statt neu zu bauen; linuxdeploy + Qt-Plugin holt das Skript.

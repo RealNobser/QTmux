@@ -179,6 +179,15 @@ Testprogramme gebunden), jede Testfunktion hat 90 s, `run_detached.ps1` 110 s.
 (1.13.0): 17 min erlaubt, beendet hat den Job erst die Jobgrenze nach 75 min, ohne Log und ohne Artefakt. Derselbe Commit war in
 zwei anderen Läufen unter Windows grün. Ursache unbelegt.
 
+🔑 **Darum läuft der volle Lauf in sechs Schritten „Tests (Windows, Teil N von 6 …)“ (QTMUX-223).** Steht der Job, ist sein Log
+nicht lesbar, Namen und Zeiten der Schritte sind es: `gh run view <id> --json jobs`. Der Schritt ohne Ende nennt die Gruppe,
+**nicht den Test**; die Berichte der früheren Schritte liegen dann schon als Artefakte `windows-testberichte-…-versuch-<n>`
+(`gh run download <id> -p 'windows-testberichte-*'`). **Den Hänger behebt das nicht**, und die Berichte des hängenden Teils
+fehlen weiter. Welche Tests in einem Teil liegen, folgt allein aus ihrem Namen und ist auf jedem Rechner gleich:
+`python3 tools/ci/windows_test_parts.py plan 6 <Bauordner>` oder `… part 6 <Test>`. Die Zahl der Teile steht in `ci.yml` an jedem
+Schritt und an der Prüfung danach; wer sie ändert, rechnet die Grenze des Jobs neu. „Jeder Test in genau einem Teil?“ zählt
+die wirklich gestarteten Tests gegen die Testliste und wird rot, wenn einer fehlt oder doppelt lief.
+
 ## Ein Testprogramm startet nicht (`0xc0000142`)
 
 Unter Windows fährt `tools/ci-windows-tests.ps1` jeden Test einzeln und wiederholt ein Programm, das Windows gar nicht gestartet hat

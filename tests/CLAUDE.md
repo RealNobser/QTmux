@@ -25,7 +25,8 @@ neues Testprogramm mit QML braucht unter Windows `WIN32_EXECUTABLE FALSE`, sonst
 der Schritt „Dialog-Tests laut (Windows)“ zeigt die Ausgabe auch bei Erfolg, samt Übersprungenem.
 
 Alle Windows-Testschritte laufen über [tools/ci-windows-tests.ps1](../tools/ci-windows-tests.ps1): je Test ein eigener
-Prozess mit Frist, die Ausgaben im Artefakt `windows-testberichte`. Ein Test, der ein Programm aus dem Bauordner
+Prozess mit Frist, die Ausgaben in den Artefakten `windows-testberichte-*` (je Teil eines). Ein neuer Test, der unter Windows
+über 3 s braucht, gehört in `SLOW` von [windows_test_parts.py](../tools/ci/windows_test_parts.py). Ein Test, der ein Programm aus dem Bauordner
 zurücklässt, ist rot („Left behind“, Exit 4). Startet Windows ein Testprogramm gar nicht (`0xc0000142`), bekommt es genau
 einen zweiten Versuch; besteht es dann, steht `RETRIED AFTER 0xc0000142` im Log und in der Schlusszeile. Beim ersten
 solchen Ende druckt das Skript einmal die Prozesse der Sitzung. Ausprobieren: `QTMUX_CI_PROBE_START_FAILURE`, siehe dort.
