@@ -363,8 +363,8 @@ Welche Stufe gilt, steht auch im Rollenbrief jeder Sitzung. Ändern Sie sie, nen
 **Wenn QTmux Ihren Aufbau nicht laden kann.** Ist die Datei mit Familien, Projekten und Rollen beim Start gesperrt,
 beschädigt oder aus einer neueren Fassung, steht über dem Terminal ein roter Hinweis mit dem Grund und dem, was Sie tun
 können. Werden Rechte durchgesetzt, dürfen Agenten so lange über MCP nur lesen, denn QTmux weiß nicht, wer was darf. Sie
-können einander dann auch keine Nachrichten schicken und keine Aufträge melden. Lesen können sie dabei alles, auch die
-Bildschirme anderer Projekte. Sie selbst bedienen alles wie gewohnt. Fehlt die Datei ganz, beginnt QTmux ohne Aufbau, und
+können einander dann auch keine Nachrichten schicken und keine Aufträge melden. Beim Lesen gelten so lange keine
+Sichtgrenzen: Ein Agent kann auch Bildschirme lesen, die ihm seine Rolle sonst verbirgt. Sie selbst bedienen alles wie gewohnt. Fehlt die Datei ganz, beginnt QTmux ohne Aufbau, und
 nichts wird abgelehnt.
 
 **Was die Rechte nicht leisten.** Sie wirken allein an der MCP-Schnittstelle von QTmux. Was ein Agent in seinem eigenen

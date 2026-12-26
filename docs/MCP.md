@@ -1039,8 +1039,8 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
   abgelehnt. Fehlt die Datei, gilt das nicht. **Nicht mehr möglich** sind damit unter anderem `send_message`,
   `await_message`, `await_events`, `wait_for_events`, `post_event`, `set_activity`, `send_text`, `queue_text`,
   `create_session` und jedes `task_*`; Agenten können sich also weder melden noch auf Meldungen warten. Ein schon
-  offener Task läuft weiter. **Lesen ist ungekürzt**, auch der Bildschirm fremder Sitzungen: Ohne Aufbau kennt QTmux
-  keine Sichtgrenze. Es endet mit dem nächsten Start, der den Aufbau liest, oder, bei einer beschädigten oder leeren
+  offener Task läuft weiter. **Lesen ist ungekürzt:** Ohne Aufbau kennt QTmux keine Sichtgrenze, ein Agent kann dann
+  auch Bildschirme lesen, die ihm seine Rolle sonst verbirgt. Es endet mit dem nächsten Start, der den Aufbau liest, oder, bei einer beschädigten oder leeren
   Datei, sobald ein neuer Aufbau gespeichert ist. Die Ablehnungen stehen nicht im Protokoll.
 - **Lieber nein als ungeprüft:** Lässt sich ein Ziel nicht auflösen (`target-unresolved`) oder
   scheitert die Beurteilung selbst (`role-check-failed`), wird abgelehnt.
