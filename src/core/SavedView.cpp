@@ -11,6 +11,7 @@
 #include <QSet>
 #include <QUuid>
 
+#include <algorithm>
 #include <cmath>
 
 // Übersetzung: Jeder Text nennt seinen Kontext ausdrücklich, Grund in Hierarchy.cpp.
@@ -589,19 +590,24 @@ bool sizesFit(const QList<double> &sizes, qsizetype children)
 QString newId() { return QUuid::createUuid().toString(QUuid::WithoutBraces); }
 bool isId(const QString &id) { return Session::isValidUid(id); }
 
+QStringList settingPatterns()
+{
+    return {QStringLiteral("ui/language"), QStringLiteral("ui/themeMode"),
+            QStringLiteral("window/terminalFontFamily"), QStringLiteral("window/terminalFontSize"),
+            QStringLiteral("window/terminalLigatures"), QStringLiteral("window/terminalGpuRendering"),
+            QStringLiteral("window/announceHyperlinks"),
+            QStringLiteral("window/copyOnSelect"), QStringLiteral("window/rightClickPaste"),
+            QStringLiteral("window/pasteWarnMultiline"), QStringLiteral("window/altScrollMode"),
+            QStringLiteral("window/appClipboardWrite"),
+            QStringLiteral("colorSchemes/"), QStringLiteral("hotkeys/")};
+}
+
 bool isSettingKey(const QString &key)
 {
-    static const QSet<QString> exact{
-        QStringLiteral("ui/language"), QStringLiteral("ui/themeMode"),
-        QStringLiteral("window/terminalFontFamily"), QStringLiteral("window/terminalFontSize"),
-        QStringLiteral("window/terminalLigatures"), QStringLiteral("window/terminalGpuRendering"),
-        QStringLiteral("window/announceHyperlinks"),
-        QStringLiteral("window/copyOnSelect"), QStringLiteral("window/rightClickPaste"),
-        QStringLiteral("window/pasteWarnMultiline"), QStringLiteral("window/altScrollMode"),
-        QStringLiteral("window/appClipboardWrite")};
-    if (exact.contains(key)) return true;
-    return (key.startsWith(QLatin1String("colorSchemes/")) || key.startsWith(QLatin1String("hotkeys/")))
-        && key.size() <= limits::kMaxText && !plaintext::hasForbidden(key, false);
+    static const QStringList patterns = settingPatterns();
+    if (key.size() > limits::kMaxText || plaintext::hasForbidden(key, false)) return false;
+    return std::any_of(patterns.cbegin(), patterns.cend(),
+                       [&key](const QString &p) { return p.endsWith(QLatin1Char('/')) ? key.startsWith(p) : key == p; });
 }
 
 QString nameProblem(const QString &name)
@@ -678,10 +684,15 @@ QByteArray serialized(const SavedView &v)
     return QJsonDocument(root).toJson(QJsonDocument::Compact);
 }
 
-qsizetype storedSize(const QByteArray &history) { return (history.size() + 2) / 3 * 4; }
+/// Was ein Verlauf in der Datei belegt, samt seinem Feld.
+qsizetype storedSize(const QByteArray &history)
+{
+    constexpr qsizetype kField = sizeof(R"(,"history":"")") - 1;
+    return history.isEmpty() ? 0 : (history.size() + 2) / 3 * 4 + kField;
+}
 
 /// Lässt die größten Verläufe weg, bis `excess` Bytes frei sind; bei gleicher Größe die hinteren zuerst. `false`,
-/// wenn es keinen mehr gibt.
+/// wenn es keinen mehr gibt. Keiner fällt umsonst weg: Käme einer davon zurück, wäre die Datei wieder zu groß.
 bool dropHistories(SavedView *v, qsizetype excess, QList<Omission> *omitted)
 {
     while (excess > 0) {

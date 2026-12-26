@@ -12,7 +12,10 @@
 #include "HierarchyStore.h"
 #include "RoleBrief.h"
 #include "RoleSet.h"
+#include "SavedViewPaths.h"
+#include "SavedViewSettings.h"
 #include "SavedViewStore.h"
+#include "SavedViewStructure.h"
 #include "TaskBook.h"
 
 // QTMUX-167, Nachbesserung N1: Die Texte der Kern-Einheiten Hierarchie, Ablage und Git-Suche
@@ -121,6 +124,13 @@ class TestCoreTranslations : public QObject {
     {
         return savedview::SavedViewStore(dir).remove(QStringLiteral("fehlt.json")).message;
     }
+    /// Je ein Satz aus den drei übrigen Dateien der Sicht, die mit dem Menschen sprechen.
+    static QStringList viewPartMessages()
+    {
+        return {savedview::rulesProblem({{QStringLiteral("/a"), QStringLiteral("/b")}, {QStringLiteral("/a"), QStringLiteral("/c")}}),
+                savedview::settingProblem(QStringLiteral("window/terminalFontSize"), 99, {}),
+                savedview::adoptStructure({}, {}, {}, {}).message};
+    }
 
 private slots:
     void builtCatalogIsThere()
@@ -142,6 +152,9 @@ private slots:
         QCOMPARE(bookMessage(), QStringLiteral("Auftrag A-1 „T“: in Arbeit."));
         QCOMPARE(viewMessage(), QStringLiteral("Die Datei ist keine gespeicherte Sicht von QTmux."));
         QCOMPARE(viewStoreMessage(d1.path()), QStringLiteral("Diese Sicht gibt es nicht mehr."));
+        QCOMPARE(viewPartMessages().value(0), QStringLiteral("Für „/a“ stehen zwei neue Ordner da."));
+        QCOMPARE(viewPartMessages().value(1), QStringLiteral("Der Wert passt nicht zu dieser Einstellung."));
+        QVERIFY(viewPartMessages().value(2).startsWith(QStringLiteral("Der Aufbau oder ein Auftrag")));
     }
 
     void withTheBuiltEnglishCatalogTheTextsAreEnglish()
@@ -163,6 +176,8 @@ private slots:
         QCOMPARE(roleSetMessage(), QStringLiteral("The template is not valid JSON."));
         QCOMPARE(viewMessage(), QStringLiteral("The file is not a view saved by QTmux."));
         QCOMPARE(viewStoreMessage(d1.path()), QStringLiteral("This view no longer exists."));
+        QCOMPARE(viewPartMessages(), (QStringList{QStringLiteral("Two new folders are given for “/a”."), QStringLiteral("The value does not fit this setting."),
+                                                  QStringLiteral("The structure or a task has changed in the meantime. Look at the comparison again.")}));
         const QString task = bookMessage();
         QVERIFY2(task.startsWith(QStringLiteral("Task A-1 “T”: ")) && !task.contains(QStringLiteral("Arbeit")), qPrintable(task));
         QVERIFY(QCoreApplication::removeTranslator(&m_en));

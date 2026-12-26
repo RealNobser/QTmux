@@ -2331,7 +2331,7 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Ziehen ab** (auch das einer Gruppe); das Kürzel gilt nur, solange gezogen wird, sonst gehört Esc
   dem Terminal. Rückt das aktive Fenster an einen eingeklappten Knoten, klappt dessen Weg auf.
 
-### Gespeicherte Sicht, Kern (QTMUX-210, Teil 1, ohne Oberfläche)
+### Gespeicherte Sicht, Kern (QTMUX-210, Teile 1 und 2, ohne Oberfläche)
 
 Eine Sicht hält Fenster, Bereiche und Rollen unter einem Namen fest. Bisher gibt es nur den Kern: Nichts in der App
 ruft ihn auf, und das Speichern und Wiederherstellen beim Neustart ist unverändert.
@@ -2369,6 +2369,34 @@ ruft ihn auf, und das Speichern und Wiederherstellen beim Neustart ist unveränd
   Datei steht mit Grund in der Liste und wird weder überschrieben noch umbenannt; gelöscht nur, wenn genau sie gemeint
   ist. Umbenennen schreibt nur, wenn dabei nichts wegfällt: Würde die Datei mit dem neuen Namen zu groß, bleibt sie
   unverändert, und der Grund wird genannt. Auflisten liest jede Datei ganz.
+- **Aufbau** (`core/SavedViewStructure`, rein): `compareStructure` nennt je Familie und Projekt der Sicht über die feste
+  Kennung einen Fall: gleich, fehlt hier, weicht ab (jeder Unterschied im Wortlaut) oder Konflikt. Ein Konflikt wird nie
+  übernommen: ein anderes Projekt hier hat dasselbe Verzeichnis, eine andere Familie denselben Namen, ein Name ist
+  ungültig, die Familie des Projekts ist hier nicht zu haben, oder ein Prüfschritt gleicher Kennung verlangt andere Prüfer
+  (alte Urteile gälten sonst für ihn). Projektnamen und Kürzel dürfen doppelt sein. Folgen für offene Aufträge kommen aus
+  `projectdraft::consequences` und `familyrules::impactBetween`, dieselben wie in den Projekteinstellungen.
+- **Übernehmen** (`adoptStructure`) liefert einen neuen Aufbau oder den alten samt Grund. Es entfernt keine Familie und
+  kein Projekt und lässt Zugehörigkeiten stehen; ein Reviewer behält darum ein Prüfprofil, das in der Sicht anders heißt
+  (`keepOldProfile`). Der Vergleich trägt einen Abdruck der beiden Aufbauten und der Folgen; passt er nicht mehr, wird
+  abgelehnt. Geschrieben wird allein mit `HierarchyStore::commit` bzw. `commitSetup`, wenn `nothingHere` gilt. ⚠️ Zwischen
+  `adoptStructure` und dem Schreiben darf nichts anderes laufen, sonst überschriebe der Wert eine Änderung.
+- **Stufe der Rechte:** `compareRights` sagt strenger, schwächer oder gemischt. Kein Ausgang trägt eine neue Stufe.
+- **Ordner** (`core/SavedViewPaths`): alter Anfang → neuer Anfang, nur an Ordnergrenzen, der längste Anfang gewinnt, eine
+  Regel je Pfad. Zerlegt wird nach der Form des Pfads, nicht mit `QDir`: Laufwerk und `\\server` sind Windows (Groß und
+  klein gleich), `/` ist Unix, bei `//server` gilt der Wortlaut. Geändert werden nur Arbeitsverzeichnisse von Shells und
+  Projektverzeichnisse; Programm, Startzeile und SSH-Schlüssel werden genannt. `missingFolders` fasst fehlende Ordner zum
+  gemeinsamen Anfang zusammen und fragt nie nach Netzpfaden oder Pfaden des anderen Systems (`mayAskFor`).
+- **Herkunft** (`core/InstallationId`): zufällige Kennung in der Datei `installation-id` neben `hierarchy.json`, je Profil,
+  angelegt beim ersten Bedarf. Bewusst keine Einstellung: So geht sie in keinen Export. Steht etwas anderes darin oder
+  lässt sie sich nicht anlegen, sagt die Funktion das. Eine fremde Sicht (`Plan::foreign`, auch wenn die eigene Kennung
+  fehlt) setzt kein Gespräch fort: Der Agent beginnt neu und wird genannt. Steht die Auswahl in Anführungszeichen in der
+  Zeile (`--resume="…"`), bleibt sie dort (`ConversationInLine`). `Plan::effects` listet Programme, Startzeilen und Netzpfade.
+  Eine DATEI ohne Kennung der Installation lehnt das Format ab.
+- **Einstellungen** (`core/SavedViewSettings`): Unterschiede zu den hiesigen, je Schlüssel mit Typ und Wertebereich geprüft;
+  was nicht passt, wird genannt. Der Import (`SettingsIo`) prüft beides nicht. `storedSetting` macht aus einem gespeicherten
+  Wert den Typ der Sicht, denn `QSettings` liefert aus einer Textdatei Text. ⚠️ Ein neuer exportierter Schlüssel macht
+  `test_savedviewsettings::bothListsBelongTogether` rot, bis er bewusst eingeordnet ist; Vorgaben und Bereiche stehen in
+  `SavedViewSettings.cpp` und werden gegen `Main.qml` geprüft (nur die Vorgaben).
 
 ### Online-Update (gemeinsamer Ablauf seit 1.10.0; QTMUX-125, Vertrag V2)
 

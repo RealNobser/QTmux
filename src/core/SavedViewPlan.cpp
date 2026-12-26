@@ -92,6 +92,7 @@ class Planner {
 public:
     Planner(const SavedView &view, const PlanInput &input) : m_view(view), m_in(input), m_members(input.structure.memberships())
     {
+        m_plan.foreign = isForeign(view, input.installation);
         m_plan.nextWindowId = qMax(1, input.nextWindowId);
         m_plan.nextPaneId = qMax(1, input.nextPaneId);
         for (const RunningSession &r : input.running) m_running.insert(r.uid, r);
@@ -177,7 +178,19 @@ private:
         agent(&pane->session, window, &pane->startAgent);
         role(&pane->session, window);
         if (const QString path = otherNetworkPath(pane->session); !path.isEmpty()) note(saved, window, Reason::NetworkPath, path);
+        effects(pane->session, window);
         return true;
+    }
+
+    void effects(const SessionEntry &s, int window)
+    {
+        const auto add = [&](Effect::Kind kind, const QString &text) {
+            if (!text.isEmpty()) m_plan.effects.append({kind, s.uid, window, text});
+        };
+        if (s.kind == SessionKind::Shell) add(Effect::Kind::Program, s.program);
+        add(Effect::Kind::StartLine, s.agentCommand);
+        if (s.kind == SessionKind::Shell && LinkDetector::isNetworkPath(s.workingDir)) add(Effect::Kind::NetworkPath, s.workingDir);
+        add(Effect::Kind::NetworkPath, otherNetworkPath(s));
     }
 
     void agent(SessionEntry *s, int window, bool *start)
@@ -207,9 +220,16 @@ private:
 
         // Die Auswahl des Gesprächs steht nur noch in der Kennung. „Jüngstes hier fortsetzen“ in der Zeile träfe
         // sonst ein Gespräch, das anderswo läuft.
+        const QString line = s->agentCommand.isEmpty() ? s->program : s->agentCommand;
+        const bool chosen = c.known() || AgentRegistry::cleanStartLine(line).simplified() != line.simplified();
         s->agentSessionRef = c.ref;
         s->agentCommand = AgentRegistry::cleanStartLine(s->agentCommand);
         s->program = AgentRegistry::cleanStartLine(s->program);
+        if (m_plan.foreign && chosen) {
+            s->agentSessionRef.clear();
+            if (c.quotedRef.isEmpty()) note(*s, window, Reason::ConversationElsewhere, c.ref);
+            else note(*s, window, Reason::ConversationInLine, c.quotedRef);
+        }
         if (!m_in.startAgents && programIsAgent(*s)) {
             // Als Programm startete er mit der Sitzung. Als getippte Zeile bleibt er vorgemerkt.
             if (s->agentCommand.isEmpty()) {
@@ -278,6 +298,8 @@ private:
 }  // namespace
 
 bool preventsSession(Reason r) { return r == Reason::DirectoryMissing || r == Reason::DuplicateSession; }
+
+bool isForeign(const SavedView &view, const QString &installation) { return installation.isEmpty() || view.installation != installation; }
 
 Plan planRestore(const SavedView &view, const PlanInput &input) { return Planner(view, input).run(); }
 
