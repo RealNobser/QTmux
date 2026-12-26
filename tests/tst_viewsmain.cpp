@@ -394,8 +394,8 @@ private slots:
         QCOMPARE(focused(), QStringLiteral("viewRestoreCancel"));
     }
 
-    // Eine Sicht von anderswo: in der Liste, mit Grund, und nichts daraus wirkt.
-    void aForeignViewDoesNothing()
+    // Eine Sicht von anderswo: in der Liste, mit Grund, und ohne Bestätigung wirkt nichts daraus. Der ganze Weg: test_viewstravel.
+    void aForeignViewWaitsForAConfirmation()
     {
         start();
         if (QTest::currentTestFailed()) return;
@@ -413,19 +413,14 @@ private slots:
         QTRY_VERIFY(m_list->property("opened").toBool());
         QVERIFY2(texts(m_list, "viewRowMeta").value(0).contains(QStringLiteral("anderen Installation")), qPrintable(texts(m_list, "viewRowMeta").join('|')));
         QVERIFY(dialogsSettled(m_list));
-        QVERIFY(!part(m_list, "viewRestore")->isEnabled());
-        key(Qt::Key_Return);
-        QTest::qWait(50);
-        QVERIFY(!shown(m_restore));
         js(QStringLiteral("viewsDialog.close()"));
         QSettings().sync();
         const auto all = [] { QVariantMap m; QSettings s; for (const QString &k : s.allKeys()) m.insert(k, s.value(k)); return m; };
         const QVariantMap before = all();
         const QVariantMap p = m_views->preview(id, true);
-        QVERIFY(!p.value("ok").toBool() && p.value("foreign").toBool() && p.value("message").toString().contains(QStringLiteral("anderen Installation")));
-        QVERIFY(!p.contains("notes") && !p.contains("look"));
+        QVERIFY(p.value("ok").toBool() && p.value("foreign").toBool() && p.value("mustConfirm").toBool());
         const QVariantMap r = m_views->restore(id, p.value("stamp").toString(), true, true, {QStringLiteral("window/pasteWarnMultiline")});
-        QVERIFY(r.value("changed").toBool() && !r.contains("done"));
+        QVERIFY(r.value("unconfirmed").toBool() && !r.contains("done"));
         QCOMPARE(m_sessions->count(), 1);
         QCOMPARE(m_windows->count(), 1);
         QCOMPARE(all(), before);

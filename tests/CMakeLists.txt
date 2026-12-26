@@ -1559,6 +1559,15 @@ if(WIN32)
     set_target_properties(test_viewsmain PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# QTMUX-210: dieselben Dialoge mit einer Sicht von einem anderen Rechner, zwei getrennte Profile.
+qt_add_executable(test_viewstravel tst_viewstravel.cpp UnseenMain.h)
+target_link_libraries(test_viewstravel PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+add_test(NAME test_viewstravel COMMAND test_viewstravel)
+set_tests_properties(test_viewstravel PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    set_target_properties(test_viewstravel PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
 # Das wirkliche native Menü (QTMUX-225), gelesen aus NSApp.mainMenu, am echten Main.qml. Braucht das Plugin cocoa; das
 # Hauptfenster bleibt dabei unsichtbar, und der Prozess bekommt kein Dock-Symbol und nicht den Fokus.
 if(APPLE)

@@ -320,7 +320,7 @@ QList<LineWord> splitWords(const QString &s, bool escapes) {
     // Jede Suche nach einem fehlenden Ende läuft bis zum Schluss der Zeile. Nach so vielen vergeblichen sucht niemand mehr:
     // Die Zeile kann aus einer fremden Datei stammen, und lauter `$(` kosteten sonst quadratisch Zeit.
     int fruitless = 0;
-    constexpr int kMostFruitless = 16;
+    constexpr int kMostFruitless = 3;
     const auto flush = [&] {
         if (w.raw.isEmpty()) return;
         w.glued = glued;

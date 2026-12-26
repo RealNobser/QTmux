@@ -46,7 +46,7 @@ ColumnLayout {
     Words {
         objectName: "viewSetupWeaker"
         visible: item.entry.weaker
-        text: qsTr("Weniger Schutz: Danach gibt ein Agent die Auslieferung frei, nicht mehr Sie.")
+        text: qsTr("Weniger Schutz: Danach gibt ein Agent die Auslieferung frei, nicht Sie.")
         color: Theme.danger
     }
     Repeater {
