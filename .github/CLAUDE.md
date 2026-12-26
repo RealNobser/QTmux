@@ -162,7 +162,7 @@ Tags/Branches sind verschiebbar; das Anhebe-Rezept steht als Kommentar in der `c
 
 ⚠️ **Windows-Testschritt hing einmal ohne Log** (Lauf `43725522659`, 1. Versuch: 25 min im Schritt „Tests“
 statt ~30 s, nach Abbruch kein Log abrufbar, HTTP 404). Die Wiederholung und alle späteren Läufe waren
-grün. Ursache ungemessen. Seit QTMUX-168 hat der Matrix-Job `timeout-minutes: 60` und jeder lange Schritt eine kleinere Grenze.
+grün. Ursache ungemessen. Der Matrix-Job hat `timeout-minutes` 90 (Windows) und 70 (sonst), jeder lange Schritt eine kleinere Grenze.
 
 ⚠️ **Eine Zeitgrenze am Schritt allein genügt nicht** (Lauf `50978396090`: 15 min erlaubt, nach über
 36 min noch offen). Vermutete Ursache, nicht gemessen: Ein Kindprozess eines Tests überlebt und hält

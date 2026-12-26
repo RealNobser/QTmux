@@ -172,6 +172,9 @@ def selftest(args):
     expect(f"the slow programs are spread evenly: {load} s", max(load) - min(load) <= max(SLOW.values()) / 4)
     top = sorted(SLOW, key=lambda n: (-SLOW[n], n))[:6]
     expect("the six slowest are in six parts", len({part_of(n, 6) for n in top}) == 6)
+    # Fixed values: a checksum that differs from process to process would still agree with itself in here.
+    fixed = {"test_agent": 3, "test_i18n": 2, "test_pty": 4}
+    expect("the part of a name never changes", {n: part_of(n, 6) for n in fixed} == fixed)
     # The counter-samples: what the check is there for must turn it red.
     victim = good[2][0]
     lost = {**good, 2: good[2][1:]}

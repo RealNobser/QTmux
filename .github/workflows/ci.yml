@@ -236,8 +236,10 @@ jobs:
       # Alle übrigen Tests in sechs Teilen (QTMUX-223): Bleibt der Job stehen, ist sein Log nicht lesbar, Namen
       # und Zeiten der Schritte sind es. Welcher Test in welchem Teil liegt, rechnet überall gleich nach:
       #   python3 tools/ci/windows_test_parts.py part 6 test_session
-      # Budget: ein Teil braucht gerechnet rund 2 Minuten (alle zusammen 737 s in Lauf 51936156422), 255 Sekunden
-      # lassen Platz für einen Hänger, den die Frist des Tests nach 135 Sekunden beendet.
+      # Budget: ein Teil braucht gerechnet rund 2 Minuten (alle zusammen 737 s in Lauf 51936156422). Hängt
+      # ein Test, nennt und beendet ihn das Skript spätestens nach 255 Sekunden, also vor der Grenze des Schritts. Der Teil
+      # ist dann rot. Reicht die Zeit nicht für den Rest, steht er als „NOT RUN“ da: Ein Test darf sonst 135 Sekunden
+      # brauchen, einzelne haben eigene Fristen von 180 oder 300.
       # Ein Teil läuft auch, wenn ein früherer oder der laute Schritt rot war; der Job bleibt dann rot.
       - name: Tests (Windows, Teil 1 von 6, ohne test_pty)
         id: teil_1
