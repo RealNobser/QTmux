@@ -25,6 +25,7 @@
 #include "ITerminalBackend.h"
 #include "McpHttp.h"
 #include "McpServer.h"
+#include "OwnSettings.h"
 #include "Session.h"
 #include "SessionModel.h"
 #include "TaskStore.h"
@@ -194,8 +195,7 @@ class TestMcpHttp : public QObject {
 
 private slots:
     void initTestCase() {
-        QCoreApplication::setOrganizationName(QStringLiteral("QTmux"));
-        QCoreApplication::setApplicationName(QStringLiteral("QTmuxMcpHttpTest"));
+        QVERIFY(qtmux_test::useOwnSettings(QStringLiteral("QTmuxMcpHttpTest")));
         qunsetenv("QTMUX_MCP_BIND");
         qunsetenv("QTMUX_MCP_TOKEN");
     }

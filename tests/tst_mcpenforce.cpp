@@ -15,6 +15,7 @@
 #include "AgentEventHub.h"
 #include "ConnectionProfile.h"
 #include "HierarchyStore.h"
+#include "OwnSettings.h"
 #include "TaskBookStore.h"
 #include "ITerminalBackend.h"
 #include "McpHttp.h"
@@ -882,8 +883,7 @@ int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
     QStandardPaths::setTestModeEnabled(true);
-    QCoreApplication::setOrganizationName(QStringLiteral("QTmux"));
-    QCoreApplication::setApplicationName(QStringLiteral("QTmuxMcpEnforceTest"));
+    if (!qtmux_test::useOwnSettings(QStringLiteral("QTmuxMcpEnforceTest"))) return 1;
     qtmux::TestMcpEnforce t;
     return QTest::qExec(&t, argc, argv);
 }

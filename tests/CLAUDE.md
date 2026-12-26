@@ -75,3 +75,9 @@ statt ~8–13 s, Rerun grün, Bau-Rechner 5/5 grün) — Warteschleifen-Klasse u
 bei Wiederkehr die Wartestelle in `tst_session` suchen; davor main-Lauf `37670220323`
 (QTMUX-139) und Tag-Lauf `36775188600` (1.9.6, 33/32/33); lokal
 nach QTMUX-139 34/34 in `build/macos-test` (Debug) **und** `build/macos-release` (2026-10-07).
+
+## Einstellungen in Tests
+
+Ein Programm, das `QSettings()` erreicht, auch über `HierarchyStore`, ruft zuerst `qtmux_test::useOwnSettings`
+([OwnSettings.h](OwnSettings.h)). Sonst schreibt es unter macOS in die Einstellungen des Benutzers, und ohne Organisation meldet
+`QSettings` im Dateiformat sofort `AccessError`: Der Test ist dann unter macOS grün und unter Linux rot.
