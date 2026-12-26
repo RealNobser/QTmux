@@ -2224,7 +2224,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Eintrag behält sein Delegate. Kommt darüber etwas dazu oder fällt weg, rollt `ScrollKeeper` um denselben Betrag mit,
   soweit die Höhe reicht; ganz oben bleibt der Anfang stehen. 🔑 Eine neue Karte liegt bis zum
   nächsten Bild auf (0,0) ihres Layouts; eine zweite Änderung davor sucht darum keinen neuen Halt, sondern nimmt die Lagen
-  von vorhin. Solange gerollt wird, übernimmt die Übersicht nichts und holt
+  von vorhin. ⚠️ `Flickable` rundet eine krumme Rollstelle selbst auf ganze Punkte, sobald sich die Höhe des Inhalts ändert;
+  das gilt dem Halter nicht als Rollen (sonst ließ er mitten in der Änderung los). Solange gerollt wird, übernimmt die Übersicht nichts und holt
   es danach in einem Schritt nach. Belege: `test_keyedlistmodel`, `test_roleui` (`overviewStaysWhereItIsScrolled` und folgende).
 - **Übersicht** (`qml/overview/OverviewView.qml`, Teile daneben): ein `Loader` in `Main.qml`
   über der Terminalfläche, `active` nur solange sie offen ist. Die Terminals bleiben, wo sie
@@ -2424,7 +2425,8 @@ ruft ihn auf, und das Speichern und Wiederherstellen beim Neustart ist unveränd
 - **Herkunft** (`core/InstallationId`): zufällige Kennung in der Datei `installation-id` neben `hierarchy.json`, je Profil,
   angelegt beim ersten Bedarf. Bewusst keine Einstellung: So geht sie in keinen Export. Steht etwas anderes darin oder
   lässt sie sich nicht anlegen, sagt die Funktion das. Legen mehrere Instanzen sie zugleich an, bekommen alle die, die in der
-  Datei steht. ⚠️ `QFile::rename` taugt dafür nicht: Es fragt vorher nach dem Ziel und ersetzt es dann doch (unter macOS in
+  Datei steht. Ist sie gerade gesperrt (Windows, gleich nach dem Anlegen; `safefile::Result::busy`), liest die Funktion bis
+  etwa eine halbe Sekunde lang erneut; eine neue Kennung legt sie deshalb nie an. ⚠️ `QFile::rename` taugt dafür nicht: Es fragt vorher nach dem Ziel und ersetzt es dann doch (unter macOS in
   58 von 60 Runden verschiedene Kennungen). `publishNew` nimmt `link(2)` bzw. `MoveFileExW` ohne Ersetzen; auf einem Dateisystem
   ohne harte Verweise (etwa FAT) meldet es unter Unix einen Fehler. Eine fremde Sicht (`Plan::foreign`, auch wenn die eigene Kennung
   fehlt) setzt kein Gespräch fort: Der Agent beginnt neu und wird genannt. Bleibt die Auswahl in der Zeile

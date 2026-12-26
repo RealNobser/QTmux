@@ -5039,7 +5039,8 @@ private slots:
         ov(rig)->setProperty("zoom", zoom);
         QQuickItem *area = rig.item("canvas");
         QVERIFY(sceneStill(rig.win));
-        area->setProperty("contentY", mostOf(area) * 0.6);
+        // Mit Absicht krumm, wie nach dem Trackpad: Ändert sich die Höhe, rundet Flickable die Stelle selbst.
+        area->setProperty("contentY", std::floor(mostOf(area) * 0.6) + 0.2);
         QVERIFY(sceneStill(rig.win));
         QPointer<QQuickItem> seen = firstSeen(area, "card-");
         QVERIFY(seen);
@@ -5206,7 +5207,7 @@ private slots:
     void theKeeperBeforeTheNextFrame_data()
     {
         QTest::addColumn<QString>("then");
-        for (const char *t : {"nichts", "der Halt fällt weg", "zwei fallen weg", "der Mensch rollt", "ein Bild dazwischen"})
+        for (const char *t : {"nichts", "der Halt fällt weg", "zwei fallen weg", "der Mensch rollt", "ein Bild dazwischen", "krumme Stelle"})
             QTest::newRow(t) << QString::fromUtf8(t);
     }
     void theKeeperBeforeTheNextFrame()
@@ -5220,13 +5221,14 @@ import QTmux
 Window { id: w; width: 200; height: 200; visible: true
   property alias keeper: k
   property int tall: 50
+  property int above: 300
   function keepNothing() { k.keep(() => {}) }
   function keepInsert() { k.keep(() => { rows.append({ n: 20 }) }) }
   function keepRemove(count) { k.keep(() => { rows.remove(0, count) }) }
   ListModel { id: rows; Component.onCompleted: { for (let i = 0; i < 12; ++i) append({ n: i }) } }
   Flickable { id: area_; objectName: "area"; anchors.fill: parent; contentHeight: col.height
     ColumnLayout { id: col; width: 200; spacing: 0
-      Item { implicitHeight: 300 }
+      Item { implicitHeight: w.above }
       ColumnLayout { spacing: 0
         Text { text: "x"; Layout.preferredHeight: 20 }
         Repeater { model: rows
@@ -5239,11 +5241,22 @@ Window { id: w; width: 200; height: 200; visible: true
         auto *area = rig.win->findChild<QQuickItem *>("area");
         QVERIFY(area);
         area->setProperty("contentY", 295);       // Überschrift bei 5, die erste Zeile bei 25
+        const auto y = [&] { return area->property("contentY").toReal(); };
         QVERIFY(sceneStill(rig.win));
         const auto at = [&](int n) { QQuickItem *i = findItem(area, QStringLiteral("row-%1").arg(n)); return i ? i->mapToItem(area, QPointF()).y() : -1; };
         QCOMPARE(at(0), 25.0);
         const auto call = [&](const char *f) { QVERIFY2(QMetaObject::invokeMethod(rig.win, f), f); };
         const auto drop = [&](int n) { QVERIFY(QMetaObject::invokeMethod(rig.win, "keepRemove", Q_ARG(QVariant, n))); };
+        if (then == "krumme Stelle") {
+            area->setProperty("contentY", 295.2);
+            call("keepInsert");
+            QTRY_COMPARE(y(), 295.0);            // Positivkontrolle: Flickable hat selbst gerundet, das ist kein Rollen
+            QVERIFY(rig.win->property("keeper").value<QObject *>()->property("anchor").value<QObject *>());
+            rig.win->setProperty("above", 340);
+            QTRY_COMPARE(y(), 335.0);
+            QCOMPARE(at(0), 25.0);
+            return;
+        }
         call("keepInsert");
         QCOMPARE(at(20), 5.0);                   // Positivkontrolle: noch ohne Platz, und über allen
         if (then == "nichts") {

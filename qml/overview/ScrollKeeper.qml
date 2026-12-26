@@ -91,6 +91,13 @@ QtObject {
             const by = keeper.area.contentY - keeper.scrolledTo
             keeper.scrolledTo = keeper.area.contentY
             if (keeper.settling) return
+            // Flickable rundet eine krumme Stelle selbst, sobald sich die Höhe des Inhalts ändert. Das ist kein Rollen: Der
+            // Halt bleibt und wandert um das Bruchstück mit.
+            if (keeper.anchor && !keeper.area.moving && Math.abs(by) < 1 && Number.isInteger(keeper.area.contentY)) {
+                keeper.at -= by
+                if (keeper.places !== null) keeper.places = keeper.places.map(s => ({ item: s.item, y: s.y - by }))
+                return
+            }
             const left = keeper.places
             keeper.release()
             // Vor dem Layout ist damit nur alles um dasselbe Stück gewandert.
