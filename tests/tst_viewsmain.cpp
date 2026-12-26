@@ -415,6 +415,7 @@ private slots:
                 kept.insert(k, s.value(k));
             }
         }
+        m_sessions->sessions().constFirst()->setSshPassword(QStringLiteral("KANARIE-passwort"));
         const QString id = save(QStringLiteral("A"));             // Schrift 13, Warnen an, Nachfragen: nie
         QFile f(folder() + QStringLiteral("/views/") + SavedViewStore::fileNameFor(id));
         QVERIFY(f.open(QIODevice::ReadOnly));

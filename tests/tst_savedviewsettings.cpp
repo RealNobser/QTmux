@@ -28,6 +28,21 @@ class TestSavedViewSettings : public QObject {
     }
 
 private slots:
+    // Gespeichert wird, was gilt, dazu jede feste Vorgabe: Eine Einstellung, die später jemand ändert, geht so zurück.
+    void savingTakesWhatApplies()
+    {
+        const auto current = [](const QString &k) {
+            if (k == QLatin1String("window/terminalFontSize")) return QVariant(QStringLiteral("17"));
+            if (k == QLatin1String("mcp/token")) return QVariant(QStringLiteral("geheim"));
+            return QVariant();
+        };
+        const QJsonObject out = settingsToSave({QStringLiteral("window/terminalFontSize"), QStringLiteral("window/pasteWarnMultiline"), QStringLiteral("mcp/token")}, current);
+        QCOMPARE(out.value("window/terminalFontSize").toInt(), 17);
+        QCOMPARE(out.value("window/pasteWarnMultiline"), QJsonValue(true));
+        QVERIFY(!out.contains("mcp/token"));
+        for (const QString &k : out.keys()) QVERIFY2(isSettingKey(k), qPrintable(k));
+    }
+
     void initTestCase()
     {
         QVERIFY(qtmux_test::useOwnSettings("savedviewsettings"));

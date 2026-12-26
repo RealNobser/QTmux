@@ -4428,7 +4428,7 @@ ApplicationWindow {
             board: taskBoard
             dialogOpen: roleDialog.visible || familyDialog.visible || projectSettingsDialog.visible || roleSetDialog.visible
                         || decisionDialog.visible || taskCloseDialog.visible || projectDeleteDialog.visible
-                        || projectDialog.visible
+                        || projectDialog.visible || viewSaveDialog.visible || viewsDialog.visible || viewRestoreDialog.visible
             createProjectEnabled: true
             onCreateProjectRequested: window.openProjectDialog(true)
             familyEnabled: true
