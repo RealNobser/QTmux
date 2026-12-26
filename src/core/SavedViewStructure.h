@@ -4,6 +4,7 @@
 #include "Hierarchy.h"
 #include "ProjectDraft.h"
 #include "SavedView.h"
+#include "SavedViewPaths.h"
 #include "TaskBook.h"
 
 /// Aufbau einer gespeicherten Sicht gegen den hiesigen (QTMUX-210): vergleichen, und auf Wahl des Menschen einen neuen
@@ -111,6 +112,8 @@ struct StructureInput {
     qint64 nowMs = 0;
     /// Für den Vergleich von Verzeichnissen. Nie für einen Netzpfad oder einen Pfad vom anderen System gerufen.
     hierarchy::PathNormalizer normalize = hierarchy::diskNormalizer;
+    /// Das eigene System. Nur ein Test setzt ein anderes, damit beide Richtungen auf jedem Rechner laufen.
+    PathSystem system = hostSystem();
 };
 
 struct StructureComparison {

@@ -389,6 +389,47 @@ private slots:
         QCOMPARE(a.structure, full);
     }
 
+    /// Beide Systeme auf jedem Rechner: Ein Verzeichnis des eigenen wird nachgeschlagen, eines vom anderen nie, auch wenn
+    /// `normalize` darin den Ordner eines hiesigen Projekts fände.
+    void onlyPathsOfTheOwnSystemAreLookedUp_data()
+    {
+        QTest::addColumn<bool>("windows");
+        QTest::addColumn<QString>("path");
+        QTest::addColumn<QString>("known");
+        QTest::addColumn<bool>("own");
+        QTest::newRow("own, Unix") << false << "/home/anna/p7" << "/home/anna/p8" << true;
+        QTest::newRow("own, Windows") << true << "C:\\anna\\p7" << "C:\\anna\\p8" << true;
+        QTest::newRow("from Windows on Unix") << false << "C:\\anna\\p7" << "/home/anna/p8" << false;
+        QTest::newRow("from Unix on Windows") << true << "/home/anna/p7" << "C:\\anna\\p8" << false;
+    }
+    void onlyPathsOfTheOwnSystemAreLookedUp()
+    {
+        QFETCH(bool, windows);
+        QFETCH(QString, path);
+        QFETCH(QString, known);
+        QFETCH(bool, own);
+        QCOMPARE(StructureInput().system, hostSystem());       // ohne Angabe gilt das System dieses Rechners
+        Hierarchy here = base(), there;
+        QVERIFY(here.upsertProject(project("P8", qPrintable(known))) && there.upsertProject(project("P7", qPrintable(path))));
+        const SavedView v = viewOf(there);
+        StructureInput in = inputOf(here);
+        in.system = windows ? PathSystem::Windows : PathSystem::Posix;
+        const StructureComparison before = compareStructure(v, in);
+        QCOMPARE(of(before, "P7").match, Match::MissingHere);
+        QVERIFY(adoptStructure(v, in, before, {{}, {"P7"}}).ok());
+
+        // Das Verzeichnis ist inzwischen ein Verweis auf das eines anderen Projekts: derselbe Aufbau, ein anderer Fall.
+        int asked = 0;
+        in.normalize = [&](const QString &d) { asked += d == path; return d == path ? known : d; };
+        const StructureComparison now = compareStructure(v, in);
+        const StructureAdoption a = adoptStructure(v, in, before, {{}, {"P7"}});
+        QCOMPARE(asked > 0, own);
+        QCOMPARE(of(now, "P7").match, own ? Match::Conflict : Match::MissingHere);
+        QCOMPARE(now.stamp != before.stamp, own);
+        QCOMPARE(a.error, own ? StructureAdoption::Error::Changed : StructureAdoption::Error::None);
+        QCOMPARE(a.structure.project("P7") != nullptr, !own);
+    }
+
     void aStaleComparisonIsRefused()
     {
         using Error = StructureAdoption::Error;
@@ -436,14 +477,7 @@ private slots:
         const QByteArray plain = compareStructure(v, in).stamp;
         in.rights.mode = in.rights.mode == roleaudit::Mode::Enforce ? roleaudit::Mode::Off : roleaudit::Mode::Enforce;
         QVERIFY(compareStructure(v, in).stamp != plain);
-        // Ein Verzeichnis ist inzwischen ein Verweis auf das eines anderen Projekts: derselbe Aufbau, ein anderer Fall.
-        const SavedView fresh = viewWith(project("P7", "/home/anna/p7"));
-        in = inputOf(here);
-        const StructureComparison before = compareStructure(fresh, in);
-        QCOMPARE(of(before, "P7").match, Match::MissingHere);
-        in.normalize = [](const QString &d) { return d == QLatin1String("/home/anna/p7") ? QStringLiteral("/home/anna/p1") : d; };
-        QCOMPARE(of(compareStructure(fresh, in), "P7").match, Match::Conflict);
-        QCOMPARE(adoptStructure(fresh, in, before, {{}, {"P7"}}).error, Error::Changed);
+        // Dass ein Verzeichnis inzwischen zu einem anderen Projekt führt, prüft `onlyPathsOfTheOwnSystemAreLookedUp`.
 
         p.shortName = "X";
         QCOMPARE(adoptStructure(viewWith(p), inputOf(here, &book), now, choice).error, Error::Changed);

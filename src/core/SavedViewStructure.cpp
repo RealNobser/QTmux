@@ -136,7 +136,7 @@ QList<Difference> differences(const Hierarchy &hereAll, const Project &here, con
 
 QString directoryKey(const QString &path, const StructureInput &in)
 {
-    const QString known = in.normalize && mayAskFor(path) ? in.normalize(path) : path;
+    const QString known = in.normalize && mayAskFor(path, in.system) ? in.normalize(path) : path;
     return pathKey(known.isEmpty() ? path : known);
 }
 QSet<QString> directoriesOf(const Project &p, const StructureInput &in)
