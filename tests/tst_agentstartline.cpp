@@ -15,6 +15,13 @@ private slots:
     void cleanRemovesSessionSelection();
     void cleanKeepsQuotedTextAndForeignLines();
     void refIsReadFromTheLine();
+    void valuesInQuotesGoWithTheirFlag_data();
+    void valuesInQuotesGoWithTheirFlag();
+    void everythingElseStaysAsWritten_data();
+    void everythingElseStaysAsWritten();
+    void promptsSurviveTheRestart();
+    void leftOverOfAnOlderVersionGoes();
+    void agentsWithoutCleaningKeepTheirLine();
     void onlySafeRefsReachAStartLine();
     void startWithGivenId();
     void resumeNeverCollidesWithTypedSelection();
@@ -61,6 +68,118 @@ void TestAgentStartLine::cleanKeepsQuotedTextAndForeignLines() {
     QCOMPARE(clean("codex resume --last"), QStringLiteral("codex resume --last"));
     QCOMPARE(clean("agy --continue"), QStringLiteral("agy --continue"));
     QCOMPARE(clean(""), QString());
+}
+
+// QTMUX-224: Was die Zeile an Auswahl trägt, geht samt Wert, in jeder Schreibweise. Danach entscheidet der Modus.
+void TestAgentStartLine::valuesInQuotesGoWithTheirFlag_data() {
+    QTest::addColumn<QString>("line");
+    QTest::addColumn<QString>("rest");     // hinter „claude“
+    QTest::addColumn<QString>("ref");
+    const auto row = [](const char *line, const char *rest, const char *ref) {
+        QTest::newRow(line) << QString::fromUtf8(line) << QString::fromUtf8(rest) << QString::fromUtf8(ref);
+    };
+    row("claude --resume \"U-1\"", "", "U-1");
+    row("claude --resume 'U-1'", "", "U-1");
+    row("claude -r \"U-1\" --model x", " --model x", "U-1");
+    row("claude --session-id \"U-1\" --model x", " --model x", "U-1");
+    row("claude --session-id='U-1'", "", "U-1");
+    row("claude --resume=\"U-1\" --model x", " --model x", "U-1");
+    row("claude --resume \"ein  Name\" --model x", " --model x", "");
+    row("claude --resume='ein Name'", "", "");
+    row("claude --resume \"\"", "", "");
+    row("claude --resume \"sag \\\"hallo\\\" dazu\" --model x", " --model x", "");
+    row("claude --resume ein\\ Name --model x", " --model x", "");
+    row("claude -rU-1 --model x", " --model x", "U-1");
+    row("claude -r\"U-1\"", "", "U-1");
+    row("claude -crU-1", "", "U-1");
+    row("claude -cr 'U-1' --model x", " --model x", "U-1");
+    row("claude -cd", " -d", "");
+    row("claude -cp \"hallo  du\"", " -p \"hallo  du\"", "");
+    row("claude --resume \"--model\" x", " \"--model\" x", "");      // die Shell gibt einen Schalter weiter, keinen Wert
+    row("claude --add-dir \"C:\\x\\\" --resume \"U-1\"", " --add-dir \"C:\\x\\\"", "U-1");
+    row("claude --resume && ls", " && ls", "");
+    row("claude \"hallo\" --resume \"U-1\"", " \"hallo\"", "U-1");
+}
+
+void TestAgentStartLine::valuesInQuotesGoWithTheirFlag() {
+    QFETCH(QString, line);
+    QFETCH(QString, rest);
+    QFETCH(QString, ref);
+    const auto expected = [&](const char *args) { return QStringLiteral("claude") + QLatin1String(args) + rest; };
+    QCOMPARE(AgentRegistry::cleanStartLine(line), expected(""));
+    QCOMPARE(AgentRegistry::cleanStartLine(expected("")), expected(""));
+    QCOMPARE(AgentRegistry::sessionRefInLine(line), ref);
+    const auto command = [&](ResumeMode m, const char *r) {
+        return AgentRegistry::restorePlan(line, m, QString::fromUtf8(r), QStringLiteral("NEW-1"), false, false).command;
+    };
+    QCOMPARE(command(ResumeMode::Reported, "REF-1"), expected(" --resume REF-1"));
+    QCOMPARE(command(ResumeMode::Reported, ""), expected(" --session-id NEW-1"));
+    QCOMPARE(command(ResumeMode::Last, "REF-1"), expected(" --continue"));
+    QCOMPARE(command(ResumeMode::Pick, "REF-1"), expected(" --resume"));
+    QCOMPARE(command(ResumeMode::None, "REF-1"), expected(""));
+}
+
+// Kein Wert eines solchen Schalters, oder nicht eindeutig: bleibt stehen, Zeichen für Zeichen.
+void TestAgentStartLine::everythingElseStaysAsWritten_data() {
+    QTest::addColumn<QString>("line");
+    for (const char *line : {"claude \"bitte  --resume U-1   erklären\"", "claude '--continue'", "claude \"--resume\" U-1", "claude -- --resume U-1",
+                             "claude \"sag \\\"x\\\" --continue\"", "claude -p \"a\" | tee -c x", "claude; claude --continue",
+                             "claude --resume \"U-1", "claude --resume U-1; ls", "claude -cr \"U-1", "claude don't --continue", "claude -dc", "claude -cxyz",
+                             "claude --resumed U-1", "claude -", "claude \"sag \\\"nimm --resume U-1\\\"\"", "claude --resume=\"U-1", "claude --resume=U-1;"})
+        QTest::newRow(line) << QString::fromUtf8(line);
+}
+
+void TestAgentStartLine::everythingElseStaysAsWritten() {
+    QFETCH(QString, line);
+    QCOMPARE(AgentRegistry::cleanStartLine(line), line);
+    QCOMPARE(AgentRegistry::sessionRefInLine(line), QString());
+}
+
+void TestAgentStartLine::promptsSurviveTheRestart() {
+    // Der Prompttext enthält den Schalter des Modus: Fortgesetzt wird trotzdem, und der Text bleibt, wie er ist.
+    const QString prompt = QStringLiteral("\"nimm  --resume   U-1  und --continue\"");
+    const RestorePlan p = AgentRegistry::restorePlan(QStringLiteral("claude --resume 'ALT' ") + prompt, ResumeMode::Reported,
+                                                     QStringLiteral("REF-1"), QString(), false, false);
+    QCOMPARE(p.command, QStringLiteral("claude --resume REF-1 ") + prompt);
+    QCOMPARE(p.fallback, QStringLiteral("claude --session-id REF-1 ") + prompt);
+    QCOMPARE(AgentRegistry::resumeCommand(QStringLiteral("claude ") + prompt, ResumeMode::Last), QStringLiteral("claude --continue ") + prompt);
+    // Steht das Argument schon da, kommt es nicht ein zweites Mal hinein.
+    QCOMPARE(AgentRegistry::resumeCommand(QStringLiteral("agy --x --continue"), ResumeMode::Last), QStringLiteral("agy --x --continue"));
+    QCOMPARE(AgentRegistry::resumeCommand(QStringLiteral("env A=1 codex -m \"a  b\""), ResumeMode::Last),
+             QStringLiteral("env A=1 codex resume --last -m \"a  b\""));
+}
+
+// Ältere Fassungen bewahrten `claude --resume "<Kennung>"` als `claude "<Kennung>"` auf.
+void TestAgentStartLine::leftOverOfAnOlderVersionGoes() {
+    const auto command = [](const char *line, const char *ref = "U-1") {
+        return AgentRegistry::restorePlan(QString::fromUtf8(line), ResumeMode::Reported, QString::fromUtf8(ref), QString(), false, false).command;
+    };
+    QCOMPARE(command("claude \"U-1\""), QStringLiteral("claude --resume U-1"));
+    QCOMPARE(command("claude --verbose 'U-1' --model x"), QStringLiteral("claude --resume U-1 --verbose --model x"));
+    QCOMPARE(command("claude --model=x \"U-1\""), QStringLiteral("claude --resume U-1 --model=x"));
+    // Alles andere kann ein Prompttext oder der Wert eines Schalters sein.
+    QCOMPARE(command("claude \"U-1\"", "U-2"), QStringLiteral("claude --resume U-2 \"U-1\""));
+    QCOMPARE(command("claude \"U-1 \""), QStringLiteral("claude --resume U-1 \"U-1 \""));
+    QCOMPARE(command("claude U-1"), QStringLiteral("claude --resume U-1 U-1"));
+    QCOMPARE(command("claude --name \"U-1\""), QStringLiteral("claude --resume U-1 --name \"U-1\""));
+    QCOMPARE(command("codex \"U-1\""), QStringLiteral("codex \"U-1\""));
+    QCOMPARE(AgentRegistry::withoutLeftOverRef(QStringLiteral("claude \"\""), QString()), QStringLiteral("claude \"\""));
+}
+
+// Ohne eigene Auswahl-Schalter in der Registry bleibt die Zeile, auch mit Anführungszeichen; der Modus setzt nur ein.
+void TestAgentStartLine::agentsWithoutCleaningKeepTheirLine() {
+    for (const AgentInfo &a : AgentRegistry::all()) {
+        const QString line = a.command + QStringLiteral(" --x \"a  b\"");
+        QCOMPARE(AgentRegistry::cleanStartLine(line), line);
+        for (const ResumeMode m : {ResumeMode::Last, ResumeMode::Pick, ResumeMode::Reported}) {
+            const QString cmd = AgentRegistry::resumeCommand(line, m, QStringLiteral("U-1"));
+            QVERIFY2(cmd.endsWith(QStringLiteral(" --x \"a  b\"")), qPrintable(cmd));
+        }
+        if (!a.sessionValueFlags.isEmpty()) continue;
+        const QString chosen = a.command + QStringLiteral(" --resume \"U-1\"");
+        QCOMPARE(AgentRegistry::cleanStartLine(chosen), chosen);
+        QCOMPARE(AgentRegistry::sessionRefInLine(chosen), QString());
+    }
 }
 
 // Die Kennung kommt von außen und wird beim nächsten Start in eine Shell geschrieben.

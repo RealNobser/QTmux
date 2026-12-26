@@ -180,18 +180,23 @@ private slots:
         QCOMPARE(paneOf(p, "frei")->startAgent, startAgents);
     }
 
-    /// In Anführungszeichen bleibt die Auswahl in der Zeile stehen und wirkt, auch neben einer anderen Kennung.
+    /// Eine Auswahl in Anführungszeichen zählt. Steht der Schalter selbst darin, bleibt sie in der Zeile und wirkt auch
+    /// neben einer anderen Kennung; sonst geht sie wie jede andere aus der Zeile, und es gilt die Kennung der Sitzung.
     void quotedChoiceCountsToo_data()
     {
         QTest::addColumn<QString>("line");
-        QTest::newRow("einfach") << "claude --resume='ref-1'";
-        QTest::newRow("doppelt") << "claude --resume=\"ref-1\"";
-        QTest::newRow("Schalter") << "claude \"--resume\" ref-1";
-        QTest::newRow("beides") << "claude '--resume' 'ref-1'";
+        QTest::addColumn<bool>("stays");
+        QTest::newRow("einfach") << "claude --resume='ref-1'" << false;
+        QTest::newRow("doppelt") << "claude --resume=\"ref-1\"" << false;
+        QTest::newRow("Wert") << "claude --resume \"ref-1\"" << false;
+        QTest::newRow("verklebt") << "claude -r'ref-1'" << false;
+        QTest::newRow("Schalter") << "claude \"--resume\" ref-1" << true;
+        QTest::newRow("beides") << "claude '--resume' 'ref-1'" << true;
     }
     void quotedChoiceCountsToo()
     {
         QFETCH(QString, line);
+        QFETCH(bool, stays);
         PlanInput in;
         in.running = {{"lebt", kClaude, "ref-1"}};
         SessionEntry program = shell("programm");
@@ -199,13 +204,20 @@ private slots:
         const SavedView v = view({window("W", {agent("a", {}, line), agent("b", "ref-2", line), program})});
         const Plan p = plan(v, in);
         for (const QString &uid : {QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("programm")}) {
+            if (uid == QLatin1String("b") && !stays) continue;
             QVERIFY(hasNoAgent(paneOf(p, uid)));
             QVERIFY(paneOf(p, uid)->session.program.isEmpty());
             QCOMPARE(reasons(p, uid), QList<Reason>{Reason::ConversationRunning});
         }
         const Plan q = plan(v, {});
         QVERIFY(paneOf(q, "a")->startAgent);
-        QCOMPARE(reasons(q, "b"), QList<Reason>{Reason::ConversationTwice});
+        QCOMPARE(reasons(q, "b"), stays ? QList<Reason>{Reason::ConversationTwice} : QList<Reason>{});
+        if (!stays) {
+            const SessionEntry b = paneOf(p, "b")->session;
+            QVERIFY(paneOf(p, "b")->startAgent);
+            QCOMPARE(b.agentCommand, QStringLiteral("claude"));
+            QCOMPARE(b.agentSessionRef, QStringLiteral("ref-2"));
+        }
         QCOMPARE(reasons(q, "programm"), QList<Reason>{Reason::ConversationTwice});
     }
 

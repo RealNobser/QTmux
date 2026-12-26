@@ -973,7 +973,11 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   - **Die aufbewahrte Zeile sagt, WIE der Agent startet, nicht WELCHE Unterhaltung.**
     `AgentRegistry::cleanStartLine` nimmt heraus, was nur eine Unterhaltung auswählt
     (`AgentInfo::sessionFlags`, `sessionValueFlags` samt Wert); `sessionRefInLine` liest eine
-    Kennung aus der Zeile (`sessionIdFlags`). `resumeCommand` bereinigt zuerst und fügt dann die
+    Kennung aus der Zeile (`sessionIdFlags`). Der Wert geht auch in Anführungszeichen, mit `=` und verklebt
+    (`-r<Kennung>`) mit seinem Schalter (QTMUX-224); vorher blieb er als Prompttext stehen. Beide und
+    `conversationInLine` zerlegen die Zeile an EINER Stelle (`splitWords`). Ein Prompttext bleibt Zeichen für Zeichen,
+    ebenso alles hinter `--` oder `|`, `;`, `&&`. Trägt eine gespeicherte Zeile den Rest schon (`claude "<Kennung>"`),
+    nimmt `withoutLeftOverRef` ihn beim Wiederherstellen heraus, nur bei genau der Kennung derselben Sitzung. `resumeCommand` bereinigt zuerst und fügt dann die
     Vorlage des Modus ein. Vorher traf ein getipptes `--continue` auf die Vorlage `--resume
     <id>`, und eine vorgegebene `--session-id` ließ den Neustart scheitern. Leere Listen = die
     Zeile bleibt, wie sie ist (alle Agenten außer Claude Code, mangels Messung).
@@ -2355,7 +2359,7 @@ ruft ihn auf, und das Speichern und Wiederherstellen beim Neustart ist unveränd
   warum. Geschlossen wird nie etwas, der Ausgang hat dafür kein Feld. Dasselbe Gespräch startet nie zweimal: Läuft es
   schon oder steht es doppelt in der Sicht, kommt die Shell ohne Agent, auch nicht vorgemerkt, weil ihn sonst der
   nächste Neustart startete. Die Startzeile trägt danach keine Auswahl mehr; das Gespräch steht nur in
-  `agentSessionRef`. Eine Auswahl in Anführungszeichen oder als Unterkommando (`codex resume …`) lässt
+  `agentSessionRef`. Eine Auswahl als Unterkommando (`codex resume …`) oder mit dem Schalter in Anführungszeichen (`"--resume" x`) lässt
   `cleanStartLine` stehen; nennt sie eine Kennung, berücksichtigt die Rechnung sie. Agent ist wie beim Neustart nur, was Startzeile oder Programm ausweisen. Eine gemeldete Kennung ohne Startzeile
   (Agent über einen Alias oder ein Skript) startet nichts, belegt kein Gespräch und wird genannt (`StartLineUnknown`);
   das Programm der Sitzung bleibt.
@@ -2393,7 +2397,7 @@ ruft ihn auf, und das Speichern und Wiederherstellen beim Neustart ist unveränd
   58 von 60 Runden verschiedene Kennungen). `publishNew` nimmt `link(2)` bzw. `MoveFileExW` ohne Ersetzen; auf einem Dateisystem
   ohne harte Verweise (etwa FAT) meldet es unter Unix einen Fehler. Eine fremde Sicht (`Plan::foreign`, auch wenn die eigene Kennung
   fehlt) setzt kein Gespräch fort: Der Agent beginnt neu und wird genannt. Bleibt die Auswahl in der Zeile
-  (`--resume="…"`, `-r<Kennung>` in einem Stück, `codex resume …`), sagt der Plan auch das (`ConversationInLine`). Ob eine Zeile so etwas enthält, weiß die
+  (`codex resume …`, `claude attach …`, `"--resume" x`), sagt der Plan auch das (`ConversationInLine`). Ob eine Zeile so etwas enthält, weiß die
   Registry (`AgentRegistry::conversationInLine`): „beginnt neu“ sagt sie nur, wenn jedes Wort
   bekannt ist, also für das Kommando allein oder mit Schaltern aus `plainFlags`/`plainValueFlags`. Alles andere (unbekannter
   Schalter, freier Text, `env` davor, ein Skript) ergibt `ConversationUnknown`, und die Zeile bleibt, wie sie ist. Ein Schalter

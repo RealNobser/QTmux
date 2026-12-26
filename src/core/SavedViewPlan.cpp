@@ -14,8 +14,8 @@ struct Conversation {
     QString ref;
     QString agentId;
     QString sessionUid;
-    /// Auswahl, die `cleanStartLine` in der Zeile stehen lässt, etwa in Anführungszeichen oder als Unterkommando
-    /// (`codex resume <Kennung>`): Sie wirkt, und zwar neben `ref`.
+    /// Auswahl, die `cleanStartLine` in der Zeile stehen lässt, etwa als Unterkommando
+    /// (`codex resume <Kennung>`) oder mit dem Schalter in Anführungszeichen: Sie wirkt, und zwar neben `ref`.
     QString lineRef = {};
 
     bool known() const { return !ref.isEmpty() || !lineRef.isEmpty(); }
@@ -42,11 +42,7 @@ Conversation conversationOf(const SessionEntry &s)
         if (!a) continue;
         c.agentId = a->id;
         if (const QString ref = AgentRegistry::sessionRefInLine(line); !ref.isEmpty() && c.ref.isEmpty()) c.ref = ref;
-        QString left = AgentRegistry::cleanStartLine(line);
-        const LineConversation stays = AgentRegistry::conversationInLine(left);
-        left.remove(QLatin1Char('"')).remove(QLatin1Char('\''));
-        c.lineRef = AgentRegistry::sessionRefInLine(left);
-        if (c.lineRef.isEmpty()) c.lineRef = stays.ref;
+        c.lineRef = AgentRegistry::conversationInLine(AgentRegistry::cleanStartLine(line)).ref;
         break;
     }
     return c;
@@ -243,6 +239,9 @@ private:
         s->agentCommand = AgentRegistry::cleanStartLine(s->agentCommand);
         s->program = AgentRegistry::cleanStartLine(s->program);
         if (m_plan.foreign) {
+            // Mit Kennung nimmt `restorePlan` den Rest einer älteren Fassung heraus, hier gibt es danach keine mehr.
+            s->agentCommand = AgentRegistry::withoutLeftOverRef(s->agentCommand, c.ref);
+            s->program = AgentRegistry::withoutLeftOverRef(s->program, c.ref);
             s->agentSessionRef.clear();
             const LineConversation::Kind left = leftInLines(*s);
             if (!c.lineRef.isEmpty() || left == LineConversation::Kind::Chosen) note(*s, window, Reason::ConversationInLine, c.lineRef);

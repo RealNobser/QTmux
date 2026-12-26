@@ -335,6 +335,12 @@ void TestAgent::conversationInLine_data() {
     row("claude -crref-1", K::Chosen, "ref-1");
     row("claude -cr ref-1", K::Chosen, "ref-1");
     row("claude -dc", K::Unknown);
+    row("claude --resume \"ein Name\"", K::Chosen);
+    row("claude -r\"ref-1\"", K::Chosen, "ref-1");
+    row("claude --continue --resume ref-1", K::Chosen, "ref-1");
+    row("claude -- --resume ref-1", K::Unknown);
+    row("claude --model \"opus", K::Unknown);
+    row("claude \"sag \\\"x\\\" --resume ref-1\"", K::Unknown);
     row("claude --resume=ref-1", K::Chosen, "ref-1");
     row("claude \"--resume\" ref-1", K::Chosen, "ref-1");
     row("claude --resume --model x", K::Chosen);
