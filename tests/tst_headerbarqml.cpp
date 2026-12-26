@@ -73,6 +73,13 @@ class tst_headerbarqml : public QObject {
     {
         return b.win->activeFocusItem() ? b.win->activeFocusItem()->objectName() : QString();
     }
+    // So breit, dass alles ausgeschrieben Platz hat. `kFixed` nennt der Leiste feste Textbreiten; ist der Hinweis mit der
+    // Schrift dieses Rechners breiter als geplant, kommt der Unterschied dazu.
+    static qreal roomFor(const BarTestEnv::Bar &b)
+    {
+        const qreal real = b.bar->findChild<QQuickItem *>(QStringLiteral("updateHint"))->width();
+        return 1400 + qMax(0.0, real - plan(b).value("hintWidth").toReal());
+    }
     static bool active(const BarTestEnv::Bar &b) { b.win->requestActivate(); return QTest::qWaitForWindowActive(b.win); }
 
 private slots:
@@ -299,6 +306,9 @@ private slots:
         if (!active(b)) QSKIP("Das Fenster ist hier nicht aktiv.");
         hint(b, news("Available", QStringLiteral("Update 1.12.1 verfügbar"), true));
         b.win->grabWindow();
+        const qreal room = roomFor(b);
+        b.bar->setWidth(room);
+        QTRY_VERIFY(b.bar->property("step").toInt() == 0 && !b.bar->property("searchAsButton").toBool());
         BarTestEnv::Told told(b.bar);
         const auto key = [&](Qt::Key k, Qt::KeyboardModifiers m = {}) { QTest::keyClick(b.win, k, m); return focusName(b); };
         const auto enter = [&] { QVariant ok; QMetaObject::invokeMethod(b.bar, "enterStation", Q_RETURN_ARG(QVariant, ok)); return ok.toBool(); };
@@ -367,7 +377,7 @@ private slots:
         }
         key(Qt::Key_End);
         QCOMPARE(focusName(b), QStringLiteral("tbMore"));
-        b.bar->setWidth(1400);
+        b.bar->setWidth(room);
         QTRY_COMPARE(focusName(b), QStringLiteral("terminal"));
         // Bei offener Übersicht sind die gesperrten Knöpfe kein Halt.
         b.bar->setProperty("overviewOpen", true);

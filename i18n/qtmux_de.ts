@@ -11133,17 +11133,17 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation>Der Wert passt nicht zu dieser Einstellung.</translation>
     </message>
     <message>
-        <location filename="../src/core/InstallationId.cpp" line="34"/>
+        <location filename="../src/core/InstallationId.cpp" line="39"/>
         <source>Die Kennung dieser Installation lässt sich nicht lesen: %1</source>
         <translation>Die Kennung dieser Installation lässt sich nicht lesen: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/InstallationId.cpp" line="37"/>
+        <location filename="../src/core/InstallationId.cpp" line="42"/>
         <source>In „%1“ steht keine Kennung. Löschen Sie die Datei, dann legt QTmux eine neue an; frühere Sichten gelten danach als fremd.</source>
         <translation>In „%1“ steht keine Kennung. Löschen Sie die Datei, dann legt QTmux eine neue an; frühere Sichten gelten danach als fremd.</translation>
     </message>
     <message>
-        <location filename="../src/core/InstallationId.cpp" line="67"/>
+        <location filename="../src/core/InstallationId.cpp" line="74"/>
         <source>Die Kennung dieser Installation ließ sich nicht speichern: %1</source>
         <translation>Die Kennung dieser Installation ließ sich nicht speichern: %1</translation>
     </message>
@@ -11687,27 +11687,27 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
 <context>
     <name>safefile</name>
     <message>
-        <location filename="../src/core/SafeFileRead.cpp" line="15"/>
+        <location filename="../src/core/SafeFileRead.cpp" line="19"/>
         <source>Die Datei „%1“ gibt es nicht.</source>
         <translation>Die Datei „%1“ gibt es nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/SafeFileRead.cpp" line="25"/>
+        <location filename="../src/core/SafeFileRead.cpp" line="29"/>
         <source>„%1“ ist keine gewöhnliche Datei. Geräte, Verzeichnisse und Warteschlangen werden nicht gelesen.</source>
         <translation>„%1“ ist keine gewöhnliche Datei. Geräte, Verzeichnisse und Warteschlangen werden nicht gelesen.</translation>
     </message>
     <message>
-        <location filename="../src/core/SafeFileRead.cpp" line="33"/>
+        <location filename="../src/core/SafeFileRead.cpp" line="37"/>
         <source>Die Datei „%1“ ist zu groß (%2 MB, erlaubt sind %3 MB).</source>
         <translation>Die Datei „%1“ ist zu groß (%2 MB, erlaubt sind %3 MB).</translation>
     </message>
     <message>
-        <location filename="../src/core/SafeFileRead.cpp" line="43"/>
+        <location filename="../src/core/SafeFileRead.cpp" line="47"/>
         <source>Die Datei „%1“ lässt sich nicht öffnen: %2</source>
         <translation>Die Datei „%1“ lässt sich nicht öffnen: %2</translation>
     </message>
     <message>
-        <location filename="../src/core/SafeFileRead.cpp" line="56"/>
+        <location filename="../src/core/SafeFileRead.cpp" line="64"/>
         <source>Die Datei „%1“ ist beim Lesen über die erlaubte Größe gewachsen.</source>
         <translation>Die Datei „%1“ ist beim Lesen über die erlaubte Größe gewachsen.</translation>
     </message>

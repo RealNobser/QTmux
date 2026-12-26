@@ -20,6 +20,12 @@ namespace qtmux_test {
 
 inline void applyWideFontIfAsked()
 {
+    // `QTMUX_TEST_FONT=Menlo` nimmt eine andere Schrift dieses Rechners: schmaler, breiter, höher, niedriger. Menlo kommt
+    // den Zeilenhöhen von DejaVu Sans nahe, der Schrift des Linux-Runners. Von Hand, kein Lauf setzt sie.
+    if (const QString family = qEnvironmentVariable("QTMUX_TEST_FONT"); !family.isEmpty()) {
+        if (!QFontDatabase::hasFamily(family)) qFatal("QTMUX_TEST_FONT: Diese Schrift gibt es hier nicht.");
+        QGuiApplication::setFont(QFont(family));
+    }
     // Kästen ohne Sperrung: jedes Zeichen etwa so breit wie die Schrift hoch ist, wie im gewöhnlichen Lauf des Runners.
     if (qEnvironmentVariableIsSet("QTMUX_TEST_BOX_FONT")) {
         QFont f = QGuiApplication::font();

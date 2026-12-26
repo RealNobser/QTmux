@@ -11108,17 +11108,17 @@ Click: stop MCP server · Right-click: settings</translation>
         <translation>The value does not fit this setting.</translation>
     </message>
     <message>
-        <location filename="../src/core/InstallationId.cpp" line="34"/>
+        <location filename="../src/core/InstallationId.cpp" line="39"/>
         <source>Die Kennung dieser Installation lässt sich nicht lesen: %1</source>
         <translation>The ID of this installation cannot be read: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/InstallationId.cpp" line="37"/>
+        <location filename="../src/core/InstallationId.cpp" line="42"/>
         <source>In „%1“ steht keine Kennung. Löschen Sie die Datei, dann legt QTmux eine neue an; frühere Sichten gelten danach als fremd.</source>
         <translation>“%1” does not contain an ID. Delete the file and QTmux creates a new one; earlier views then count as coming from elsewhere.</translation>
     </message>
     <message>
-        <location filename="../src/core/InstallationId.cpp" line="67"/>
+        <location filename="../src/core/InstallationId.cpp" line="74"/>
         <source>Die Kennung dieser Installation ließ sich nicht speichern: %1</source>
         <translation>The ID of this installation could not be saved: %1</translation>
     </message>
@@ -11662,27 +11662,27 @@ Click: stop MCP server · Right-click: settings</translation>
 <context>
     <name>safefile</name>
     <message>
-        <location filename="../src/core/SafeFileRead.cpp" line="15"/>
+        <location filename="../src/core/SafeFileRead.cpp" line="19"/>
         <source>Die Datei „%1“ gibt es nicht.</source>
         <translation>The file “%1” does not exist.</translation>
     </message>
     <message>
-        <location filename="../src/core/SafeFileRead.cpp" line="25"/>
+        <location filename="../src/core/SafeFileRead.cpp" line="29"/>
         <source>„%1“ ist keine gewöhnliche Datei. Geräte, Verzeichnisse und Warteschlangen werden nicht gelesen.</source>
         <translation>“%1” is not a regular file. Devices, directories and queues are not read.</translation>
     </message>
     <message>
-        <location filename="../src/core/SafeFileRead.cpp" line="33"/>
+        <location filename="../src/core/SafeFileRead.cpp" line="37"/>
         <source>Die Datei „%1“ ist zu groß (%2 MB, erlaubt sind %3 MB).</source>
         <translation>The file “%1” is too large (%2 MB, limit is %3 MB).</translation>
     </message>
     <message>
-        <location filename="../src/core/SafeFileRead.cpp" line="43"/>
+        <location filename="../src/core/SafeFileRead.cpp" line="47"/>
         <source>Die Datei „%1“ lässt sich nicht öffnen: %2</source>
         <translation>The file “%1” cannot be opened: %2</translation>
     </message>
     <message>
-        <location filename="../src/core/SafeFileRead.cpp" line="56"/>
+        <location filename="../src/core/SafeFileRead.cpp" line="64"/>
         <source>Die Datei „%1“ ist beim Lesen über die erlaubte Größe gewachsen.</source>
         <translation>The file “%1” grew beyond the permitted size while being read.</translation>
     </message>
