@@ -4,6 +4,10 @@
 #include <QFile>
 #include <QFileInfo>
 
+#if defined(Q_OS_WIN)
+#include <qt_windows.h>
+#endif
+
 namespace qtmux::safefile {
 
 Result read(const QString &path, qint64 maxBytes)
@@ -43,6 +47,10 @@ Result read(const QString &path, qint64 maxBytes)
         r.error = QCoreApplication::translate(
             "safefile", "Die Datei „%1“ lässt sich nicht öffnen: %2")
             .arg(path, f.errorString());
+#if defined(Q_OS_WIN)
+        // QFile gibt die Fehlernummer nicht heraus, nur den Satz des Systems dazu.
+        r.busy = f.errorString() == qt_error_string(ERROR_SHARING_VIOLATION);
+#endif
         return r;
     }
 

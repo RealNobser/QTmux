@@ -9,6 +9,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QScopeGuard>
+#include <QThread>
 
 #if defined(Q_OS_WIN)
 #include <qt_windows.h>
@@ -27,9 +28,13 @@ bool present(const QString &path)
     return fi.exists() || fi.isSymLink();
 }
 
-InstallationId stored(const QString &path)
+InstallationId stored(const QString &path, const Read &read)
 {
-    const safefile::Result file = safefile::read(path, 1024);
+    safefile::Result file = read(path);
+    for (int i = 0; file.busy && i < 50; ++i) {
+        QThread::msleep(10);
+        file = read(path);
+    }
     if (!file.ok)
         return {{}, QCoreApplication::translate("qtmux::savedview", "Die Kennung dieser Installation lässt sich nicht lesen: %1").arg(file.error)};
     const QString id = QString::fromUtf8(file.data).trimmed();
@@ -40,6 +45,8 @@ InstallationId stored(const QString &path)
 }
 
 }  // namespace
+
+safefile::Result readIdFile(const QString &path) { return safefile::read(path, 1024); }
 
 QString installationIdFile() { return HierarchyStore::profileFilePath(QStringLiteral("installation-id")); }
 
@@ -59,9 +66,9 @@ bool publishNew(const QString &from, const QString &to, QString *why)
     return false;
 }
 
-InstallationId installationId(const QString &filePath, const Publish &publish)
+InstallationId installationId(const QString &filePath, const Publish &publish, const Read &read)
 {
-    if (present(filePath)) return stored(filePath);
+    if (present(filePath)) return stored(filePath, read);
 
     const auto failed = [&](const QString &why) {
         return InstallationId{{}, QCoreApplication::translate("qtmux::savedview", "Die Kennung dieser Installation ließ sich nicht speichern: %1").arg(why)};
@@ -80,7 +87,7 @@ InstallationId installationId(const QString &filePath, const Publish &publish)
     QString why;
     if (!publish(draft, filePath, &why) && !present(filePath)) return failed(why);
     // Auch nach dem eigenen Anlegen gilt nur, was in der Datei steht.
-    return stored(filePath);
+    return stored(filePath, read);
 }
 
 }  // namespace qtmux::savedview

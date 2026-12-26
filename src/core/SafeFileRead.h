@@ -50,6 +50,8 @@ struct Result {
     QByteArray data;
     /// Übersetzter, für den Anwender lesbarer Grund. Leer, wenn `ok`.
     QString error;
+    /// Windows: Ein anderer Prozess hält die Datei gerade gesperrt. Gleich darauf kann es gehen.
+    bool busy = false;
 };
 
 /// Liest `path` **nur**, wenn es eine reguläre Datei ist und höchstens

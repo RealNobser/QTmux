@@ -7,6 +7,10 @@
 #include "SavedViewPlan.h"
 #include "SettingsIo.h"
 
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
+
 /// Herkunft einer gespeicherten Sicht (QTMUX-210): Kennung der Installation, und was eine fremde Sicht bedeutet.
 namespace qtmux {
 
@@ -160,6 +164,74 @@ private slots:
         });
         QCOMPARE(r.id, theirs);
         QCOMPARE(QDir(dir.path()).entryList(QDir::Files | QDir::Hidden), QStringList{"installation-id"});
+    }
+
+    // Unter Windows ist eine Datei gleich nach dem Anlegen kurz gesperrt. Hier stellt eine Attrappe das auf jedem System nach.
+    void aShortLockIsWaitedFor_data()
+    {
+        QTest::addColumn<bool>("there");
+        QTest::addColumn<int>("locked");        // so oft; -1 bleibt gesperrt
+        QTest::addColumn<bool>("busy");
+        QTest::addColumn<bool>("ok");
+        QTest::newRow("kurz, vorhanden") << true << 3 << true << true;
+        QTest::newRow("kurz, selbst angelegt") << false << 3 << true << true;
+        QTest::newRow("bleibt gesperrt") << true << -1 << true << false;
+        QTest::newRow("bleibt gesperrt, selbst angelegt") << false << -1 << true << false;
+        QTest::newRow("anderer Fehler: sofort") << true << -1 << false << false;
+    }
+    void aShortLockIsWaitedFor()
+    {
+        QFETCH(bool, there);
+        QFETCH(int, locked);
+        QFETCH(bool, busy);
+        QFETCH(bool, ok);
+        QTemporaryDir dir;
+        const QString path = dir.filePath("installation-id");
+        if (there) write(path, newId().toUtf8());
+        int reads = 0, published = 0;
+        QElapsedTimer t;
+        t.start();
+        const InstallationId r = installationId(path,
+            [&](const QString &from, const QString &to, QString *why) { ++published; return publishNew(from, to, why); },
+            [&](const QString &p) {
+                if (locked < 0 || reads < locked) { ++reads; safefile::Result f; f.error = "gesperrt"; f.busy = busy; return f; }
+                ++reads;
+                return readIdFile(p);
+            });
+        QCOMPARE(r.ok(), ok);
+        QCOMPARE(published, there ? 0 : 1);             // nie eine neue Kennung, weil das Lesen scheiterte
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QString inFile = QString::fromUtf8(f.readAll()).trimmed();
+        if (ok) {
+            QCOMPARE(r.id, inFile);
+            QCOMPARE(reads, locked + 1);
+        } else {
+            QVERIFY2(r.message.contains("gesperrt"), qPrintable(r.message));
+            QVERIFY(isId(inFile));
+            QCOMPARE(reads > 1, busy);
+            QVERIFY2(t.elapsed() < 5000, qPrintable(QString::number(t.elapsed())));      // begrenzt
+        }
+    }
+    // Die wirkliche Sperre: Nur Windows kennt sie, und nur dort sagt der Leser „busy“.
+    void aRealLockIsRecognised()
+    {
+#ifdef Q_OS_WIN
+        QTemporaryDir dir;
+        const QString path = dir.filePath("installation-id"), id = newId();
+        write(path, id.toUtf8());
+        const QString native = QDir::toNativeSeparators(path);
+        HANDLE h = CreateFileW(reinterpret_cast<const wchar_t *>(native.utf16()), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        QVERIFY(h != INVALID_HANDLE_VALUE);
+        const safefile::Result r = readIdFile(path);
+        const InstallationId held = installationId(path);
+        CloseHandle(h);
+        QVERIFY2(!r.ok && r.busy, qPrintable(r.error));
+        QVERIFY(!held.ok());
+        QCOMPARE(installationId(path).id, id);
+#else
+        QSKIP("Diese Sperre gibt es nur unter Windows; die Regel dazu prüft aShortLockIsWaitedFor.");
+#endif
     }
 
     void theNameCannotBeGiven()
