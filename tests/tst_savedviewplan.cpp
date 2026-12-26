@@ -72,6 +72,13 @@ Hierarchy structure()
     return h;
 }
 
+/// Eine Sicht von hier; fremde prüft `test_savedvieworigin`.
+Plan plan(SavedView v, PlanInput in)
+{
+    v.installation = in.installation = QStringLiteral("hier");
+    return planRestore(v, in);
+}
+
 const PlannedPane *paneOf(const Plan &p, const QString &uid)
 {
     for (const PlannedWindow &w : p.windows)
@@ -104,7 +111,7 @@ private slots:
         w.activeSession = 1;
         SavedView v = view({w, window("B", {shell("c")})});
         v.activeWindow = 0;
-        const Plan p = planRestore(v, {});
+        const Plan p = plan(v, {});
         QCOMPARE(p.windows.size(), 2);
         QVERIFY(p.kept.isEmpty());
         QVERIFY(p.notes.isEmpty());
@@ -122,7 +129,7 @@ private slots:
         PlanInput in;
         in.running = {{"a", kClaude, "ref-a"}, {"fremd", {}, {}}};
         SavedView v = view({window("A", {agent("a", "ref-alt")}), window("B", {shell("b")})});
-        const Plan p = planRestore(v, in);
+        const Plan p = plan(v, in);
         QCOMPARE(p.kept, QStringList{"a"});
         QCOMPARE(p.windows.size(), 1);
         QCOMPARE(p.windows[0].source, 1);
@@ -138,7 +145,7 @@ private slots:
         in.directoryExists = [](const QString &) { return false; };
         SessionEntry a = member("a", Role::Coordinator);
         a.workingDir = QStringLiteral("/weg");
-        const Plan q = planRestore(view({window("A", {a})}), in);
+        const Plan q = plan(view({window("A", {a})}), in);
         QCOMPARE(q.kept, QStringList{"a"});
         QVERIFY(q.windows.isEmpty());
         QVERIFY(q.notes.isEmpty());
@@ -161,7 +168,7 @@ private slots:
         in.running = {{"lebt", kClaude, "ref-1"}};
         SessionEntry program = shell("programm");
         program.program = QStringLiteral("claude --resume ref-1 --verbose");
-        const Plan p = planRestore(view({window("W", {agent("a", "ref-1"), agent("zeile", {}, "claude --resume REF-1"), program,
+        const Plan p = plan(view({window("W", {agent("a", "ref-1"), agent("zeile", {}, "claude --resume REF-1"), program,
                                                       agent("frei", "ref-2")})}), in);
         for (const QString &uid : {QStringLiteral("a"), QStringLiteral("zeile"), QStringLiteral("programm")}) {
             QVERIFY2(hasNoAgent(paneOf(p, uid)), qPrintable(uid));
@@ -190,13 +197,13 @@ private slots:
         SessionEntry program = shell("programm");
         program.program = line;
         const SavedView v = view({window("W", {agent("a", {}, line), agent("b", "ref-2", line), program})});
-        const Plan p = planRestore(v, in);
+        const Plan p = plan(v, in);
         for (const QString &uid : {QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("programm")}) {
             QVERIFY(hasNoAgent(paneOf(p, uid)));
             QVERIFY(paneOf(p, uid)->session.program.isEmpty());
             QCOMPARE(reasons(p, uid), QList<Reason>{Reason::ConversationRunning});
         }
-        const Plan q = planRestore(v, {});
+        const Plan q = plan(v, {});
         QVERIFY(paneOf(q, "a")->startAgent);
         QCOMPARE(reasons(q, "b"), QList<Reason>{Reason::ConversationTwice});
         QCOMPARE(reasons(q, "programm"), QList<Reason>{Reason::ConversationTwice});
@@ -206,9 +213,9 @@ private slots:
     {
         PlanInput in;
         in.running = {{"lebt", "codex", "7"}};
-        QVERIFY(paneOf(planRestore(view({window("W", {agent("a", "7")})}), in), "a")->startAgent);
+        QVERIFY(paneOf(plan(view({window("W", {agent("a", "7")})}), in), "a")->startAgent);
         in.running = {{"lebt", {}, "7"}};   // Agent unbekannt: im Zweifel nicht
-        QVERIFY(hasNoAgent(paneOf(planRestore(view({window("W", {agent("a", "7")})}), in), "a")));
+        QVERIFY(hasNoAgent(paneOf(plan(view({window("W", {agent("a", "7")})}), in), "a")));
     }
 
     // B2: zweimal in der Sicht.
@@ -217,7 +224,7 @@ private slots:
         for (const bool start : {true, false}) {
             PlanInput in;
             in.startAgents = start;
-            const Plan p = planRestore(view({window("A", {agent("a", "ref-1")}), window("B", {agent("b", {}, "claude --resume=ref-1"), agent("c", "ref-1")})}), in);
+            const Plan p = plan(view({window("A", {agent("a", "ref-1")}), window("B", {agent("b", {}, "claude --resume=ref-1"), agent("c", "ref-1")})}), in);
             QCOMPARE(paneOf(p, "a")->session.agentSessionRef, QStringLiteral("ref-1"));
             QCOMPARE(paneOf(p, "a")->startAgent, start);
             for (const QString &uid : {QStringLiteral("b"), QStringLiteral("c")}) {
@@ -234,7 +241,7 @@ private slots:
         in.directoryExists = [](const QString &d) { return d != QLatin1String("/weg"); };
         SessionEntry a = agent("a", "ref-1");
         a.workingDir = QStringLiteral("/weg");
-        const Plan p = planRestore(view({window("A", {a, agent("b", "ref-1")})}), in);
+        const Plan p = plan(view({window("A", {a, agent("b", "ref-1")})}), in);
         QVERIFY(paneOf(p, "b")->startAgent);
         QCOMPARE(reasons(p, "b"), QList<Reason>{});
     }
@@ -244,7 +251,7 @@ private slots:
     {
         PlanInput in;
         in.running = {{"a", kClaude, {}}};
-        const Plan p = planRestore(view({window("A", {agent("b", "ref-1"), agent("a", "ref-1")})}), in);
+        const Plan p = plan(view({window("A", {agent("b", "ref-1"), agent("a", "ref-1")})}), in);
         QCOMPARE(reasons(p, "b"), QList<Reason>{Reason::ConversationRunning});
         QVERIFY(hasNoAgent(paneOf(p, "b")));
     }
@@ -254,7 +261,7 @@ private slots:
         SessionEntry program = shell("p");
         program.program = QStringLiteral("claude --resume ref-9 --verbose");
         const SavedView v = view({window("A", {agent("a", "ref-1", "claude --continue --verbose"), program})});
-        const Plan p = planRestore(v, {});
+        const Plan p = plan(v, {});
         QCOMPARE(paneOf(p, "a")->session.agentCommand, QStringLiteral("claude --verbose"));
         QCOMPARE(paneOf(p, "p")->session.program, QStringLiteral("claude --verbose"));
         QCOMPARE(paneOf(p, "p")->session.agentSessionRef, QStringLiteral("ref-9"));
@@ -263,7 +270,7 @@ private slots:
         // Ohne Häkchen startet auch der Agent nicht, der das Programm der Sitzung ist; vorgemerkt bleibt er.
         PlanInput in;
         in.startAgents = false;
-        const Plan q = planRestore(v, in);
+        const Plan q = plan(v, in);
         QVERIFY(paneOf(q, "p")->session.program.isEmpty());
         QCOMPARE(paneOf(q, "p")->session.agentCommand, QStringLiteral("claude --verbose"));
         QCOMPARE(paneOf(q, "p")->session.agentId, kClaude);
@@ -296,7 +303,7 @@ private slots:
                 PlanInput in;
                 in.startAgents = start;
                 if (runs) in.running = {{"lebt", kClaude, "ref-7"}};
-                const Plan p = planRestore(view({window("W", {s, agent("a", "ref-7")})}), in);
+                const Plan p = plan(view({window("W", {s, agent("a", "ref-7")})}), in);
                 QVERIFY(hasNoAgent(paneOf(p, "s")));
                 QCOMPARE(paneOf(p, "s")->session.program, program);
                 QCOMPARE(reasons(p, "s"), ref.isEmpty() ? QList<Reason>{} : QList<Reason>{Reason::StartLineUnknown});
@@ -312,7 +319,7 @@ private slots:
         in.nextWindowId = 41;
         in.nextPaneId = 107;
         in.running = {{"b", {}, {}}};
-        const Plan p = planRestore(view({window("A", {shell("a"), shell("b"), shell("c")}), window("B", {shell("d")})}), in);
+        const Plan p = plan(view({window("A", {shell("a"), shell("b"), shell("c")}), window("B", {shell("d")})}), in);
         QList<int> windows, panes;
         for (const PlannedWindow &w : p.windows) {
             windows << w.windowId;
@@ -344,7 +351,7 @@ private slots:
 
         PlanInput in;
         in.running = {{"a", {}, {}}, {"b", {}, {}}};
-        const Plan p = planRestore(view({w}), in);
+        const Plan p = plan(view({w}), in);
         QCOMPARE(p.windows.size(), 1);
         QVERIFY(p.windows[0].partial);
         QCOMPARE(p.windows[0].name, QStringLiteral("Name"));
@@ -356,13 +363,13 @@ private slots:
 
         // Fehlt nur ein Kind einer Dreiteilung, passen die Anteile nicht mehr.
         in.running = {{"b", {}, {}}};
-        const Plan q = planRestore(view({window("W", {shell("a"), shell("b"), shell("c")})}), in);
+        const Plan q = plan(view({window("W", {shell("a"), shell("b"), shell("c")})}), in);
         QCOMPARE(q.windows[0].layout.children.size(), 2);
         QVERIFY(q.windows[0].layout.sizes.isEmpty());
 
         // Bleibt eine einzige, ist sie das ganze Fenster.
         in.running = {{"a", {}, {}}, {"c", {}, {}}};
-        const Plan r = planRestore(view({window("W", {shell("a"), shell("b"), shell("c")})}), in);
+        const Plan r = plan(view({window("W", {shell("a"), shell("b"), shell("c")})}), in);
         QVERIFY(r.windows[0].layout == Layout::pane(0));
         QCOMPARE(r.windows[0].activePane, 0);
     }
@@ -405,10 +412,10 @@ private slots:
         PlanInput in;
         in.structure = structure();
         QVERIFY(in.structure.setMembership({"hier", node, Role(role), holderProfile}));
-        check(planRestore(view({window("W", {member("neu", Role(role), node, wantedProfile)})}), in), "neu", granted, "hier");
+        check(plan(view({window("W", {member("neu", Role(role), node, wantedProfile)})}), in), "neu", granted, "hier");
         // Besetzt durch die Sicht selbst.
         in.structure = structure();
-        const Plan p = planRestore(view({window("W", {member("erste", Role(role), node, holderProfile), member("neu", Role(role), node, wantedProfile)})}), in);
+        const Plan p = plan(view({window("W", {member("erste", Role(role), node, holderProfile), member("neu", Role(role), node, wantedProfile)})}), in);
         QCOMPARE(int(paneOf(p, "erste")->session.role), role);
         check(p, "neu", granted, "erste");
     }
@@ -417,7 +424,7 @@ private slots:
     {
         PlanInput in;
         in.structure = structure();
-        const Plan p = planRestore(view({window("W", {member("eins", Role::Tester), member("zwei", Role::Tester)})}), in);
+        const Plan p = plan(view({window("W", {member("eins", Role::Tester), member("zwei", Role::Tester)})}), in);
         for (const QString &uid : {QStringLiteral("eins"), QStringLiteral("zwei")}) {
             QCOMPARE(paneOf(p, uid)->session.role, Role::Tester);
             QVERIFY(paneOf(p, uid)->session.node == kProject);
@@ -430,7 +437,7 @@ private slots:
         PlanInput in;
         in.structure = structure();
         const NodeRef gone{NodeKind::Project, QStringLiteral("weg")};
-        const Plan p = planRestore(view({window("W", {member("a", Role::Worker, gone), member("b", Role::Coordinator, kFamily), member("c", Role::Worker)})}), in);
+        const Plan p = plan(view({window("W", {member("a", Role::Worker, gone), member("b", Role::Coordinator, kFamily), member("c", Role::Worker)})}), in);
         QCOMPARE(reasons(p, "a"), QList<Reason>{Reason::NodeMissing});
         QVERIFY(!paneOf(p, "a")->session.node);
         QCOMPARE(paneOf(p, "a")->session.role, Role::None);
@@ -444,16 +451,16 @@ private slots:
         PlanInput in;
         in.structure = structure();
         QVERIFY(in.structure.setMembership({"a", kProject, Role::Coordinator, {}}));
-        const Plan same = planRestore(view({window("W", {member("a", Role::Coordinator)})}), in);
+        const Plan same = plan(view({window("W", {member("a", Role::Coordinator)})}), in);
         QCOMPARE(paneOf(same, "a")->session.role, Role::Coordinator);
         QVERIFY(same.notes.isEmpty());
         // Beim Reviewer gehört das Prüfprofil dazu.
         QVERIFY(in.structure.setMembership({"r", kProject, Role::Reviewer, "x"}));
-        QCOMPARE(reasons(planRestore(view({window("W", {member("r", Role::Reviewer, kProject, "x")})}), in), "r"), QList<Reason>{});
-        QCOMPARE(reasons(planRestore(view({window("W", {member("r", Role::Reviewer, kProject, "y")})}), in), "r"),
+        QCOMPARE(reasons(plan(view({window("W", {member("r", Role::Reviewer, kProject, "x")})}), in), "r"), QList<Reason>{});
+        QCOMPARE(reasons(plan(view({window("W", {member("r", Role::Reviewer, kProject, "y")})}), in), "r"),
                  QList<Reason>{Reason::RoleDiffersHere});
         for (const SessionEntry &s : {member("a", Role::Worker), shell("a")}) {
-            const Plan p = planRestore(view({window("W", {s})}), in);
+            const Plan p = plan(view({window("W", {s})}), in);
             QCOMPARE(paneOf(p, "a")->session.role, Role::Coordinator);
             QCOMPARE(reasons(p, "a"), QList<Reason>{Reason::RoleDiffersHere});
         }
@@ -471,7 +478,7 @@ private slots:
         SessionEntry ssh = shell("ssh", "/weg"), serial = shell("seriell", "/weg");
         ssh.kind = SessionKind::Ssh;
         serial.kind = SessionKind::Serial;
-        const Plan p = planRestore(view({window("W", {shell("da", "/da"), shell("weg", "/weg"), shell("leer"), ssh, serial}),
+        const Plan p = plan(view({window("W", {shell("da", "/da"), shell("weg", "/weg"), shell("leer"), ssh, serial}),
                                          window("Ganz weg", {shell("weg2", "/weg")})}), in);
         QCOMPARE(p.windows.size(), 1);
         QVERIFY(p.windows[0].partial);
@@ -491,7 +498,7 @@ private slots:
         };
         for (const QString &dir : {QStringLiteral("\\\\server\\ablage"), QStringLiteral("//server/ablage"), QStringLiteral("\\/server"), QStringLiteral("/\\server"),
                                    QStringLiteral("/.//server/x"), QStringLiteral("/x/..//server/x"), QStringLiteral("\\??\\UNC\\server\\x")}) {
-            const Plan p = planRestore(view({window("W", {shell("a", dir)})}), in);
+            const Plan p = plan(view({window("W", {shell("a", dir)})}), in);
             QVERIFY(paneOf(p, "a"));
             QCOMPARE(p.notes, (QList<Note>{{"a", 0, Reason::NetworkPath, dir}}));
             QVERIFY(!preventsSession(Reason::NetworkPath));
@@ -499,7 +506,7 @@ private slots:
         // Gegenprobe: Nach einem gewöhnlichen Pfad wird gefragt.
         in.directoryExists = [](const QString &) { return true; };
         for (const QString &dir : {QStringLiteral("/"), QStringLiteral("/home//x"), QStringLiteral("C:\\x")})
-            QVERIFY(planRestore(view({window("W", {shell("a", dir)})}), in).notes.isEmpty());
+            QVERIFY(plan(view({window("W", {shell("a", dir)})}), in).notes.isEmpty());
     }
 
     void otherNetworkPathsAreNamed()
@@ -510,7 +517,7 @@ private slots:
         program.program = QStringLiteral("//server/x/start.exe -a");
         quoted.program = QStringLiteral("\"\\\\server\\mit leer\\x.exe\"");
         local.program = QStringLiteral("/bin/zsh -l");
-        const Plan p = planRestore(view({window("W", {ssh, program, quoted, local})}), {});
+        const Plan p = plan(view({window("W", {ssh, program, quoted, local})}), {});
         QCOMPARE(p.windows[0].panes.size(), 4);
         for (const QString &uid : {QStringLiteral("ssh"), QStringLiteral("programm"), QStringLiteral("zitiert")})
             QCOMPARE(reasons(p, uid), QList<Reason>{Reason::NetworkPath});
@@ -522,7 +529,7 @@ private slots:
             SessionEntry serial = shell("seriell");
             serial.kind = SessionKind::Serial;
             serial.serialPort = port;
-            QCOMPARE(reasons(planRestore(view({window("W", {serial})}), {}), "seriell"),
+            QCOMPARE(reasons(plan(view({window("W", {serial})}), {}), "seriell"),
                      network ? QList<Reason>{Reason::NetworkPath} : QList<Reason>{});
         }
         QVERIFY(reasons(p, "lokal").isEmpty());
@@ -530,7 +537,7 @@ private slots:
 
     void sameSessionTwiceComesOnce()
     {
-        const Plan p = planRestore(view({window("A", {shell("a")}), window("B", {shell("a")})}), {});
+        const Plan p = plan(view({window("A", {shell("a")}), window("B", {shell("a")})}), {});
         QCOMPARE(p.windows.size(), 1);
         QCOMPARE(reasons(p, "a"), QList<Reason>{Reason::DuplicateSession});
     }
@@ -539,8 +546,8 @@ private slots:
     {
         PlanInput in;
         in.directoryExists = [](const QString &) { return false; };
-        QVERIFY(planRestore(view({window("A", {shell("a", "/weg")})}), in).focusSession.isEmpty());
-        QVERIFY(planRestore({}, in).windows.isEmpty());
+        QVERIFY(plan(view({window("A", {shell("a", "/weg")})}), in).focusSession.isEmpty());
+        QVERIFY(plan({}, in).windows.isEmpty());
     }
 };
 

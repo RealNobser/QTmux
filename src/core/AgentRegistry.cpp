@@ -36,6 +36,15 @@ const QList<AgentInfo> &AgentRegistry::all() {
          .sessionIdFlags    = {QStringLiteral("--resume"), QStringLiteral("-r"),
                                QStringLiteral("--session-id")},
          .startIdArgs       = QStringLiteral("--session-id {id}"),
+         // QTMUX-210, an der Hilfe von 2.1.358 abgelesen (`claude --help` und die der Unterkommandos, 2026-12-26),
+         // nicht ausgeführt. `--cloud` nimmt auch eine Beschreibung und beginnt dann neu; `agents` zeigt die
+         // Sitzungen im Hintergrund, `respawn` startet sie wieder.
+         .conversationWords = {QStringLiteral("--from-pr"), QStringLiteral("--teleport"), QStringLiteral("--cloud"),
+                               QStringLiteral("attach"), QStringLiteral("agents"), QStringLiteral("respawn")},
+         .plainFlags      = {QStringLiteral("--dangerously-skip-permissions"), QStringLiteral("--strict-mcp-config"),
+                             QStringLiteral("--verbose")},
+         .plainValueFlags = {QStringLiteral("--model"), QStringLiteral("--permission-mode"), QStringLiteral("--effort"),
+                             QStringLiteral("--add-dir"), QStringLiteral("--mcp-config")},
          // QTMUX-139, am lebenden Claude Code abgelesen (2026-10-07): arbeitend steht
          // in der untersten Zeile „⏵⏵ auto mode on (shift+tab to cycle) · esc to
          // interrupt · …", darüber die Spinnerzeile mit laufender Uhr; am Prompt
@@ -64,6 +73,8 @@ const QList<AgentInfo> &AgentRegistry::all() {
          .resumeLastArgs = QStringLiteral("resume --last"),
          .resumePickArgs = QStringLiteral("resume"),
          .resumeIdArgs   = QStringLiteral("resume {id}"),
+         // `codex fork` verzweigt ein früheres Gespräch (laut Anleitungen Dritter, nicht gemessen).
+         .conversationWords = {QStringLiteral("fork")},
          .scrollUpKeys   = QByteArrayLiteral("\x1b[1;2A"),
          .scrollDownKeys = QByteArrayLiteral("\x1b[1;2B")},
 
@@ -359,6 +370,81 @@ bool AgentRegistry::isSafeSessionRef(const QString &ref) {
 
 bool AgentRegistry::isSafeModelName(const QString &model) {
     return onlyAllowed(model, QLatin1String("._:-/@[]"));
+}
+
+LineConversation AgentRegistry::conversationInLine(const QString &commandLine) {
+    using Kind = LineConversation::Kind;
+    int idx = -1;
+    const AgentInfo *a = detect(commandLine, &idx);
+    if (!a || idx < 0) return {};
+
+    // Wörter hinter dem Kommando, wie die Shell sie weitergibt: ein Abschnitt in Anführungszeichen gehört zu EINEM Wort.
+    QStringList words;
+    QString word;
+    QChar open;
+    bool started = false;
+    const QString rest = commandLine.trimmed().split(QChar(' '), Qt::SkipEmptyParts).mid(idx + 1).join(QChar(' '));
+    for (const QChar ch : rest) {
+        if (open.isNull() && ch.isSpace()) {
+            if (started) words << word;
+            word.clear();
+            started = false;
+            continue;
+        }
+        started = true;
+        if (open.isNull() && (ch == QLatin1Char('"') || ch == QLatin1Char('\''))) open = ch;
+        else if (ch == open) open = QChar();
+        else word += ch;
+    }
+    if (started) words << word;
+
+    QStringList known = a->sessionFlags + a->sessionValueFlags + a->conversationWords;
+    for (const QString &t : {a->resumeLastArgs, a->resumePickArgs, a->resumeIdArgs})
+        if (!t.isEmpty()) known << t.section(QChar(' '), 0, 0);
+    // Welche Wörter tragen die Kennung hinter sich?
+    QStringList withRef = a->sessionIdFlags;
+    if (!a->resumeIdArgs.isEmpty()) withRef << a->resumeIdArgs.section(QChar(' '), 0, 0);
+
+    for (int i = 0; i < words.size(); ++i) {
+        for (const QString &k : std::as_const(known)) {
+            const bool same = words.at(i) == k;
+            if (!same && !(k.startsWith(QLatin1Char('-')) && words.at(i).startsWith(k + QLatin1Char('=')))) continue;
+            const QString value = same ? words.value(i + 1) : words.at(i).mid(k.size() + 1);
+            const bool isRef = withRef.contains(k) && !value.startsWith(QLatin1Char('-')) && isSafeSessionRef(value);
+            return {Kind::Chosen, isRef ? value : QString()};
+        }
+        // Kurzschalter verklebt: mit dem Wert (`-r<Kennung>`) oder miteinander (`-cd`, `-cr<Kennung>`).
+        const QString &w = words.at(i);
+        if (!w.startsWith(QLatin1Char('-')) || w.startsWith(QLatin1String("--"))) continue;
+        bool chosen = false;
+        for (qsizetype at = 1; at < w.size(); ++at) {
+            const QString flag = QLatin1Char('-') + w.mid(at, 1);
+            if (!known.contains(flag)) break;
+            chosen = true;
+            if (a->sessionFlags.contains(flag)) continue;       // ohne Wert, dahinter kann der nächste stehen
+            const QString value = at + 1 < w.size() ? w.mid(at + 1) : words.value(i + 1);
+            if (withRef.contains(flag) && isSafeSessionRef(value) && !value.startsWith(QLatin1Char('-'))) return {Kind::Chosen, value};
+            break;
+        }
+        if (chosen) return {Kind::Chosen, {}};
+    }
+
+    // Neu beginnt er sicher nur, wenn jedes Wort bekannt ist. Vor dem Kommando steht dann nichts (`env`, `sudo`).
+    if (idx > 0) return {};
+    const auto plainValue = [](const QString &v) {
+        if (v.isEmpty() || v.startsWith(QLatin1Char('-'))) return false;
+        for (const QChar ch : v)            // nichts, woraus die Shell etwas anderes machte
+            if (!ch.isLetterOrNumber() && !QLatin1String(" ._:/\\=@+,~-[]").contains(ch)) return false;
+        return true;
+    };
+    for (int i = 0; i < words.size(); ++i) {
+        if (a->plainFlags.contains(words.at(i))) continue;
+        const QString flag = words.at(i).section(QLatin1Char('='), 0, 0);
+        if (!a->plainValueFlags.contains(flag)) return {};
+        const bool attached = flag.size() < words.at(i).size();
+        if (!plainValue(attached ? words.at(i).mid(flag.size() + 1) : words.value(++i))) return {};
+    }
+    return {Kind::None, {}};
 }
 
 QString AgentRegistry::sessionRefInLine(const QString &commandLine) {

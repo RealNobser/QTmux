@@ -196,6 +196,14 @@ target_sources(qtmux_core PRIVATE
     src/core/SavedViewPlan.cpp
     src/core/SavedViewStore.h
     src/core/SavedViewStore.cpp
+    src/core/SavedViewPaths.h
+    src/core/SavedViewPaths.cpp
+    src/core/SavedViewStructure.h
+    src/core/SavedViewStructure.cpp
+    src/core/SavedViewSettings.h
+    src/core/SavedViewSettings.cpp
+    src/core/InstallationId.h
+    src/core/InstallationId.cpp
 )
 
 # Shell-Helfer als Ressource (QTMUX-38) -------------------------------------

@@ -522,6 +522,48 @@ private slots:
         QVERIFY(json.size() <= limits::kMaxFileBytes);
     }
 
+    /// Wer einen Verlauf weglässt, macht auch dessen Feld frei. Ohne das zu zählen fiele an der Grenze ein zweiter weg.
+    void noHistoryIsDroppedInVain()
+    {
+        SavedView v = simple();
+        SavedWindow &w = v.windows.first();
+        w.sessions.clear();
+        QList<Layout> panes;
+        for (int i = 0; i < 5; ++i) {
+            w.sessions << shell(i + 1);
+            if (i < 4) w.sessions.last().history = QByteArray(limits::kMaxHistoryBytes - 3000, 'x');
+            panes << Layout::pane(i);
+        }
+        w.layout = split(Qt::Horizontal, panes);
+        // Ohne den fünften, größten Verlauf füllen Einstellungen die Datei bis auf das letzte Byte.
+        const auto fill = [&v](int i, qsizetype n) { v.settings[QStringLiteral("hotkeys/%1").arg(i)] = QString(n, QLatin1Char('s')); };
+        for (int i = 100; i < 600; ++i) fill(i, 1);
+        QByteArray json;
+        QVERIFY(toJson(v, &json).ok());
+        qsizetype left = limits::kMaxFileBytes - json.size();
+        for (int i = 100; left > 0 && i < 600; ++i) {
+            const qsizetype more = qMin<qsizetype>(left, limits::kMaxSettingText - 1);
+            fill(i, 1 + more);
+            left -= more;
+        }
+        const Result full = toJson(v, &json);
+        QVERIFY(full.ok() && full.omitted.isEmpty());
+        QCOMPARE(json.size(), limits::kMaxFileBytes);
+
+        w.sessions[4].history = QByteArray(limits::kMaxHistoryBytes, 'x');
+        const Result r = toJson(v, &json);
+        QVERIFY(r.ok());
+        QCOMPARE(r.omitted.size(), 1);
+        QCOMPARE(r.omitted[0].key, uid(5));
+        QCOMPARE(json.size(), limits::kMaxFileBytes);
+
+        // Hilft auch das Weglassen aller nicht, endet es mit einem Fehler.
+        for (int i = 0; i < 5; ++i) w.sessions[i].history.clear();
+        for (int i = 100; i < 600; ++i) v.settings[QStringLiteral("hotkeys/%1").arg(i)] = QString(limits::kMaxSettingText, QChar(0x20ac));
+        w.sessions[0].history = "kurz";
+        QCOMPARE(toJson(v, &json).error, Result::Error::TooLarge);
+    }
+
     void settingWithoutANumberIsOmitted()
     {
         SavedView v = simple();

@@ -172,6 +172,8 @@ bool isId(const QString &id);
 /// Darf diese Einstellung in eine Sicht? Aussehen und Bedienung, sonst nichts: kein Zugang, keine Rechte, keine
 /// Updates, keine Verbindungen, keine Agenten, keine Standard-Shell (sie startet ein Programm).
 bool isSettingKey(const QString &key);
+/// Die Erlaubnisliste dahinter: Schlüssel, oder mit `/` am Ende alles darunter.
+QStringList settingPatterns();
 
 /// Was beim Schreiben oder Lesen wegfiel, während der Rest der Sicht blieb.
 struct Omission {

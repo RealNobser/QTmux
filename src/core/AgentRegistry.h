@@ -42,6 +42,14 @@ struct AgentInfo {
     // Nur eintragen, wenn der Agent die Form der Kennung (bei Claude Code eine UUID)
     // annimmt und sie danach wirklich trägt (gemessen 2026-12-19, Hook und Dateiname).
     QString startIdArgs;
+    // Nur zum ERKENNEN, ob eine Startzeile ein früheres Gespräch öffnet (`conversationInLine`), nie zum
+    // Einfügen oder Bereinigen. `conversationWords`: weitere Wörter dafür, Schalter wie Unterkommandos; die
+    // Vorlagen und die Auswahl-Argumente oben zählen ohnehin. `plainFlags` und `plainValueFlags` (mit Wert):
+    // Schalter, die mit der Wahl des Gesprächs nichts zu tun haben, an der Hilfe des Programms abgelesen.
+    // Was in keiner Liste steht, gilt als „nicht bekannt“, auch ein Schalter einer späteren Fassung.
+    QStringList conversationWords;
+    QStringList plainFlags;
+    QStringList plainValueFlags;
 
     // --- Mausrad in der Vollbild-Oberfläche des Agenten ---------------------
     // Tastenfolge, mit der DIESER Agent seinen eigenen Verlauf scrollt. LEER heißt:
@@ -110,6 +118,18 @@ struct RestorePlan {
     }
 };
 
+/// Öffnet eine Startzeile, so wie sie dasteht, ein früheres Gespräch (QTMUX-210)?
+struct LineConversation {
+    enum class Kind {
+        None,     // nein, der Agent beginnt neu: das Kommando allein oder nur mit Schaltern aus `plainFlags`/`plainValueFlags`
+        Chosen,   // ja, ein bekanntes Wort dafür steht darin
+        Unknown   // alles andere: unbekannter Schalter, freier Text, etwas vor dem Kommando, kein bekannter Agent
+    };
+    Kind kind = Kind::Unknown;
+    QString ref;  // Kennung, falls die Zeile eine nennt; leer bei „jüngstes“ und bei der Auswahl beim Start
+    bool operator==(const LineConversation &) const = default;
+};
+
 /// Registry bekannter Agenten-CLIs. Erweiterbar — neue Agenten hier eintragen.
 /// Erkennung erfolgt über den ersten Token einer getippten Kommandozeile.
 class AgentRegistry {
@@ -151,6 +171,12 @@ public:
     /// (`AgentInfo::sessionIdFlags`), oder leer. Damit kennt QTmux die Kennung ohne
     /// jede Meldung des Agenten, wenn sie beim Start mitgegeben wurde.
     static QString sessionRefInLine(const QString &commandLine);
+
+    /// Öffnet diese Zeile ein früheres Gespräch? Anders als `cleanStartLine` und `sessionRefInLine` gilt das für jeden
+    /// Agenten und auch für Wörter in Anführungszeichen, denn die Shell reicht sie ohne diese weiter. Ein Prompttext
+    /// in Anführungszeichen ist EIN Wort und wählt nichts. Das Ergebnis ist für einen Hinweis gedacht: Ein bekanntes
+    /// Wort zählt überall in der Zeile, und „beginnt neu“ steht nur da, wo jedes Wort bekannt ist.
+    static LineConversation conversationInLine(const QString &commandLine);
 
     /// Frischer Start mit vorgegebener Kennung: fügt `AgentInfo::startIdArgs` hinter dem
     /// Kommando-Token in die bereinigte Zeile ein. Unverändert (aber bereinigt) zurück,

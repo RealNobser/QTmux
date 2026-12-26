@@ -5333,7 +5333,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="433"/>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="816"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="820"/>
         <source>Projekt anlegen</source>
         <translation>Create project</translation>
     </message>
@@ -5363,129 +5363,129 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>Please decide once more.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="479"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="480"/>
         <source>Voriger Vorschlag</source>
         <translation>Previous suggestion</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="486"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="487"/>
         <source>Nächster Vorschlag</source>
         <translation>Next suggestion</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="500"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="501"/>
         <source>Aus diesem Verzeichnis wird gerade kein Projekt.</source>
         <translation>This directory cannot become a project right now.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="502"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="503"/>
         <source>Gerade gibt es keinen Vorschlag. Wählen Sie mit „Anderes Verzeichnis …“ ein Verzeichnis, aus dem ein Projekt werden soll.</source>
         <translation>There is no suggestion right now. Use “Other directory …” to choose a directory that should become a project.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="503"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="504"/>
         <source>Gerade gibt es keinen Vorschlag. QTmux schlägt ein Projekt vor, sobald Sitzungen in einem Git-Projekt oder in einer Gruppe arbeiten, die noch zu keinem Projekt gehören.</source>
         <translation>There is no suggestion right now. QTmux suggests a project as soon as sessions work in a Git project or in a group that doesn&apos;t belong to a project yet.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="516"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="517"/>
         <source>Die Gruppe „%1“ passt zu einem Projekt, das es schon gibt.</source>
         <translation>The group “%1” matches a project that already exists.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="517"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="518"/>
         <source>Die Gruppe „%1“ kann ein Projekt werden.</source>
         <translation>The group “%1” can become a project.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="521"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="522"/>
         <source>QTmux hat in %1 ein Git-Projekt erkannt.</source>
         <translation>QTmux found a Git project in %1.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="533"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="534"/>
         <source>Zum vorhandenen Projekt „%1“ hinzufügen, statt ein neues anzulegen</source>
         <translation>Add to the existing project “%1” instead of creating a new one</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="544"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="545"/>
         <source>Nur der Name passt; kein Verzeichnis dieser Auswahl gehört bisher dorthin. Ohne das Häkchen entsteht ein zweites Projekt.</source>
         <translation>Only the name matches; no directory of this selection belongs there yet. Without the check mark, a second project is created.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="561"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="562"/>
         <source>Name</source>
         <translation>Name</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="578"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="579"/>
         <source>Kürzel</source>
         <translation>Short name</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="592"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="593"/>
         <source>Verzeichnisse</source>
         <translation>Directories</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="596"/>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="636"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="597"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="637"/>
         <source>Keine</source>
         <translation>None</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="623"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="624"/>
         <source>Worktree</source>
         <translation>Worktree</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="623"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="624"/>
         <source>Git-Wurzel</source>
         <translation>Git root</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="632"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="633"/>
         <source>Sitzungen, die dazugehören würden</source>
         <translation>Sessions that would belong to it</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="699"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="700"/>
         <source>Die Sitzungen bekommen noch keine Rolle. Rollen vergeben Sie danach hier im Kontextmenü oder in der Übersicht.</source>
         <translation>The sessions don&apos;t get a role yet. Assign roles afterwards from the context menu or in the overview.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="708"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="709"/>
         <source>Nicht mehr vorgeschlagen</source>
         <translation>No longer suggested</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="737"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="739"/>
         <source>Wieder vorschlagen</source>
         <translation>Suggest again</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="750"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="754"/>
         <source>Anderes Verzeichnis …</source>
         <translation>Other directory …</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="795"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="799"/>
         <source>Nicht mehr vorschlagen</source>
         <translation>Don&apos;t suggest again</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="806"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="810"/>
         <source>Später</source>
         <translation>Later</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="444"/>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="816"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="820"/>
         <source>Schließen</source>
         <translation>Close</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="816"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="820"/>
         <source>Hinzufügen</source>
         <translation>Add</translation>
     </message>
@@ -5577,17 +5577,17 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>“%1” will not be suggested again.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="519"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="520"/>
         <source>Aus %1 kann ein Projekt werden. Das Verzeichnis gehört zu keinem Git-Projekt.</source>
         <translation>%1 can become a project. The directory doesn&apos;t belong to a Git project.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="622"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="623"/>
         <source>Verzeichnis</source>
         <translation>Directory</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="806"/>
+        <location filename="../qml/dialogs/ProjectCreateDialog.qml" line="810"/>
         <source>Abbrechen</source>
         <translation>Cancel</translation>
     </message>
@@ -6496,109 +6496,109 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">The project stays because other sessions have joined it in the meantime.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="204"/>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="531"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="205"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="533"/>
         <source>Rollensatz anlegen</source>
         <translation>Create role set</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="216"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="217"/>
         <source>Legt für die Familie „%1“ den Meta-Coordinator an. Er verteilt Aufträge an die Coordinator der Projekte.</source>
         <translation>Creates the meta coordinator for the family “%1”. It hands out tasks to the coordinators of the projects.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="217"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="218"/>
         <source>Legt für ein Verzeichnis je Rolle der Vorlage eine Sitzung mit ihrem Agenten und Modell an. Worker legt danach der Coordinator an.</source>
         <translation>Creates one session per role of the template for a directory, each with its agent and model. The coordinator creates workers afterwards.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="229"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="230"/>
         <source>Mindestens eine Sitzung startet mit zusätzlichen Optionen; sie stehen unten bei der Sitzung.</source>
         <translation>At least one session starts with extra options; they are listed with the session below.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="242"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="243"/>
         <source>Verzeichnis</source>
         <translation>Directory</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="261"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="262"/>
         <source>Auswählen …</source>
         <translation>Choose …</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="276"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="277"/>
         <source>Das Verzeichnis gehört zum Projekt „%1“. Angelegt werden nur die Rollen, die dort noch fehlen.</source>
         <translation>The directory belongs to the project “%1”. Only the roles it still lacks are created.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="286"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="287"/>
         <source>Neues Projekt</source>
         <translation>New project</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="302"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="303"/>
         <source>Kürzel</source>
         <translation>Short name</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="348"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="349"/>
         <source>Sitzungen</source>
         <translation>Sessions</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="386"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="387"/>
         <source>Modell des Agenten</source>
         <translation>Agent&apos;s own model</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="402"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="403"/>
         <source>Zusätzliche Optionen: %1</source>
         <translation>Additional options: %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="403"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="404"/>
         <source>Startet mit: %1</source>
         <translation>Starts with: %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="414"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="415"/>
         <source>Wird übersprungen: %1</source>
         <translation>Skipped: %1</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="414"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="415"/>
         <source>ohne Angabe</source>
         <translation>no reason given</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="459"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="460"/>
         <source>Wählen Sie das Verzeichnis, in dem die Sitzungen arbeiten sollen.</source>
         <translation>Choose the directory the sessions should work in.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="480"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="482"/>
         <source>Die Sitzungen werden angelegt …</source>
         <translation>Creating the sessions …</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="520"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="522"/>
         <source>Abbrechen</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="319"/>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="327"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="320"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="328"/>
         <source>Familie</source>
         <translation>Family</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="328"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="329"/>
         <source>keine</source>
         <translation>none</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/RoleSetDialog.qml" line="340"/>
+        <location filename="../qml/dialogs/RoleSetDialog.qml" line="341"/>
         <source>Familie: %1</source>
         <translation>Family: %1</translation>
     </message>
@@ -10708,94 +10708,95 @@ Click: stop MCP server · Right-click: settings</translation>
 <context>
     <name>qtmux::savedview</name>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="73"/>
-        <location filename="../src/core/SavedView.cpp" line="158"/>
+        <location filename="../src/core/SavedView.cpp" line="74"/>
+        <location filename="../src/core/SavedView.cpp" line="159"/>
         <source>Das Feld „%1“ hat einen unzulässigen Wert.</source>
         <translation>Field “%1” has a value that is not allowed.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="78"/>
+        <location filename="../src/core/SavedView.cpp" line="79"/>
         <source>Zu viele Einträge in „%1“ (%2, erlaubt sind %3).</source>
         <translation>Too many entries in “%1” (%2, the limit is %3).</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="83"/>
+        <location filename="../src/core/SavedView.cpp" line="84"/>
         <source>Die Sicht ist zu tief verschachtelt.</source>
         <translation>The view is nested too deeply.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="147"/>
+        <location filename="../src/core/SavedView.cpp" line="148"/>
         <source>Das Feld „%1“ ist zu lang (%2 Zeichen, erlaubt sind %3).</source>
         <translation>Field “%1” is too long (%2 characters, the limit is %3).</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="150"/>
+        <location filename="../src/core/SavedView.cpp" line="151"/>
         <source>Das Feld „%1“ enthält einen Zeilenumbruch oder ein anderes Steuer-, Format- oder Richtungszeichen.</source>
         <translation>Field “%1” contains a line break or another control, format or direction character.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="177"/>
+        <location filename="../src/core/SavedView.cpp" line="178"/>
         <source>Der Verlauf dieses Bereichs ist zu groß (erlaubt sind %1 MB).</source>
         <translation>The history of this pane is too large (the limit is %1 MB).</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="222"/>
+        <location filename="../src/core/SavedView.cpp" line="223"/>
+        <location filename="../src/core/SavedViewSettings.cpp" line="103"/>
         <source>Diese Einstellung gehört nicht zu einer Sicht.</source>
         <translation>This setting is not part of a view.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="286"/>
+        <location filename="../src/core/SavedView.cpp" line="287"/>
         <source>Die Sitzung „%1“ steht doppelt in der Sicht.</source>
         <translation>Session “%1” appears twice in the view.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="609"/>
+        <location filename="../src/core/SavedView.cpp" line="615"/>
         <source>Die Sicht braucht einen Namen.</source>
         <translation>The view needs a name.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="611"/>
+        <location filename="../src/core/SavedView.cpp" line="617"/>
         <source>Der Name ist zu lang (%1 Zeichen, erlaubt sind %2).</source>
         <translation>The name is too long (%1 characters, the limit is %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="614"/>
+        <location filename="../src/core/SavedView.cpp" line="620"/>
         <source>Der Name enthält Steuer-, Format- oder Richtungszeichen.</source>
         <translation>The name contains control, format or direction characters.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="700"/>
+        <location filename="../src/core/SavedView.cpp" line="711"/>
         <source>Der Verlauf dieses Bereichs passt nicht mehr in die Sicht (erlaubt sind zusammen %1 MB).</source>
         <translation>The history of this pane no longer fits into the view (the limit is %1 MB in total).</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="727"/>
-        <location filename="../src/core/SavedView.cpp" line="740"/>
+        <location filename="../src/core/SavedView.cpp" line="738"/>
+        <location filename="../src/core/SavedView.cpp" line="751"/>
         <source>Die Sicht ist zu groß (%1 MB, erlaubt sind %2 MB).</source>
         <translation>The view is too large (%1 MB, the limit is %2 MB).</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="745"/>
+        <location filename="../src/core/SavedView.cpp" line="756"/>
         <source>Die Datei ist leer.</source>
         <translation>The file is empty.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="755"/>
+        <location filename="../src/core/SavedView.cpp" line="766"/>
         <source>Die Datei ist kein lesbares JSON-Objekt.</source>
         <translation>The file is not a readable JSON object.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="760"/>
+        <location filename="../src/core/SavedView.cpp" line="771"/>
         <source>Die Datei ist keine gespeicherte Sicht von QTmux.</source>
         <translation>The file is not a view saved by QTmux.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="765"/>
+        <location filename="../src/core/SavedView.cpp" line="776"/>
         <source>Die Fassung der Sicht ist ungültig.</source>
         <translation>The version of the view is not valid.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedView.cpp" line="770"/>
+        <location filename="../src/core/SavedView.cpp" line="781"/>
         <source>Die Sicht stammt aus einer neueren QTmux-Fassung (Format %1, bekannt ist %2).</source>
         <translation>The view comes from a newer version of QTmux (format %1, known is %2).</translation>
     </message>
@@ -10851,6 +10852,76 @@ Click: stop MCP server · Right-click: settings</translation>
         <location filename="../src/core/SavedViewStore.cpp" line="164"/>
         <source>Die Sicht ließ sich nicht löschen: %1</source>
         <translation>The view could not be deleted: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewPaths.cpp" line="164"/>
+        <source>Der Ordner ist zu lang (%1 Zeichen, erlaubt sind %2).</source>
+        <translation>The folder is too long (%1 characters, %2 allowed).</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewPaths.cpp" line="167"/>
+        <source>Der Ordner enthält einen Zeilenumbruch oder ein anderes Steuer-, Format- oder Richtungszeichen.</source>
+        <translation>The folder contains a line break or another control, format or direction character.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewPaths.cpp" line="170"/>
+        <source>Geben Sie beide Ordner vollständig an, etwa „%1“.</source>
+        <translation>Enter both folders in full, for example “%1”.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewPaths.cpp" line="176"/>
+        <source>Für „%1“ stehen zwei neue Ordner da.</source>
+        <translation>Two new folders are given for “%1”.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStructure.cpp" line="330"/>
+        <source>Der Aufbau oder ein Auftrag hat sich inzwischen geändert. Sehen Sie sich den Vergleich noch einmal an.</source>
+        <translation>The structure or a task has changed in the meantime. Look at the comparison again.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStructure.cpp" line="352"/>
+        <source>„%1“ gehört zur Familie „%2“, die es hier nicht gibt. Übernehmen Sie die Familie mit.</source>
+        <translation>“%1” belongs to the family “%2”, which does not exist here. Adopt the family as well.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStructure.cpp" line="359"/>
+        <source>„%1“ und „%2“ haben in dieser Sicht dasselbe Verzeichnis. Übernehmen Sie nur eines davon.</source>
+        <translation>“%1” and “%2” have the same directory in this view. Adopt only one of them.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStructure.cpp" line="365"/>
+        <source>Gewählt ist etwas, das in dieser Sicht nicht steht.</source>
+        <translation>Something is selected that is not in this view.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewSettings.cpp" line="105"/>
+        <source>Diese Aktion gibt es in dieser Fassung von QTmux nicht.</source>
+        <translation>This action does not exist in this version of QTmux.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewSettings.cpp" line="107"/>
+        <source>Dieses Farbschema gibt es hier nicht.</source>
+        <translation>This color scheme does not exist here.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewSettings.cpp" line="108"/>
+        <source>Der Wert passt nicht zu dieser Einstellung.</source>
+        <translation>The value does not fit this setting.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/InstallationId.cpp" line="34"/>
+        <source>Die Kennung dieser Installation lässt sich nicht lesen: %1</source>
+        <translation>The ID of this installation cannot be read: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/core/InstallationId.cpp" line="37"/>
+        <source>In „%1“ steht keine Kennung. Löschen Sie die Datei, dann legt QTmux eine neue an; frühere Sichten gelten danach als fremd.</source>
+        <translation>“%1” does not contain an ID. Delete the file and QTmux creates a new one; earlier views then count as coming from elsewhere.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/InstallationId.cpp" line="67"/>
+        <source>Die Kennung dieser Installation ließ sich nicht speichern: %1</source>
+        <translation>The ID of this installation could not be saved: %1</translation>
     </message>
 </context>
 <context>

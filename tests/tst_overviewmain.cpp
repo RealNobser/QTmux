@@ -2645,8 +2645,9 @@ private slots:
                     return false;
                 }
             if (!QRect({}, m_win->size()).contains(p)) { qWarning().noquote() << text << "liegt außerhalb" << p; return false; }
-            // Verliert der Knopf unter dem Druck den Fokus, bricht Qt ihn ab, und der Klick ist weg (so sah der rote
-            // Linux-Lauf 51874222332 aus). Kein zweiter Klick: Er verdeckte es. Die Meldung nennt, wer den Fokus nahm.
+            // Verliert der Knopf unter dem Druck den Fokus, bricht Qt ihn ab, und der Klick ist weg. Das war
+            // nicht die Ursache des roten Linux-Laufs 51874222332 (dort lag der Knopf im abgeschnittenen Rand, siehe oben).
+            // Kein zweiter Klick: Er verdeckte es. Die Meldung nennt, wer den Fokus nahm.
             QStringList path;
             const auto name = [](QQuickItem *i) { return i ? QString::fromLatin1(i->metaObject()->className()) + QLatin1Char('/') + i->objectName() : QStringLiteral("niemand"); };
             const auto follow = connect(m_win, &QQuickWindow::activeFocusItemChanged, m_win, [&] { path << name(m_win->activeFocusItem()); });

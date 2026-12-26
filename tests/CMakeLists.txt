@@ -1455,6 +1455,26 @@ foreach(t test_savedview test_savedviewplan test_savedviewstore)
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
 
+# QTMUX-210, Teil 2: Aufbau vergleichen und übernehmen, Ordner ersetzen, Herkunft, Einstellungen. Die beiden letzten
+# mit dem echten `SettingsIo`, damit der Export und die Sicht zusammenpassen.
+qt_add_executable(test_savedviewstructure tst_savedviewstructure.cpp)
+qt_add_executable(test_savedviewpaths tst_savedviewpaths.cpp)
+foreach(t origin settings)
+    qt_add_executable(test_savedview${t} tst_savedview${t}.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SettingsIo.cpp)
+    target_include_directories(test_savedview${t} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
+    target_link_libraries(test_savedview${t} PRIVATE qtmux_updater)
+endforeach()
+target_link_libraries(test_savedviewsettings PRIVATE Qt6::Gui)
+target_compile_definitions(test_savedviewsettings PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+foreach(t test_savedviewstructure test_savedviewpaths test_savedvieworigin test_savedviewsettings)
+    target_link_libraries(${t} PRIVATE qtmux_core Qt6::Test)
+    if(WIN32)
+        set_target_properties(${t} PROPERTIES WIN32_EXECUTABLE FALSE)
+    endif()
+    add_test(NAME ${t} COMMAND ${t})
+endforeach()
+
 # --- Windows: Kein Kindprozess überlebt seinen Test (QTMUX-171) --------------
 # Für JEDES Testprogramm, auch künftige; darum als Letztes in dieser Datei.
 if(WIN32)
