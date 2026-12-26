@@ -291,14 +291,7 @@ QVariantMap ProjectSettingsDraft::planned(const QString &projectId, const QVaria
     const projectdraft::Consequences c = projectdraft::consequences(before, after, projectId, d, applied,
                                                                     ts ? ts->book() : kEmpty, QDateTime::currentMSecsSinceEpoch());
     QStringList print{projectId, baseOf(d), QString::number(st->revision()), c.affected.join(QLatin1Char(','))};
-    for (const projectdraft::Consequence &x : c.all) {
-        QVariantList tasks;
-        for (const familyrules::TaskName &t : x.tasks)
-            tasks << QVariantMap{{"node", taskbook::nodeKey(t.ref.node)}, {"number", t.ref.number},
-                                 {"label", QStringLiteral("A-%1").arg(t.ref.number)}, {"title", t.title}};
-        consequences << QVariantMap{{"kind", x.kind}, {"weight", projectdraft::weightKey(x.weight)}, {"tasks", tasks},
-                                    {"id", x.id}, {"name", x.name}, {"count", x.count}, {"sessions", x.sessions}, {"steps", x.steps}};
-    }
+    consequences = consequenceRows(c);
     const projectdraft::Weight weight = c.weight();
     answer.insert("weight", projectdraft::weightKey(weight));
     answer.insert("consequences", consequences);
@@ -312,6 +305,20 @@ QVariantMap ProjectSettingsDraft::planned(const QString &projectId, const QVaria
                                                                            QCryptographicHash::Sha256).toHex().left(32)));
     if (out) *out = PlannedDraft{after, weight == projectdraft::Weight::Severe};
     return answer;
+}
+
+QVariantList ProjectSettingsDraft::consequenceRows(const projectdraft::Consequences &c)
+{
+    QVariantList rows;
+    for (const projectdraft::Consequence &x : c.all) {
+        QVariantList tasks;
+        for (const familyrules::TaskName &t : x.tasks)
+            tasks << QVariantMap{{"node", taskbook::nodeKey(t.ref.node)}, {"number", t.ref.number},
+                                 {"label", QStringLiteral("A-%1").arg(t.ref.number)}, {"title", t.title}};
+        rows << QVariantMap{{"kind", x.kind}, {"weight", projectdraft::weightKey(x.weight)}, {"tasks", tasks},
+                                    {"id", x.id}, {"name", x.name}, {"count", x.count}, {"sessions", x.sessions}, {"steps", x.steps}};
+    }
+    return rows;
 }
 
 QVariantMap ProjectSettingsDraft::save(const QString &projectId, const QVariantMap &draft, const QString &confirm, bool acknowledged)

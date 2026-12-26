@@ -522,7 +522,9 @@ qt_add_qml_module(qtmux_app
         qml/dialogs/CloseAskDialog.qml
         qml/dialogs/ViewSaveDialog.qml
         qml/dialogs/ViewsDialog.qml
+        qml/dialogs/ViewLines.qml
         qml/dialogs/ViewRestoreDialog.qml
+        qml/dialogs/ViewSetupItem.qml
         qml/overview/OverviewView.qml
         qml/overview/OverviewFocusGuard.qml
         qml/overview/OverviewCard.qml
@@ -590,6 +592,8 @@ target_sources(qtmux_app PRIVATE
     src/viewmodels/CloseCheck.cpp
     src/viewmodels/SavedViews.h
     src/viewmodels/SavedViews.cpp
+    src/viewmodels/SavedViewsTravel.cpp
+    src/viewmodels/SavedViewsPrepared.h
     src/viewmodels/RoleRights.h
     src/viewmodels/RoleRights.cpp
 )

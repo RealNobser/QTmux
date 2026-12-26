@@ -5,7 +5,11 @@ import QTmux
 
 // Eine Sicht wiederherstellen (QTMUX-210): erst die Vorschau, danach der Bericht. Ausgeführt wird genau das, was dasteht
 // (`stamp`): Hat sich seither etwas geändert, geschieht nichts, und die neue Vorschau erscheint mit einem Satz dazu.
-// Schutzeinstellungen stehen einzeln da, jede mit eigenem Häkchen, vorab ohne.
+// Schutzeinstellungen stehen einzeln da, jede mit eigenem Häkchen, vorab ohne. Ebenso Familien, Projekte und die Stufe der
+// Rechte: Ohne Wahl bleibt, was hier gilt.
+//
+// 🔑 Kommt die Sicht von außen, steht im Wortlaut da, was sie startet und wohin sie sich verbindet, und ohne eigenes Häkchen
+// darunter geht nichts. Es gilt genau für das, was dasteht (`confirmedStamp`), und erst, wenn alles gezeigt ist.
 AppDialog {
     id: dlg
     width: parent ? Math.min(560, parent.width - 16) : 560
@@ -18,14 +22,26 @@ AppDialog {
     required property var agentReason     // function(outcome)
     signal restored(var report)
     signal backRequested()
+    signal folderRequested(var done)      // done(Pfad), sobald der Mensch einen Ordner gewählt hat
 
     property string viewId: ""
     property var info: ({})
     property var report: null
     property string message: ""
     property var allowed: []              // gewählte Schutzeinstellungen
+    property var rules: []                // Ordner: {from, to}
+    property var families: []             // gewählt zum Übernehmen
+    property var projects: []
+    property bool takeRights: false
+    property string confirmedStamp: ""
+    property var unread: []               // gewählte Familien und Projekte, die noch nicht ganz dastehen
+    property int itemsGiven: 30
     readonly property bool usable: info.ok === true
-    readonly property bool anything: usable && (info.create > 0 || (lookCheck.checked && info.look.length > 0) || allowed.length > 0)
+    readonly property var items: usable ? info.items : []
+    readonly property bool anything: usable && (info.create > 0 || (lookCheck.checked && info.look.length > 0) || allowed.length > 0 || info.adopt > 0 || info.takeRights)
+    readonly property bool allShown: effects.complete && unread.length === 0
+    readonly property bool confirmed: usable && allShown && confirmedStamp === info.stamp
+    readonly property bool ready: anything && info.problem.length === 0 && allShown && (!info.mustConfirm || confirmed)
     readonly property var agentRows: report ? agentItems.filter(i => i.outcome > 1 && report.sessionIds.indexOf(i.sessionId) >= 0) : []
 
     title: report ? qsTr("Sicht wiederhergestellt") : qsTr("Sicht wiederherstellen")
@@ -36,22 +52,59 @@ AppDialog {
         report = null
         message = ""
         allowed = []
+        rules = []
+        unread = []
+        itemsGiven = 30
         agentsCheck.checked = true
         lookCheck.checked = true
-        info = views.preview(id, true)
+        forget()
+        renew()
         body.toTop()
         open()
         cancelButton.forceActiveFocus(Qt.TabFocusReason)
     }
     function allow(key, on) { allowed = allowed.filter(k => k !== key).concat(on ? [key] : []) }
+    function forget() { allowed = []; families = []; projects = []; takeRights = false; confirmedStamp = "" }
+    function choice() { return { rules: rules, families: families, projects: projects, rights: takeRights, confirmed: confirmedStamp } }
+    function renew() { info = views.preview(viewId, agentsCheck.checked, choice()) }
+    function chosen(e) { return (e.family ? families : projects).indexOf(e.id) >= 0 }
+    // Ein Projekt nimmt seine Familie mit, wenn es sie hier nicht gibt; ohne sie bleibt auch das Projekt weg.
+    function choose(e, on) {
+        message = ""
+        const change = (list, id, add) => list.filter(x => x !== id).concat(add ? [id] : [])
+        if (e.family) {
+            families = change(families, e.id, on)
+            if (!on) projects = projects.filter(id => !items.some(x => !x.family && x.id === id && x.needsFamily === e.id))
+        } else {
+            projects = change(projects, e.id, on)
+            if (on && e.needsFamily) families = change(families, e.needsFamily, true)
+        }
+        renew()
+    }
+    function setRule(from, to) {
+        message = ""
+        rules = rules.filter(r => r.from !== from).concat([{ from: from, to: to }])
+        renew()
+        if (info.ruleProblem) {           // eine Regel, die nicht geht, bleibt nicht stehen
+            message = info.ruleProblem
+            rules = rules.filter(r => r.from !== from)
+            renew()
+        }
+    }
+    function dropRule(from) { message = ""; rules = rules.filter(r => r.from !== from); renew() }
     function run() {
-        if (settling || !anything || report) return
-        const r = views.restore(viewId, info.stamp, agentsCheck.checked, lookCheck.checked, allowed)
+        if (settling || !ready || report) return
+        const r = views.restore(viewId, info.stamp, agentsCheck.checked, lookCheck.checked, allowed, choice())
         restFocus()
         if (r.changed) {
-            info = r.preview
-            allowed = []                  // für den neuen Stand entscheidet der Mensch neu
+            forget()                      // für den neuen Stand entscheidet der Mensch neu
+            renew()
             message = info.ok ? qsTr("Inzwischen hat sich etwas geändert. Bitte sehen Sie sich die Vorschau noch einmal an.") : ""
+            settle()
+        } else if (!r.done) {
+            info = r.preview
+            confirmedStamp = ""
+            message = r.failed || qsTr("Bitte bestätigen Sie zuerst, was geschehen soll.")
             settle()
         } else {
             message = ""
@@ -106,7 +159,7 @@ AppDialog {
             Line {
                 objectName: "viewRestoreMessage"
                 visible: text.length > 0
-                text: dlg.report ? "" : dlg.message.length > 0 ? dlg.message : dlg.usable ? "" : dlg.info.message || ""
+                text: dlg.report ? "" : dlg.message.length > 0 ? dlg.message : !dlg.usable ? dlg.info.message || "" : dlg.info.problem
                 color: Theme.danger
             }
             Line {
@@ -124,6 +177,185 @@ AppDialog {
                 visible: !dlg.report && dlg.usable
                 text: qsTr("Was läuft, bleibt, wie es ist. Geschlossen wird nichts.")
             }
+            // --- von außen: was geschähe, im Wortlaut
+            NoticeBox {
+                objectName: "viewOutside"
+                visible: !dlg.report && dlg.usable && dlg.info.outside
+                Layout.fillWidth: true
+                level: "warn"
+                color: Theme.bgMain
+                title: qsTr("Diese Sicht kommt aus einer Datei oder von einer anderen Installation")
+                text: qsTr("Sie kann Programme starten, Agenten Anweisungen geben und sich mit anderen Rechnern verbinden. Stellen Sie sie nur wieder her, wenn Sie wissen, woher sie stammt.")
+            }
+            Line {
+                visible: effects.visible
+                font.bold: true
+                text: qsTr("Das geschieht beim Wiederherstellen:")
+            }
+            ViewLines {
+                id: effects
+                objectName: "viewEffects"
+                visible: !dlg.report && dlg.usable && rows.length > 0
+                Layout.leftMargin: 8
+                rows: dlg.usable && !dlg.report ? dlg.info.effects : []
+            }
+            Line {
+                objectName: "viewTalk"
+                visible: text.length > 0
+                text: (dlg.report ? dlg.report.talk : dlg.info.talk) || ""
+                font.pixelSize: 12
+            }
+            // --- Ordner, die es hier nicht gibt
+            Line {
+                objectName: "viewMissingTitle"
+                visible: missingRows.count > 0 || ruleRows.count > 0
+                Layout.topMargin: 4
+                font.bold: true
+                text: missingRows.count > 0 ? qsTr("Diese Ordner gibt es hier nicht:") : qsTr("Ersetzte Ordner:")
+            }
+            Repeater {
+                id: ruleRows
+                model: !dlg.report && dlg.usable ? dlg.info.rules : []
+                ColumnLayout {
+                    id: rule
+                    required property var modelData
+                    objectName: "viewRule"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 8
+                    spacing: 2
+                    Line { font.pixelSize: 12; text: rule.modelData.from + " → " + rule.modelData.to }
+                    UpdateButton {
+                        objectName: "viewRuleDrop"
+                        role: "InText"
+                        singleHeight: 24
+                        wrapText: true
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: Math.ceil(implicitWidth)
+                        text: qsTr("Nicht ersetzen")
+                        onClicked: { cancelButton.forceActiveFocus(Qt.TabFocusReason); dlg.dropRule(rule.modelData.from) }
+                    }
+                }
+            }
+            Repeater {
+                id: missingRows
+                model: !dlg.report && dlg.usable ? dlg.info.missing.length : 0
+                ColumnLayout {
+                    id: gap
+                    required property int index
+                    readonly property var group: dlg.info.missing ? dlg.info.missing[index] || ({}) : ({})
+                    readonly property string beginning: group.beginning || ""
+                    onBeginningChanged: { fromField.text = beginning; toField.text = "" }
+                    objectName: "viewMissing"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 8
+                    spacing: 4
+                    Line {
+                        objectName: "viewMissingFolders"
+                        font.pixelSize: 12
+                        text: (gap.group.folders || []).join("\n") + (gap.group.more > 0 ? "\n" + qsTr("und %1 weitere").arg(gap.group.more) : "")
+                    }
+                    Small { text: qsTr("Diesen Anfang des Pfads …") }
+                    DialogField {
+                        id: fromField
+                        objectName: "viewRuleFrom"
+                        Layout.fillWidth: true
+                        Component.onCompleted: text = gap.beginning
+                        Accessible.name: qsTr("Alter Anfang des Pfads")
+                    }
+                    Small { text: qsTr("… überall durch diesen ersetzen, auch in den Projekten:") }
+                    DialogField {
+                        id: toField
+                        objectName: "viewRuleTo"
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("Ordner auf diesem Rechner")
+                        Accessible.name: qsTr("Neuer Anfang des Pfads")
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        UpdateButton {
+                            objectName: "viewRuleApply"
+                            singleHeight: 26
+                            wrapText: true
+                            width: Math.min(implicitWidth, parent.width)
+                            text: qsTr("Ersetzen")
+                            enabled: fromField.text.trim().length > 0 && toField.text.trim().length > 0
+                            onClicked: { const a = fromField.text.trim(), b = toField.text.trim(); cancelButton.forceActiveFocus(Qt.TabFocusReason); dlg.setRule(a, b) }
+                        }
+                        UpdateButton {
+                            objectName: "viewRuleChoose"
+                            singleHeight: 26
+                            wrapText: true
+                            width: Math.min(implicitWidth, parent.width)
+                            text: qsTr("Ordner wählen …")
+                            onClicked: dlg.folderRequested((path) => { toField.text = path })
+                        }
+                    }
+                }
+            }
+            Small {
+                visible: !dlg.report && dlg.usable && dlg.info.moreMissing > 0
+                text: qsTr("und %1 weitere").arg(dlg.info.moreMissing || 0)
+            }
+            Small {
+                objectName: "viewUntouched"
+                visible: !dlg.report && dlg.usable && dlg.info.untouched.length > 0
+                text: dlg.usable ? qsTr("Hier steht weiter der alte Ordner; QTmux ändert Programme, Startzeilen und Schlüssel nicht:") + "\n" + dlg.info.untouched.join("\n") : ""
+            }
+            // --- Familien und Projekte
+            Line {
+                objectName: "viewSetupTitle"
+                visible: !dlg.report && dlg.items.length > 0
+                Layout.topMargin: 4
+                font.bold: true
+                text: qsTr("Familien und Projekte, die hier fehlen oder anders sind:")
+            }
+            Small {
+                visible: !dlg.report && dlg.items.length > 0
+                text: qsTr("Ohne Häkchen bleibt, was hier gilt. Was es nur hier gibt, bleibt immer.")
+            }
+            Repeater {
+                model: dlg.report ? 0 : Math.min(dlg.itemsGiven, dlg.items.length)
+                ViewSetupItem {
+                    id: setupItem
+                    required property int index
+                    readonly property string key: (entry.family ? "f" : "p") + entry.id
+                    entry: dlg.items[index] || ({ name: "", match: "conflict" })
+                    chosen: (dlg.families, dlg.projects, dlg.chosen(entry))
+                    onToggled: (on) => dlg.choose(entry, on)
+                    onUnreadChanged: dlg.unread = dlg.unread.filter(k => k !== key).concat(unread ? [key] : [])
+                }
+            }
+            UpdateButton {
+                objectName: "viewSetupMore"
+                visible: !dlg.report && dlg.items.length > dlg.itemsGiven
+                singleHeight: 26
+                wrapText: true
+                Layout.fillWidth: true
+                Layout.maximumWidth: Math.ceil(implicitWidth)
+                text: qsTr("Weitere zeigen (%1)").arg(dlg.items.length - dlg.itemsGiven)
+                onClicked: dlg.itemsGiven += 30
+            }
+            FirstSetupNote {
+                objectName: "viewFirstSetup"
+                visible: enforces && !dlg.report && dlg.usable && dlg.info.adopt > 0
+            }
+            DialogCheck {
+                id: rightsCheck
+                objectName: "viewRights"
+                readonly property var row: dlg.usable && dlg.info.rights.here !== undefined ? dlg.info.rights : null
+                visible: !dlg.report && !!row && row.possible
+                Layout.fillWidth: true
+                wrap: true
+                checked: dlg.takeRights
+                text: row ? qsTr("Rechte der Rollen") + ": " + row.here + " → " + row.there + (row.weaker ? " (" + qsTr("weniger Schutz") + ")" : "") : ""
+                onToggled: { dlg.takeRights = checked; checked = Qt.binding(() => dlg.takeRights); dlg.message = ""; dlg.renew() }
+            }
+            Small {
+                objectName: "viewRightsWhy"
+                visible: !dlg.report && !!rightsCheck.row && !rightsCheck.row.possible
+                text: rightsCheck.row ? qsTr("Rechte der Rollen") + ": " + rightsCheck.row.here + " → " + rightsCheck.row.there + ". " + rightsCheck.row.why : ""
+            }
             // --- Bericht
             Line {
                 objectName: "viewReportCounts"
@@ -131,6 +363,8 @@ AppDialog {
                 text: !dlg.report ? "" : [dlg.report.sessions === 0 ? qsTr("Es wurde keine Sitzung angelegt.")
                                           : dlg.report.sessions === 1 ? qsTr("Angelegt: 1 Sitzung.") : qsTr("Angelegt: %1 Sitzungen.").arg(dlg.report.sessions),
                                           dlg.report.running === 0 ? "" : dlg.report.running === 1 ? qsTr("1 Sitzung lief schon.") : qsTr("%1 Sitzungen liefen schon.").arg(dlg.report.running),
+                                          dlg.report.adopted === 0 ? "" : dlg.report.adopted === 1 ? qsTr("1 Familie oder Projekt übernommen.") : qsTr("%1 Familien und Projekte übernommen.").arg(dlg.report.adopted),
+                                          dlg.report.rights ? qsTr("Stufe der Rechte übernommen.") : "",
                                           dlg.report.settings === 0 ? "" : dlg.report.settings === 1 ? qsTr("1 Einstellung übernommen.") : qsTr("%1 Einstellungen übernommen.").arg(dlg.report.settings)]
                                          .filter(s => s.length > 0).join(" ")
             }
@@ -165,7 +399,7 @@ AppDialog {
                 Layout.fillWidth: true
                 wrap: true
                 text: qsTr("Agenten mit ihrem Gespräch starten")
-                onToggled: { dlg.message = ""; dlg.info = dlg.views.preview(dlg.viewId, checked) }
+                onToggled: { dlg.message = ""; dlg.renew() }
             }
             DialogCheck {
                 id: lookCheck
@@ -205,6 +439,18 @@ AppDialog {
                 model: !dlg.report && dlg.usable ? dlg.info.unusable : []
                 Small { required property string modelData; text: modelData }
             }
+            DialogCheck {
+                objectName: "viewConfirm"
+                visible: !dlg.report && dlg.usable && dlg.info.mustConfirm && dlg.anything
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+                wrap: true
+                enabled: dlg.allShown
+                checked: dlg.confirmed
+                text: !dlg.allShown ? qsTr("Bitte lassen Sie sich zuerst oben alle Zeilen zeigen.")
+                      : dlg.info.outside ? qsTr("Ich habe gelesen, was gestartet, verbunden und geändert wird") : qsTr("Ich habe die Folgen gelesen")
+                onToggled: { dlg.confirmedStamp = checked ? dlg.info.stamp : ""; checked = Qt.binding(() => dlg.confirmed) }
+            }
         }
         Flow {
             id: buttonRow
@@ -222,7 +468,7 @@ AppDialog {
                 visible: !dlg.report && dlg.usable
                 role: "Primary"
                 text: qsTr("Wiederherstellen")
-                enabled: dlg.anything && !dlg.settling
+                enabled: dlg.ready && !dlg.settling
                 onClicked: dlg.run()
             }
             RowButton {

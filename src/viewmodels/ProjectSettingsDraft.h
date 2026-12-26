@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ProjectDraft.h"
+
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -66,6 +68,9 @@ public:
     /// schweren Folgen muss `acknowledged` sagen, dass der Mensch sie bestätigt hat.
     Q_INVOKABLE QVariantMap save(const QString &projectId, const QVariantMap &draft, const QString &confirm,
                                  bool acknowledged = false);
+
+    /// Die Folgen in der Form von `plan` (`consequences`); auch für die gespeicherte Sicht.
+    static QVariantList consequenceRows(const projectdraft::Consequences &c);
 
 signals:
     void changed();

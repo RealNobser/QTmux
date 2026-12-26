@@ -31,17 +31,6 @@ void line(QStringList *lines, const QString &sentence, const QStringList &names,
     *lines << QStringLiteral("%1 %2 (%3)").arg(sentence, QString::number(names.size()), all);
 }
 
-/// Was sich für offene Aufträge ändert, in Zahlen.
-void impactLines(QStringList *lines, const familyrules::Impact &i)
-{
-    if (i.detached)
-        *lines << FamilySetup::tr("Offene Aufträge, die zurückbleiben und als verwaist gelten: %1.").arg(i.detached);
-    if (i.releaseChanged)
-        *lines << FamilySetup::tr("Offene Aufträge, über deren Auslieferung danach jemand anderes entscheidet: %1.").arg(i.releaseChanged);
-    if (i.gatesUnstaffed)
-        *lines << FamilySetup::tr("Offene Aufträge mit einem Prüfschritt, für den es danach keinen Prüfer gibt: %1.").arg(i.gatesUnstaffed);
-}
-
 /// Prüfschritte, die ihren letzten Prüfer verlieren: Der Dialog verlangt dafür ein Häkchen.
 QString blockedBy(const hierarchy::Hierarchy &now, const hierarchy::Hierarchy &after)
 {
@@ -112,6 +101,15 @@ QString staleText() { return FamilySetup::tr("Seit der Anzeige hat sich etwas ge
 
 FamilySetup::FamilySetup(QObject *parent) : QObject(parent) {}
 
+QStringList FamilySetup::impactLines(const familyrules::Impact &i)
+{
+    QStringList lines;
+    if (i.detached) lines << tr("Offene Aufträge, die zurückbleiben und als verwaist gelten: %1.").arg(i.detached);
+    if (i.releaseChanged) lines << tr("Offene Aufträge, über deren Auslieferung danach jemand anderes entscheidet: %1.").arg(i.releaseChanged);
+    if (i.gatesUnstaffed) lines << tr("Offene Aufträge mit einem Prüfschritt, für den es danach keinen Prüfer gibt: %1.").arg(i.gatesUnstaffed);
+    return lines;
+}
+
 HierarchyStore *FamilySetup::store() const { return m_storeForTest ? m_storeForTest : HierarchyStore::instance(); }
 TaskBookStore *FamilySetup::book() const { return m_bookForTest ? m_bookForTest : TaskBookStore::instance(); }
 
@@ -180,7 +178,7 @@ QVariantMap FamilySetup::planMove(const QString &projectId, const QString &famil
                                        : tr("Das Projekt „%1“ wechselt von der Familie „%2“ in die Familie „%3“.")
                                              .arg(shown(p.name), from, to)};
     const QString summary = lines.first();
-    impactLines(&lines, i);
+    lines << impactLines(i);
     if (!i.any()) lines << tr("Offene Aufträge sind nicht betroffen.");
     // Der Abdruck deckt alles, was der Text sagt, welche Aufträge gemeint sind und den Stand des
     // Aufbaus: Nach einem Hin- und Rückwechsel gilt eine alte Bestätigung nicht wieder (H5).
@@ -248,7 +246,7 @@ QVariantMap FamilySetup::planFamily(const QString &familyId, const QStringList &
     QStringList lines;
     line(&lines, tr("Projekte, die dafür eine andere Familie verlassen:"), moved);
     line(&lines, tr("Projekte, die danach zu keiner Familie gehören:"), freed);
-    impactLines(&lines, i);
+    lines << impactLines(i);
     const QString text = lines.join(QLatin1Char('\n'));
     const QString blocked = blockedBy(now, after);
     print << text << blocked << i.affected.join(QLatin1Char(','));
@@ -318,7 +316,7 @@ QVariantMap FamilySetup::planDissolve(const QString &familyId, const QVariantMap
     line(&lines, tr("Sitzungen an der Familie, die Rolle und Platz verlieren, aber weiterlaufen:"), sessions);
     line(&lines, tr("Offene Aufträge der Familie, die zurückgezogen werden:"), tasks, true);   // was endet, steht einzeln da
     line(&lines, tr("Offene Aufträge in den Projekten, für die sich etwas ändert:"), others);
-    impactLines(&lines, i);
+    lines << impactLines(i);
     if (tasks.isEmpty() && !i.any()) lines << tr("Offene Aufträge sind nicht betroffen.");
     const QString blocked = blockedBy(now, after);
     print << blocked;

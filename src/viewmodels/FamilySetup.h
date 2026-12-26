@@ -7,6 +7,7 @@
 #include <QVariantMap>
 #include <qqmlintegration.h>
 
+#include "FamilyRules.h"
 #include "Hierarchy.h"
 
 namespace qtmux {
@@ -27,6 +28,8 @@ class FamilySetup : public QObject {
     QML_ELEMENT
 public:
     explicit FamilySetup(QObject *parent = nullptr);
+    /// Was sich für offene Aufträge ändert, in Zahlen, je Satz eine Zeile; auch für die gespeicherte Sicht.
+    static QStringList impactLines(const familyrules::Impact &i);
 
     // 🔑 Jeder Plan (`planMove`, `planFamily`, `planDissolve`) trägt `blocked`: der Satz über Prüfschritte, die danach
     // keinen Prüfer mehr haben, sonst leer. Die Oberfläche verlangt dafür ein Häkchen; `confirm` deckt ihn mit ab.

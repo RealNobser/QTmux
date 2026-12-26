@@ -317,6 +317,10 @@ QList<LineWord> splitWords(const QString &s, bool escapes) {
     QChar open;
     bool glued = false;
     bool target = false;   // das nächste Wort ist das Ziel einer Umleitung
+    // Jede Suche nach einem fehlenden Ende läuft bis zum Schluss der Zeile. Nach so vielen vergeblichen sucht niemand mehr:
+    // Die Zeile kann aus einer fremden Datei stammen, und lauter `$(` kosteten sonst quadratisch Zeit.
+    int fruitless = 0;
+    constexpr int kMostFruitless = 16;
     const auto flush = [&] {
         if (w.raw.isEmpty()) return;
         w.glued = glued;
@@ -329,8 +333,11 @@ QList<LineWord> splitWords(const QString &s, bool escapes) {
     for (qsizetype i = 0; i < s.size(); ++i) {
         const QChar ch = s.at(i);
         const QChar next = i + 1 < s.size() ? s.at(i + 1) : QChar();
-        if (open.isNull() || (open == QLatin1Char('"') && (ch == QLatin1Char('$') || ch == QLatin1Char('`')))) {
-            if (const qsizetype end = substitutionEnd(s, i); end >= 0) {
+        const bool opens = ch == QLatin1Char('`') || (next == QLatin1Char('(') && QLatin1String("$<>").contains(ch));
+        if (opens && fruitless < kMostFruitless && (open.isNull() || (open == QLatin1Char('"') && (ch == QLatin1Char('$') || ch == QLatin1Char('`'))))) {
+            const qsizetype end = substitutionEnd(s, i);
+            if (end < 0) ++fruitless;
+            if (end >= 0) {
                 w.raw += s.mid(i, end - i + 1);
                 w.text += s.mid(i, end - i + 1);
                 i = end;

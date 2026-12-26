@@ -10,6 +10,7 @@
 #include <QJSValue>
 #include <QObject>
 #include <QPointer>
+#include <QUrl>
 #include <QVariantMap>
 #include <qqmlintegration.h>
 
@@ -19,8 +20,11 @@ namespace qtmux {
 /// Wiederherstellung täte, und sie ausführen. Kein MCP-Werkzeug führt hierher.
 ///
 /// Wiederherstellen ergänzt nur: Laufende Sitzungen und ihre Fenster bleiben, wie sie sind, geschlossen wird nichts.
-/// Eine Sicht von einer anderen Installation steht in der Liste, lässt sich hier aber nicht wiederherstellen; für sie
-/// wird auch nichts verglichen (`preview` fragt dann weder Verzeichnisse noch Einstellungen ab).
+/// Den Aufbau (Familien, Projekte) und die Stufe der Rechte ändert es nur, soweit `choice` es nennt.
+///
+/// 🔑 Eine Sicht aus einer Datei ist eine Eingabe von außen, auch wenn sie die Kennung dieser Installation trägt: Die
+/// steht in jeder weitergegebenen Datei. `restore` verlangt für sie eine Bestätigung, die genau für diesen `stamp` gilt.
+/// Vorher startet und verbindet sich nichts, und nach einem Netzpfad wird nie gefragt.
 class SavedViews : public QObject {
     Q_OBJECT
     QML_ELEMENT
@@ -45,7 +49,7 @@ public:
     QJSValue actionLabel() const { return m_actionLabel; }
     void setActionLabel(const QJSValue &f) { m_actionLabel = f; emit changed(); }
 
-    /// {entries: [{file, id, name, when, windows, sessions, history, foreign, readable, problem}], skipped}. Neueste
+    /// {entries: [{file, id, name, when, windows, sessions, history, foreign, fromFile, readable, problem}], skipped}. Neueste
     /// zuerst, nicht lesbare am Ende mit ihrem Grund.
     Q_INVOKABLE QVariantMap list() const;
     /// Was am Namen nicht geht; leer = in Ordnung.
@@ -62,22 +66,51 @@ public:
     Q_INVOKABLE QString rename(const QString &id, const QString &name) const;
     Q_INVOKABLE QString remove(const QString &file) const;
 
+    /// Pfad eines Ordners aus dem Auswahldialog.
+    Q_INVOKABLE QString localPath(const QUrl &url) const { return url.toLocalFile(); }
+    /// Schreibt die Sicht in eine Datei, die nur dieser Benutzer lesen darf. Leer = geschehen, sonst der Grund.
+    Q_INVOKABLE QString exportTo(const QString &id, const QUrl &file) const;
+    /// Nimmt eine Datei in die Liste auf; ausgeführt wird nichts. Gibt es die Sicht oder ihren Namen schon, geschieht
+    /// nichts, und die Antwort nennt sie: {ok: false, exists: id, name, existsWhen, sameView}. Dann entscheidet der
+    /// Mensch wie bei `save`. Sonst {ok, message, already, file, omitted: [Satz]}.
+    Q_INVOKABLE QVariantMap importFrom(const QUrl &file, const QString &replaceId = {}, bool asNew = false);
+
     /// Was geschähe. {ok, message, stamp, id, name, when, foreign, running, create, impossible, notes: [{where, text,
     /// prevents}], moreNotes, look: [{label, here, there}], protection: [{key, label, here, there, weaker}],
-    /// unusable: [Satz], structure: Satz oder leer}.
-    Q_INVOKABLE QVariantMap preview(const QString &id, bool startAgents) const;
+    /// unusable: [Satz], structure: Satz oder leer} und:
+    ///  - outside: von außen (fremd oder aus einer Datei); mustConfirm: `restore` verlangt `choice.confirmed`
+    ///  - effects: [{kind, text, count}], nur von außen: alles, was gestartet, verbunden oder besetzt würde, im Wortlaut
+    ///  - talk: Satz zu den Gesprächen der Agenten oder leer
+    ///  - missing: [{beginning, folders, more}], moreMissing, rules: [{from, to}], ruleProblem, untouched: [Text]
+    ///  - items: [{id, family, name, match: "missing" | "differs" | "conflict", weaker, chosen, needsFamily, lines:
+    ///    [{label, text, here, there, strong}], consequences (wie `ProjectSettingsDraft::plan`), impact: [Satz], conflicts: [Satz]}]
+    ///  - problem: warum es so nicht geht, oder leer; firstSetup: Der Aufbau wäre der erste und schaltet „durchsetzen“ ein
+    ///  - rights: {here, there, weaker, possible, why} oder leer.
+    ///
+    /// `choice`: {rules: [{from, to}], families: [id], projects: [id], rights: bool, confirmed: stamp}.
+    Q_INVOKABLE QVariantMap preview(const QString &id, bool startAgents, const QVariantMap &choice = {}) const;
     /// Führt aus, was `preview` mit diesem `stamp` gezeigt hat. Hat sich seither etwas geändert, geschieht nichts:
     /// {changed: true, preview}. Sonst der Bericht: {done: true, windows, sessions, sessionIds, notes, failed: [Satz],
-    /// settings: Zahl, look: angewandte Ansicht oder leer, focusSession, nextPaneId}.
+    /// adopted: Zahl der Familien und Projekte, rights: übernommen?, talk, settings: Zahl, look: angewandte Ansicht oder leer, focusSession, nextPaneId}.
+    /// Fehlt eine verlangte Bestätigung: {unconfirmed: true, preview}. Ließ sich der Aufbau nicht speichern:
+    /// {failed: Satz, preview}; dann ist nichts geschehen.
     /// `protection`: Schlüssel der Schutzeinstellungen, die der Mensch einzeln gewählt hat.
-    Q_INVOKABLE QVariantMap restore(const QString &id, const QString &stamp, bool startAgents, bool look, const QStringList &protection);
+    Q_INVOKABLE QVariantMap restore(const QString &id, const QString &stamp, bool startAgents, bool look, const QStringList &protection,
+                                    const QVariantMap &choice = {});
+
+    /// Was eine Vorschau weiß; nur für die Umsetzung (`SavedViewsPrepared.h`).
+    struct Prepared;
 
 signals:
     void changed();
 
 private:
-    struct Prepared;
-    Prepared prepare(const QString &id, bool startAgents) const;
+    Prepared prepare(const QString &id, bool startAgents, const QVariantMap &choice) const;
+    void compareSetup(Prepared &p, const QVariantMap &choice) const;
+    QVariantList effectRows(const Prepared &p) const;
+    QVariantList setupRows(const Prepared &p) const;
+    QVariantMap rightsRow(const Prepared &p) const;
+    void describeTravel(const Prepared &p, QVariantMap *out) const;
     QVariantMap described(const Prepared &p) const;
     QVariantList noteRows(const Prepared &p, int most) const;
     QString sessionPlace(const Prepared &p, const QString &uid, int window) const;

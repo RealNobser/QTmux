@@ -892,7 +892,30 @@ ApplicationWindow {
         views: savedViews
         onRestoreRequested: (id) => viewRestoreDialog.openFor(id)
         onSaveRequested: viewSaveDialog.start()
+        onExportRequested: viewExportFile.open()
+        onImportRequested: viewImportFile.open()
         onClosed: window.focusAfterDialog()
+    }
+    FileDialog {
+        id: viewExportFile
+        title: qsTr("Sicht als Datei sichern")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "json"            // kein `selectedFile`: es erwartet eine vorhandene Datei und warnt sonst
+        currentFolder: StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
+        nameFilters: [ qsTr("Sichten von QTmux (*.json)"), qsTr("Alle Dateien (*)") ]
+        onAccepted: viewsDialog.exportTo(selectedFile)
+    }
+    FileDialog {
+        id: viewImportFile
+        title: qsTr("Sicht aus einer Datei einlesen")
+        nameFilters: [ qsTr("Sichten von QTmux (*.json)"), qsTr("Alle Dateien (*)") ]
+        onAccepted: viewsDialog.importFrom(selectedFile)
+    }
+    FolderDialog {
+        id: viewFolder
+        property var done: null
+        title: qsTr("Ordner auf diesem Rechner wählen")
+        onAccepted: if (done) done(savedViews.localPath(selectedFolder))
     }
     ViewRestoreDialog {
         id: viewRestoreDialog
@@ -901,6 +924,7 @@ ApplicationWindow {
         agentReason: (outcome) => restoreNotice.reasonText(outcome)
         onRestored: (report) => window.afterViewRestored(report)
         onBackRequested: viewsDialog.start()
+        onFolderRequested: (done) => { viewFolder.done = done; viewFolder.open() }
         onClosed: window.focusAfterDialog()
     }
     Action { id: actSaveView; text: qsTr("Sicht speichern …"); enabled: !prefs.capturing; onTriggered: viewSaveDialog.start() }

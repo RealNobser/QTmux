@@ -15,19 +15,25 @@ AppDialog {
     required property SavedViews views
     signal restoreRequested(string id)
     signal saveRequested()
+    signal exportRequested()
+    signal importRequested()
 
     property var entries: []
     property int skipped: 0
-    property string phase: "list"         // list | rename | remove
+    property string phase: "list"         // list | rename | remove | export | clash
     property string message: ""
+    property string news: ""              // was gerade gelungen ist
+    property url file                     // beim Einlesen, solange eine Frage offen ist
+    property var clash: null
     property string chosen: ""            // Dateiname; nie die Stelle in der Liste
     readonly property var entry: entries.find(e => e.file === chosen) || null
 
-    title: phase === "rename" ? qsTr("Sicht umbenennen") : phase === "remove" ? qsTr("Sicht löschen?") : qsTr("Sichten")
+    title: phase === "rename" ? qsTr("Sicht umbenennen") : phase === "remove" ? qsTr("Sicht löschen?") : phase === "export" ? qsTr("Sicht als Datei sichern")
+           : phase === "clash" ? qsTr("Sicht gibt es schon") : qsTr("Sichten")
     shownState: phase + chosen
 
     function start() {
-        message = ""
+        message = news = ""
         phase = "list"
         read("")
         open()
@@ -81,8 +87,41 @@ AppDialog {
         read(chosen)
         toList()
     }
+    function askExport() {
+        if (!entry || !entry.readable) return
+        message = news = ""
+        restFocus()
+        phase = "export"
+        cancelButton.forceActiveFocus(Qt.TabFocusReason)
+    }
+    function exportTo(url) {
+        const name = entry ? entry.name : ""
+        message = entry ? views.exportTo(entry.id, url) : ""
+        news = message.length > 0 || !entry ? "" : qsTr("„%1“ ist als Datei gesichert.").arg(name)
+        toList()
+    }
+    // `target`: Diese Sicht darf ersetzt werden; `asNew`: zusätzlich in die Liste.
+    function importFrom(url, target, asNew) {
+        message = news = ""
+        const r = views.importFrom(url, target || "", asNew === true)
+        if (r.exists) {
+            file = url
+            clash = r
+            restFocus()
+            phase = "clash"
+            cancelButton.forceActiveFocus(Qt.TabFocusReason)
+            return
+        }
+        if (r.ok) {
+            read(r.file)
+            news = [r.already ? qsTr("Diese Sicht steht schon in der Liste.") : qsTr("Eingelesen. Wiederhergestellt ist damit noch nichts.")].concat(r.omitted || []).join("\n")
+        } else {
+            message = r.message
+        }
+        toList()
+    }
     function back() {
-        message = ""
+        message = news = ""
         if (phase === "list") close()
         else toList()
     }
@@ -92,17 +131,18 @@ AppDialog {
                        e.windows === 1 ? qsTr("1 Fenster") : qsTr("%1 Fenster").arg(e.windows),
                        e.sessions === 1 ? qsTr("1 Sitzung") : qsTr("%1 Sitzungen").arg(e.sessions),
                        e.history ? qsTr("mit Verlauf") : qsTr("ohne Verlauf")]
-        if (e.foreign) parts.push(qsTr("von einer anderen Installation, hier noch nicht wiederherstellbar"))
+        if (e.foreign) parts.push(qsTr("von einer anderen Installation"))
+        else if (e.fromFile) parts.push(qsTr("aus einer Datei"))
         return parts.join(" · ")
     }
 
     standardButtons: Dialog.NoButton
     focusTarget: cancelButton
     ownEnter: true
-    enterIsSafe: phase !== "remove"
+    enterIsSafe: phase !== "remove" && phase !== "clash"
     buttonArea: buttonRow
     onEnterPressed: {
-        for (const b of [cancelButton, restoreButton, renameButton, removeButton, saveButton, renameNow, removeNow])
+        for (const b of [cancelButton, restoreButton, renameButton, removeButton, saveButton, renameNow, removeNow, exportButton, importButton, exportNow, replaceNow, addNow])
             if (b.activeFocus && b.visible && b.enabled) { b.clicked(); return }
         if (phase === "list" && restoreButton.enabled) restore()
         else if (phase === "rename") rename()
@@ -189,7 +229,7 @@ AppDialog {
         }
         DialogBody {
             objectName: "viewsBody"
-            visible: dlg.phase !== "list" || dlg.message.length > 0 || dlg.skipped > 0
+            visible: dlg.phase !== "list" || dlg.message.length > 0 || dlg.news.length > 0 || dlg.skipped > 0
             Layout.fillHeight: dlg.phase !== "list"
             Layout.minimumHeight: Math.min(implicitHeight, 28)
             Layout.maximumHeight: implicitHeight
@@ -224,6 +264,40 @@ AppDialog {
                 font.pixelSize: 13
             }
             Text {
+                objectName: "viewExportText"
+                visible: dlg.phase === "export"
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: [dlg.entry ? qsTr("Die Datei enthält „%1“ im Klartext: Pfade, Rechner- und Benutzernamen, Programme, Startzeilen und Prüfanweisungen. Steht in einer Startzeile ein Passwort, steht es auch in der Datei.").arg(dlg.entry.name) : "",
+                       dlg.entry && dlg.entry.history ? qsTr("Auch der gespeicherte Verlauf steht darin. Er kann Vertrauliches enthalten.") : "",
+                       qsTr("Nicht darin sind der Tresor, der MCP-Token und die Gespräche der Agenten.")].filter(s => s.length > 0).join("\n\n")
+                color: Theme.textBright
+                font.pixelSize: 13
+            }
+            Text {
+                objectName: "viewClashText"
+                visible: dlg.phase === "clash"
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: !dlg.clash ? "" : (dlg.clash.sameView ? qsTr("Diese Sicht steht schon in der Liste, aber in einem anderen Stand: „%1“ vom %2.")
+                                                           : qsTr("Eine Sicht mit diesem Namen gibt es schon: „%1“ vom %2."))
+                                        .arg(dlg.clash.name).arg(dlg.clash.existsWhen.toLocaleString(Qt.locale(App.language), Locale.ShortFormat))
+                color: Theme.textBright
+                font.pixelSize: 13
+            }
+            Text {
+                objectName: "viewsNews"
+                visible: dlg.news.length > 0
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: dlg.news
+                color: Theme.textBright
+                font.pixelSize: 13
+            }
+            Text {
                 objectName: "viewsMessage"
                 visible: dlg.message.length > 0
                 Layout.fillWidth: true
@@ -250,7 +324,7 @@ AppDialog {
                 visible: dlg.phase === "list" && dlg.entries.length > 0
                 role: "Primary"
                 text: qsTr("Wiederherstellen …")
-                enabled: !!dlg.entry && dlg.entry.readable && !dlg.entry.foreign && !dlg.settling
+                enabled: !!dlg.entry && dlg.entry.readable && !dlg.settling
                 onClicked: dlg.restore()
             }
             RowButton {
@@ -276,6 +350,47 @@ AppDialog {
                 text: qsTr("Löschen …")
                 enabled: !!dlg.entry
                 onClicked: dlg.askRemove()
+            }
+            RowButton {
+                id: exportButton
+                objectName: "viewExport"
+                visible: dlg.phase === "list" && dlg.entries.length > 0
+                text: qsTr("Als Datei sichern …")
+                enabled: !!dlg.entry && dlg.entry.readable
+                onClicked: dlg.askExport()
+            }
+            RowButton {
+                id: importButton
+                objectName: "viewImport"
+                visible: dlg.phase === "list"
+                text: qsTr("Aus Datei einlesen …")
+                onClicked: dlg.importRequested()
+            }
+            RowButton {
+                id: exportNow
+                objectName: "viewExportNow"
+                visible: dlg.phase === "export"
+                role: "Primary"
+                text: qsTr("Datei wählen …")
+                onClicked: dlg.exportRequested()
+            }
+            RowButton {
+                id: addNow
+                objectName: "viewImportAdd"
+                visible: dlg.phase === "clash"
+                role: "Primary"
+                text: qsTr("Zusätzlich einlesen")
+                enabled: !dlg.settling
+                onClicked: dlg.importFrom(dlg.file, "", true)
+            }
+            RowButton {
+                id: replaceNow
+                objectName: "viewImportReplace"
+                visible: dlg.phase === "clash"
+                role: "Warning"
+                text: qsTr("Vorhandene ersetzen")
+                enabled: !dlg.settling
+                onClicked: dlg.importFrom(dlg.file, dlg.clash.exists, false)
             }
             RowButton {
                 id: renameNow

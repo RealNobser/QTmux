@@ -7,7 +7,7 @@
 #include "InstallationId.h"
 #include "PlainText.h"
 #include "RoleBrief.h"
-#include "SavedViewStructure.h"
+#include "SavedViewsPrepared.h"
 #include "Session.h"
 #include "VtScreen.h"
 #include "Window.h"
@@ -24,13 +24,11 @@
 namespace qtmux {
 
 using namespace savedview;
+using namespace viewtravel;
 
 namespace {
 
 constexpr int kMaxNotes = 200;     // Zeilen in Vorschau und Bericht; der Rest steht als Zahl darunter
-constexpr int kShown = 160;        // Zeichen je Pfad, Wert oder Name in einer Zeile
-
-QString shown(const QString &text) { return plaintext::oneLine(text, kShown); }
 
 /// Der Baum aus Main.qml (Blätter {paneId, sessionId}) als Baum der Sicht. `take` liefert die Stelle der Sitzung.
 Layout layoutFrom(const QJsonObject &n, const std::function<int(const QJsonObject &)> &take)
@@ -65,18 +63,6 @@ QList<int> positionsOf(const QList<int> &made)
 }
 
 }  // namespace
-
-struct SavedViews::Prepared {
-    bool ok = false;
-    QString message;
-    SavedView view;
-    Plan plan;
-    SettingsComparison settings;
-    QVariantList look;          ///< Ansicht des Fensters, die anders ist: {label, here, there}
-    QList<QPair<QString, int>> sameTalk;   ///< Sitzung und Fenster: könnte dasselbe Gespräch bekommen wie eine andere
-    QString structure;
-    QString stamp;
-};
 
 namespace {
 QString &testFolder()
@@ -114,13 +100,18 @@ QVariantMap SavedViews::list() const
     for (const ViewInfo &v : all.views)
         entries << QVariantMap{{"file", v.fileName}, {"id", v.id}, {"name", v.status.ok() ? v.name : shown(v.fileName)},
                                {"when", QDateTime::fromMSecsSinceEpoch(v.createdMs)}, {"windows", v.windows}, {"sessions", v.sessions},
-                               {"history", v.hasHistory}, {"foreign", v.status.ok() && (installation.isEmpty() || v.installation != installation)},
+                               {"history", v.hasHistory}, {"foreign", v.status.ok() && (installation.isEmpty() || v.installation != installation)}, {"fromFile", isFromFile(v.id)},
                                {"readable", v.status.ok()}, {"problem", v.status.message}};
     return {{"entries", entries}, {"skipped", all.skipped}};
 }
 
 QString SavedViews::rename(const QString &id, const QString &name) const { return m_store.rename(id, name.trimmed()).message; }
-QString SavedViews::remove(const QString &file) const { return m_store.remove(file).message; }
+QString SavedViews::remove(const QString &file) const
+{
+    const StoreResult r = m_store.remove(file);
+    if (r.ok()) markFromFile(QFileInfo(file).completeBaseName(), false);
+    return r.message;
+}
 
 // --- Speichern ----------------------------------------------------------------------------------------------
 
@@ -207,12 +198,8 @@ QVariantMap SavedViews::save(const QString &nameIn, bool withHistory, const QStr
 
     const StoreResult r = m_store.save(v);
     if (!r.ok()) return failed(r.message);
-    for (const Omission &o : r.view.omitted) {
-        const QString what = o.what == Omission::What::Setting ? tr("Die Einstellung „%1“ fehlt.").arg(shown(o.key))
-                           : o.what == Omission::What::History ? tr("Fenster „%1“: Der Verlauf eines Bereichs fehlt.").arg(shown(o.window))
-                                                               : tr("Fenster „%1“: Eine Sitzung fehlt.").arg(shown(o.window));
-        omitted << what + QLatin1Char(' ') + o.message;
-    }
+    markFromFile(v.id, false);   // jetzt steht darin, was hier offen ist
+    omitted << omissionLines(r.view.omitted);
     return {{"ok", true}, {"id", v.id}, {"omitted", omitted}};
 }
 
@@ -267,7 +254,7 @@ QString settingText(const QString &key, const QJsonValue &v)
 
 }  // namespace
 
-SavedViews::Prepared SavedViews::prepare(const QString &id, bool startAgents) const
+SavedViews::Prepared SavedViews::prepare(const QString &id, bool startAgents, const QVariantMap &choice) const
 {
     Prepared p;
     const InstallationId here = installationId(installationFile());
@@ -279,22 +266,17 @@ SavedViews::Prepared SavedViews::prepare(const QString &id, bool startAgents) co
         p.message = here.message;
         return p;
     }
-    if (isForeign(p.view, here.id)) {
-        p.plan.foreign = true;
-        p.message = tr("Diese Sicht stammt von einer anderen Installation von QTmux. Hier lässt sie sich noch nicht wiederherstellen.");
-        return p;
-    }
+    p.outside = isForeign(p.view, here.id) || isFromFile(p.view.id);
     if (!m_sessions || !m_windows) return p;
 
     const HierarchyStore *hs = HierarchyStore::instance();
     PlanInput in;
     for (const Session *s : m_sessions->sessions()) in.running << RunningSession{s->uid(), s->agentId(), s->agentSessionRef()};
-    if (hs) in.structure = hs->hierarchy();
-    QHash<QString, bool> asked;   // je Ordner eine Frage: Ein Netzlaufwerk oder ein fehlendes Laufwerk antwortet langsam
-    in.directoryExists = [&asked](const QString &dir) {
-        const auto it = asked.constFind(dir);
-        return it != asked.cend() ? *it : *asked.insert(dir, QFileInfo(dir).isDir());
-    };
+    p.folders.limited = p.outside;
+    replaceMissing(p, choice);
+    compareSetup(p, choice);                       // zuerst: Rollen gibt es auch in Projekten, die gerade mitkommen
+    in.structure = p.adoption.structure;
+    in.directoryExists = [&p](const QString &dir) { return p.folders.exists(dir); };
     in.startAgents = startAgents;
     in.installation = here.id;
     p.plan = planRestore(p.view, in);
@@ -342,18 +324,9 @@ SavedViews::Prepared SavedViews::prepare(const QString &id, bool startAgents) co
     if (foldedHere != foldedThere)
         p.look << QVariantMap{{"label", tr("Eingeklappte Gruppen")}, {"here", QString::number(foldedHere.size())}, {"there", QString::number(foldedThere.size())}};
 
-    if (hs && hs->structureUnknown()) {
-        p.structure = tr("Familien, Projekte und Rollen sind nicht geladen. Neue Sitzungen kommen deshalb ohne Rolle.");
-    } else if (hs) {
-        StructureInput si;
-        si.here = hs->hierarchy();
-        si.rights = Rights{hs->checkMode(), hs->unknownCaller()};
-        const StructureComparison c = compareStructure(p.view, si);
-        const auto other = [](const auto &x) { return x.match != Match::Equal; };
-        if (std::any_of(c.families.begin(), c.families.end(), other) || std::any_of(c.projects.begin(), c.projects.end(), other))
-            p.structure = tr("Familien oder Projekte waren beim Speichern anders. Daran ändert das Wiederherstellen nichts.");
-        if (c.rights.relation != RightsComparison::Relation::Same && c.rights.relation != RightsComparison::Relation::NotSaved)
-            p.structure += (p.structure.isEmpty() ? QString() : QStringLiteral(" ")) + tr("Die Rechte waren beim Speichern anders eingestellt. Auch sie bleiben, wie sie sind.");
+    if (p.folders.gaveUp) {
+        p.message = tr("Diese Sicht nennt so viele Ordner, dass QTmux sie nicht in vertretbarer Zeit prüfen kann.");
+        return p;
     }
 
     // Der Stempel deckt alles, was die Vorschau zeigt und was danach geschieht; die Nummern neuer Fenster zählen nicht.
@@ -374,7 +347,8 @@ SavedViews::Prepared SavedViews::prepare(const QString &id, bool startAgents) co
     for (const Note &n : p.plan.notes) add(n.sessionUid.toUtf8() + QByteArray::number(int(n.reason)) + n.detail.toUtf8());
     for (const SettingDifference &d : p.settings.differences) add(QJsonDocument(QJsonArray{d.key, d.here, d.there}).toJson(QJsonDocument::Compact));
     add(QJsonDocument(QJsonArray::fromVariantList(p.look)).toJson(QJsonDocument::Compact));
-    add(p.structure.toUtf8());
+    add(p.structure.toUtf8() + p.problem.toUtf8());
+    addSetup(p, choice, add);
     p.stamp = QString::fromLatin1(hash.result().toHex());
     p.ok = true;
     return p;
@@ -415,9 +389,9 @@ QVariantList SavedViews::noteRows(const Prepared &p, int most) const
         case Reason::ConversationRunning: t = tr("Kommt ohne Agent: Sein Gespräch läuft schon (%1).").arg(number(n.detail)); break;
         case Reason::ConversationTwice: t = tr("Kommt ohne Agent: Sein Gespräch bekommt eine andere Sitzung dieser Sicht."); break;
         case Reason::StartLineUnknown: t = tr("Kommt ohne Agent: QTmux weiß nicht, womit er gestartet wurde."); break;
-        case Reason::ConversationElsewhere:
-        case Reason::ConversationInLine:
-        case Reason::ConversationUnknown: t = tr("Der Agent beginnt ein neues Gespräch."); break;
+        case Reason::ConversationElsewhere: t = tr("Der Agent beginnt ein neues Gespräch."); break;
+        case Reason::ConversationInLine: t = tr("Die Startzeile kann ein früheres Gespräch öffnen. Der Agent findet es hier vielleicht nicht oder nimmt ein anderes."); break;
+        case Reason::ConversationUnknown: t = tr("QTmux weiß nicht, ob diese Startzeile ein früheres Gespräch öffnet."); break;
         case Reason::NodeMissing: t = tr("Kommt ohne Rolle: Das Projekt oder die Familie gibt es hier nicht."); break;
         case Reason::RoleMisplaced: t = tr("Kommt ohne Rolle: An dieser Stelle gibt es die Rolle nicht."); break;
         case Reason::RoleTaken: t = tr("Kommt ohne Rolle: Sie ist schon vergeben (%1).").arg(number(n.detail)); break;
@@ -437,7 +411,7 @@ QVariantList SavedViews::noteRows(const Prepared &p, int most) const
 QVariantMap SavedViews::described(const Prepared &p) const
 {
     QVariantMap out{{"ok", p.ok}, {"message", p.message}, {"stamp", p.stamp}, {"id", p.view.id}, {"name", p.view.name},
-                    {"when", QDateTime::fromMSecsSinceEpoch(p.view.createdMs)}, {"foreign", p.plan.foreign}};
+                    {"when", QDateTime::fromMSecsSinceEpoch(p.view.createdMs)}, {"foreign", p.plan.foreign}, {"outside", p.outside}};
     if (!p.ok) return out;
     int create = 0;
     for (const PlannedWindow &w : p.plan.windows) create += int(w.panes.size());
@@ -456,22 +430,36 @@ QVariantMap SavedViews::described(const Prepared &p) const
     out.insert({{"running", p.plan.kept.size()}, {"create", create}, {"impossible", impossible}, {"notes", noteRows(p, kMaxNotes)},
                 {"moreNotes", std::max<qsizetype>(0, p.plan.notes.size() + p.sameTalk.size() - kMaxNotes)}, {"look", look}, {"protection", protection},
                 {"unusable", unusable}, {"structure", p.structure}});
+    describeTravel(p, &out);
     return out;
 }
 
-QVariantMap SavedViews::preview(const QString &id, bool startAgents) const { return described(prepare(id, startAgents)); }
+QVariantMap SavedViews::preview(const QString &id, bool startAgents, const QVariantMap &choice) const { return described(prepare(id, startAgents, choice)); }
 
 // --- Wiederherstellen ---------------------------------------------------------------------------------------
 
-QVariantMap SavedViews::restore(const QString &id, const QString &stamp, bool startAgents, bool look, const QStringList &protection)
+QVariantMap SavedViews::restore(const QString &id, const QString &stamp, bool startAgents, bool look, const QStringList &protection,
+                                const QVariantMap &choice)
 {
-    const Prepared p = prepare(id, startAgents);
-    if (!p.ok || p.stamp != stamp || !m_create.isCallable()) return {{"changed", true}, {"preview", described(p)}};
+    const Prepared p = prepare(id, startAgents, choice);
+    if (!p.ok || p.stamp != stamp || !p.problem.isEmpty() || !m_create.isCallable()) return {{"changed", true}, {"preview", described(p)}};
+    if (p.mustConfirm && choice.value("confirmed").toString() != p.stamp) return {{"unconfirmed", true}, {"preview", described(p)}};
 
     const QVariantList notes = noteRows(p, kMaxNotes);   // vor dem Anlegen: Die Nummern nennen, was jetzt läuft
     HierarchyStore *hs = HierarchyStore::instance();
+    // Erst der Aufbau, sonst fänden die Sitzungen ihr Projekt nicht. Gerechnet ist er eben in `prepare` am Stand von jetzt.
+    if (p.adopted > 0) {
+        QString why;
+        if (!hs->commitSetup(p.adoption.structure, &why))
+            return {{"failed", tr("Familien und Projekte ließen sich nicht speichern. Es ist nichts geändert, und keine Sitzung wurde angelegt.")
+                                   + QLatin1Char(' ') + why}, {"preview", described(p)}};
+    }
+    bool rights = false;
+    QString rightsProblem;
+    if (p.takeRights) rights = hs->saveRights(p.view.rights->mode, p.view.rights->unknownCaller, &rightsProblem);
     int paneId = state().value("nextPaneId").toInt();
     QStringList failed;
+    if (p.takeRights && !rights) failed << tr("Die Stufe der Rechte ist geblieben.") + QLatin1Char(' ') + rightsProblem;
     QVariantList ids;
     int windows = 0;
     {
@@ -500,7 +488,7 @@ QVariantMap SavedViews::restore(const QString &id, const QString &stamp, bool st
                     continue;
                 }
                 // Vor der ersten Ausgabe, darum gleich hier.
-                m_sessions->giveHistory(row, s.history, QDateTime::fromMSecsSinceEpoch(p.view.createdMs));
+                m_sessions->giveHistory(row, p.outside ? harmlessHistory(s.history) : s.history, QDateTime::fromMSecsSinceEpoch(p.view.createdMs));
                 made << created->id();
                 panes << paneId++;
                 ids << created->id();
@@ -536,6 +524,7 @@ QVariantMap SavedViews::restore(const QString &id, const QString &stamp, bool st
     const Appearance &a = p.view.appearance;
     return {{"done", true}, {"name", p.view.name}, {"windows", windows}, {"sessions", ids.size()}, {"sessionIds", ids}, {"running", p.plan.kept.size()},
             {"notes", notes}, {"moreNotes", std::max<qsizetype>(0, p.plan.notes.size() + p.sameTalk.size() - kMaxNotes)}, {"failed", failed}, {"settings", written},
+            {"adopted", p.adopted}, {"rights", rights}, {"talk", talkText(p)},
             {"focusSession", focus}, {"nextPaneId", paneId},
             {"look", !look ? QVariantMap()
                            : QVariantMap{{"sidebarWidth", a.sidebarWidth}, {"sidebarCollapsed", a.sidebarCollapsed}, {"statusBarVisible", a.statusBarVisible},
