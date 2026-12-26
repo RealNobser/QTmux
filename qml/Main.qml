@@ -1610,14 +1610,14 @@ ApplicationWindow {
             // Farbiger Scrollback (muss VOR der ersten Ausgabe geladen sein). Im Modus
             // „ohne Verlauf" (QTMUX-99) bleibt er weg: Fenster, Panes und Arbeits-
             // verzeichnisse kommen zurück, die Terminals starten aber leer. Der Dump auf
-            // der Platte bleibt liegen — ein späteres Umschalten auf „alles" findet ihn
-            // wieder vor.
+            // der Platte bleibt liegen, auch beim Beenden (QTMUX-239) — ein späteres
+            // Umschalten auf „alles" findet ihn wieder vor.
             if (s && windows.restoresHistory(window.restoreSessionMode))
                 sessions.loadHistoryFor(row, node.paneId)
             else if (s)
                 // Ehrlichkeits-Marker auch ohne Verlauf: Das Terminal startet leer,
                 // aber die Shell ist genauso frisch wie im Full-Modus — sichtbar machen.
-                sessions.markRestored(row)
+                sessions.skipHistoryFor(row, node.paneId)
             return { paneId: node.paneId, sessionId: s ? s.sessionId : -1 }
         }
         const kids = []

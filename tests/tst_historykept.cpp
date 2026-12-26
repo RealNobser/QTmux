@@ -1,6 +1,8 @@
 // QTMUX-238: Eine Verlaufsdatei, die beim Start da ist und sich nicht lesen lässt, geht nicht verloren. Kurz gesperrt: Der
 // Verlauf kommt. Sonst: Kein Speichern, kein Beenden und kein Aufräumen dieses Laufs fasst sie an, der Bericht nennt sie, und
 // der nächste Start holt sie. Sperre und Lesefehler sind nachgestellt, „zu groß“ ist eine wirkliche Datei.
+// QTMUX-239: Auch ein Start „Ohne Verlauf“ und ein misslungenes Speichern lassen den alten Verlauf ganz.
+#include "HistoryDump.h"
 #include "SafeFileRead.h"
 #include "SceneStill.h"
 #include "Session.h"
@@ -11,7 +13,14 @@
 
 #include <QElapsedTimer>
 #include <QQmlExpression>
+#include <QRegularExpression>
+#include <QSaveFile>
 #include <QtQml/QQmlExtensionPlugin>
+
+#ifndef Q_OS_WIN
+#include <csignal>
+#include <sys/resource.h>
+#endif
 
 Q_IMPORT_QML_PLUGIN(QTmuxPlugin)
 
@@ -301,6 +310,188 @@ private slots:
         js(QStringLiteral("restoreNotice.closeList()"));
         quit();
     }
+
+    // „Ohne Verlauf“, zweimal hintereinander: Der gespeicherte Verlauf bleibt byte-gleich liegen und kommt mit „Alles“ zurück.
+    void withoutHistoryKeepsWhatIsSaved()
+    {
+        const auto mode = [](int m) { QSettings().setValue(QStringLiteral("window/restoreSessionMode"), m); };
+        mode(2);
+        QSettings().remove(QStringLiteral("windows"));
+        QSettings().remove(QStringLiteral("sessions"));
+        start();
+        if (QTest::currentTestFailed()) return;
+        js(QStringLiteral("splitPane(Qt.Horizontal, true)"));
+        QTRY_COMPARE(js(QStringLiteral("paneCount")).toInt(), 2);
+        const int kept = js(QStringLiteral("firstLeaf(layout).paneId")).toInt(), closed = js(QStringLiteral("activePaneId")).toInt();
+        quit();
+        if (QTest::currentTestFailed()) return;
+        put(fileOf(kept), kOld);
+        put(fileOf(closed), kOld);
+
+        const auto sessionIn = [&](int pane) {
+            return m_sessions->sessionById(js(QStringLiteral("(findLeaf(%1) || {leaf: {sessionId: -1}}).leaf.sessionId").arg(pane)).toInt());
+        };
+        mode(1);
+        int added = 0;
+        for (int run = 1; run <= 2; ++run) {
+            start();
+            if (QTest::currentTestFailed()) return;
+            QCOMPARE(js(QStringLiteral("paneCount")).toInt(), run == 1 ? 2 : 3);
+            QCOMPARE(bytesOf(fileOf(kept)), kOld);                        // Aufräumen beim Start
+            QCOMPARE(bytesOf(fileOf(closed)), kOld);
+            QVERIFY(!textOf(kept).contains("ALTER"));
+            QCOMPARE(report().value("historyUnread").toInt(), 0);         // gewollt, kein Lesefehler
+            Session *s = sessionIn(kept);
+            QVERIFY(s);
+            s->screen()->inputWrite("NEUER TEXT\r\n");
+            if (run == 1) {
+                js(QStringLiteral("splitPane(Qt.Horizontal, true)"));
+                QTRY_COMPARE(js(QStringLiteral("paneCount")).toInt(), 3);
+                added = js(QStringLiteral("activePaneId")).toInt();
+                QTRY_VERIFY(sessionIn(added) && !sessionIn(added)->hasPendingHistory());
+                sessionIn(added)->screen()->inputWrite("ERSTER LAUF\r\n");
+            } else {
+                js(QStringLiteral("activePaneId = %1; closePane()").arg(closed));
+                QTRY_COMPARE(js(QStringLiteral("paneCount")).toInt(), 2);
+                mode(2);                                                  // Umstellen im Betrieb gibt den alten nicht preis
+                js(QStringLiteral("restoreSessionMode = 2"));
+            }
+            quit();
+            if (QTest::currentTestFailed()) return;
+            QCOMPARE(bytesOf(fileOf(kept)), kOld);                        // Beenden
+            QVERIFY(bytesOf(fileOf(added)).contains("ERSTER LAUF"));      // wo nichts lag, wird gespeichert
+            if (run == 1) QCOMPARE(bytesOf(fileOf(closed)), kOld);
+            else QVERIFY(!QFile::exists(fileOf(closed)));                 // geschlossen heißt: auch der Verlauf geht
+        }
+        start();
+        if (QTest::currentTestFailed()) return;
+        QVERIFY2(textOf(kept).contains("ALTER"), qPrintable(textOf(kept)));
+        QVERIFY(textOf(added).contains("ERSTER LAUF"));
+        quit();
+        QVERIFY(bytesOf(fileOf(kept)) != kOld);                           // und wird wieder gespeichert
+    }
+
+    // „Ohne Verlauf“ und es lag keiner da: Dann wird er gespeichert, es gibt nichts zu schützen.
+    void withoutHistorySavesWhereNoneWas()
+    {
+        QDir().mkpath(m_folder);
+        QFile::remove(fileOf(955));
+        SessionModel m;
+        const int row = m.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+        m.skipHistoryFor(row, 955);
+        m.sessions().at(row)->start(80, 24);
+        QTRY_VERIFY(!m.sessions().at(row)->hasPendingHistory());
+        m.sessions().at(row)->screen()->inputWrite("NEUER TEXT\r\n");
+        m.saveHistoryFor(row, 955);
+        QVERIFY(bytesOf(fileOf(955)).contains("NEUER TEXT"));
+        m.pruneHistoryExcept({});
+    }
+
+    // Wer die Datei offen hat, sieht beim Speichern nie einen halben Stand (unter Windows gelingt es dann nicht).
+    void savingReplacesTheWholeFile()
+    {
+        QDir().mkpath(m_folder);
+        put(fileOf(960), kOld);
+        SessionModel m;
+        const int row = m.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+        m.sessions().at(row)->screen()->inputWrite("NEUER TEXT\r\n");
+        {
+            QFile reader(fileOf(960));
+            QVERIFY(reader.open(QIODevice::ReadOnly));
+            m.saveHistoryFor(row, 960);
+            QCOMPARE(reader.readAll(), kOld);
+        }
+        m.saveHistoryFor(row, 960);
+        QVERIFY(bytesOf(fileOf(960)).contains("NEUER TEXT"));
+        {
+            // So heißt die Zwischendatei von Qt wirklich; danach sucht das Aufräumen.
+            QSaveFile half(fileOf(960));
+            QVERIFY(half.open(QIODevice::WriteOnly));
+            const QStringList names = QDir(m_folder).entryList({QStringLiteral("960.ans.*")}, QDir::Files);
+            QCOMPARE(names.size(), 1);
+            QVERIFY2(QRegularExpression(QStringLiteral("\\A960\\.ans\\.[A-Za-z]{6}\\z")).match(names.first()).hasMatch(), qPrintable(names.first()));
+        }
+        // Der Rest eines Schreibens, das mittendrin endete, bleibt nicht für immer liegen; Fremdes schon.
+        put(fileOf(960) + QStringLiteral(".aBcdEf"), kOld);
+        put(m_folder + QStringLiteral("/notiz.ans.aBcdEf"), kOld);
+        m.pruneHistoryExcept({960});
+        QCOMPARE(QDir(m_folder).entryList({QStringLiteral("960*"), QStringLiteral("notiz*")}, QDir::Files, QDir::Name),
+                 (QStringList{"960.ans", "notiz.ans.aBcdEf"}));
+        QFile::remove(m_folder + QStringLiteral("/notiz.ans.aBcdEf"));
+        m.pruneHistoryExcept({});
+    }
+
+    // Nie mehr schreiben, als wieder gelesen wird: Sonst bliebe die Datei für immer liegen, und das Terminal speicherte
+    // keinen Verlauf mehr. Weg fallen die ältesten Zeilen.
+    void tooMuchKeepsTheNewest()
+    {
+        const auto back = qScopeGuard([] { SessionModel::setHistoryLimitForTest(0); });
+        SessionModel::setHistoryLimitForTest(20000);
+        QDir().mkpath(m_folder);
+        SessionModel m;
+        const int row = m.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+        VtScreen *screen = m.sessions().at(row)->screen();
+        screen->inputWrite("\x1b[38;2;200;30;30m\x1b]8;;https://example.org/ziel\x1b\\");   // gilt für alle Zeilen, steht im Strom nur einmal
+        for (int i = 0; i < 1000; ++i) screen->inputWrite("Zeile " + QByteArray::number(i) + " ä" + QByteArray(40, 'x') + "\r\n");
+        QVERIFY(screen->serializeAnsi().size() > 40000);
+        m.saveHistoryFor(row, 962);
+        const QByteArray saved = bytesOf(fileOf(962));
+        QVERIFY2(saved.size() <= 20000 && saved.size() > 14000, qPrintable(QString::number(saved.size())));
+        QVERIFY2(saved.left(200).contains("\x1b[0;38;2;200;30;30m"), saved.left(200).toPercentEncoding(" ;[").constData());
+        QVERIFY(saved.contains("Zeile 999 ") && !saved.contains("Zeile 0 "));
+
+        SessionModel again;                                              // der nächste Start liest sie und speichert wieder
+        const int back2 = again.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+        again.loadHistoryFor(back2, 962);
+        QCOMPARE(again.restoreReport(3, true).value("historyUnread").toInt(), 0);
+        QTRY_VERIFY(!again.sessions().at(back2)->hasPendingHistory());
+        const VtScreen *shown = again.sessions().at(back2)->screen();
+        const QByteArray text = shown->serializeAnsi();
+        QVERIFY(text.contains("Zeile 999 "));
+        const qsizetype first = text.indexOf("Zeile ");                  // die erste ist ganz, rot und noch ein Link
+        QVERIFY2(first > 0 && text.left(first).contains("\x1b[0;38;2;") && text.left(first).contains("https://example.org/ziel"), text.left(300).toPercentEncoding(" ;[").constData());
+        QVERIFY(text.mid(first, 60).contains("ä" + QByteArray(40, 'x')));
+        m.pruneHistoryExcept({});
+    }
+
+    void newestOfCutsWhereItMay()
+    {
+        const auto cut = [](const QByteArray &d, qsizetype most) { return historydump::newestOf(d, most); };
+        QCOMPARE(cut("a\r\nb\r\n", 6), QByteArray("a\r\nb\r\n"));               // genau so viel: unverändert
+        const QByteArray lines = QByteArray("\x1b[0;1m") + QByteArray("abcdefgh\r\n").repeated(100);
+        const QByteArray left = cut(lines, 200);
+        QVERIFY(left.size() <= 200 && left.startsWith("\x1b[0;1mabcdefgh\r\n") && left.endsWith("abcdefgh\r\n"));
+        const QByteArray one = cut(QByteArray("ä").repeated(500), 201);           // eine Zeile ohne Ende: an ganzen Zeichen
+        QVERIFY(!one.isEmpty() && one.size() <= 201 && one.startsWith("ä"));
+        const QByteArray styled = cut(QByteArray("\x1b[0;1mxx\x1b[0;3myy").repeated(200) + "\r\n", 400);
+        QVERIFY(!styled.isEmpty() && styled.size() <= 400 && styled.startsWith("\x1b[0;"));
+    }
+
+#ifndef Q_OS_WIN
+    // Der Platz reicht nicht: Der alte Verlauf bleibt, und kein Rest liegt herum. Nachgestellt mit einer Grenze für Dateien.
+    void aFailedSaveKeepsTheOld()
+    {
+        QDir().mkpath(m_folder);
+        put(fileOf(961), kOld);
+        SessionModel m;
+        const int row = m.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
+        for (int i = 0; i < 400; ++i) m.sessions().at(row)->screen()->inputWrite("NEUER TEXT " + QByteArray(60, 'x') + "\r\n");
+        const auto before = std::signal(SIGXFSZ, SIG_IGN);
+        rlimit was{};
+        QCOMPARE(getrlimit(RLIMIT_FSIZE, &was), 0);
+        rlimit tight = was;
+        tight.rlim_cur = 4096;
+        QCOMPARE(setrlimit(RLIMIT_FSIZE, &tight), 0);
+        m.saveHistoryFor(row, 961);
+        setrlimit(RLIMIT_FSIZE, &was);
+        std::signal(SIGXFSZ, before);
+        QCOMPARE(bytesOf(fileOf(961)), kOld);
+        QCOMPARE(QDir(m_folder).entryList({QStringLiteral("961*")}, QDir::Files).size(), 1);
+        m.saveHistoryFor(row, 961);                                       // Gegenprobe: mit Platz wird ersetzt
+        QVERIFY(QFileInfo(fileOf(961)).size() > 4096 && !bytesOf(fileOf(961)).contains("ALTER"));
+        m.pruneHistoryExcept({});
+    }
+#endif
 
     // Keine Datei ist kein Lesefehler: Es gibt nichts zu schützen und nichts zu melden.
     void noFileIsNoFault()

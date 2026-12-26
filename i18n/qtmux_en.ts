@@ -1025,103 +1025,108 @@
         <translation>Off: every call goes through. QTmux only records what would have been refused.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="50"/>
-        <location filename="../qml/prefs/CatRechte.qml" line="59"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="51"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="63"/>
         <source>Nicht erkannte Programme</source>
         <translation>Unrecognized programs</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="51"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="54"/>
+        <source>Familien, Projekte und Rollen sind nicht geladen. Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest so lange alles, ändert aber nichts.</source>
+        <translation>Families, projects and roles are not loaded. Until then, a program that QTmux can&apos;t match to a session reads everything but changes nothing.</translation>
+    </message>
+    <message>
+        <location filename="../qml/prefs/CatRechte.qml" line="55"/>
         <source>Gilt nur, solange Rechte durchgesetzt werden.</source>
         <translation>Applies only while permissions are enforced.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="74"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="78"/>
         <source>Nicht geändert: %1</source>
         <translation>Not changed: %1</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="87"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="91"/>
         <source>Abgelehnte Aufrufe</source>
         <translation>Refused calls</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="93"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="97"/>
         <source>Neu lesen</source>
         <translation>Reload</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="109"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="113"/>
         <source>Familien, Projekte und Rollen sind nicht geladen. Agenten dürfen so lange nur lesen, mitgeschrieben wird nichts.</source>
         <translation>Families, projects and roles are not loaded. Until then, agents may only read, and nothing is recorded.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="110"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="114"/>
         <source>Familien, Projekte und Rollen sind nicht geladen. So lange wird nichts abgelehnt und nichts mitgeschrieben.</source>
         <translation>Families, projects and roles are not loaded. Until then, nothing is refused and nothing is recorded.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="111"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="115"/>
         <source>Es gibt noch kein Projekt mit Rollen. Ohne sie wird nichts abgelehnt und nichts mitgeschrieben.</source>
         <translation>There is no project with roles yet. Without them nothing is refused and nothing is recorded.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="114"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="118"/>
         <source>Das Protokoll ist noch leer. Mitgeschrieben wird ab jetzt, was abgelehnt wird.</source>
         <translation>The log is still empty. From now on it records what is refused.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="115"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="119"/>
         <source>Das Protokoll ist noch leer. Mitgeschrieben wird ab jetzt, was abgelehnt worden wäre.</source>
         <translation>The log is still empty. From now on it records what would have been refused.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="117"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="121"/>
         <source>Seit %1.</source>
         <translation>Since %1.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="118"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="122"/>
         <source>Seit %1; weiter reicht das Protokoll nicht zurück.</source>
         <translation>Since %1; the log does not go back any further.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="119"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="123"/>
         <source>In dieser Zeit wäre nichts abgelehnt worden.</source>
         <translation>Nothing would have been refused in this time.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="120"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="124"/>
         <source>Nicht erkannte Programme stehen nicht in der Liste.</source>
         <translation>Unrecognized programs are not in the list.</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="160"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="164"/>
         <source>ohne Rolle</source>
         <translation>no role</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="174"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="178"/>
         <source>wäre %1 abgelehnt worden</source>
         <translation>would have been refused %1</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="175"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="179"/>
         <source>%1 abgelehnt</source>
         <translation>refused %1</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="176"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="180"/>
         <source>zuletzt %1</source>
         <translation>last %1</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="189"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="193"/>
         <source>und 1 weitere Zeile</source>
         <translation>and 1 more row</translation>
     </message>
     <message>
-        <location filename="../qml/prefs/CatRechte.qml" line="189"/>
+        <location filename="../qml/prefs/CatRechte.qml" line="193"/>
         <source>und %1 weitere Zeilen</source>
         <translation>and %1 more rows</translation>
     </message>
@@ -9932,7 +9937,7 @@ Click: stop MCP server · Right-click: settings</translation>
 <context>
     <name>qtmux::SessionModel</name>
     <message>
-        <location filename="../src/viewmodels/SessionModel.cpp" line="710"/>
+        <location filename="../src/viewmodels/SessionModel.cpp" line="712"/>
         <source>Ihnen (Oberfläche)</source>
         <translation>you (user interface)</translation>
     </message>

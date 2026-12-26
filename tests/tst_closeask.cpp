@@ -8,6 +8,7 @@
 #include "UiTestEnv.h"
 #include "UnseenMain.h"
 #include "UpdateQuit.h"
+#include "VtScreen.h"
 #include "Window.h"
 
 #include <QQmlExpression>
@@ -90,6 +91,14 @@ class TestCloseAsk : public QObject {
     }
     QList<int> sidsOfWindow(int row) const { return m_windows->windowAt(row) ? static_cast<qtmux::Window *>(m_windows->windowAt(row))->sessionIds() : QList<int>(); }
     int idOfWindow(int row) const { return static_cast<qtmux::Window *>(m_windows->windowAt(row))->id(); }
+    /// Ein Titel, der bleibt: Was das Programm der Sitzung meldet, gilt sonst danach. ConPTY meldet den ersten irgendwann
+    /// nach dem Start (Lauf 52007106949). Der nachgestellte späte Titel gehört dazu.
+    static void entitle(Session *s, const QString &title)
+    {
+        disconnect(s->screen(), &VtScreen::titleChanged, s, nullptr);
+        s->setTitle(title);
+        s->screen()->inputWrite("\x1b]0;spaet.exe\x07");
+    }
     Session *session(int sid) const { return m_sessions->sessionById(sid); }
     void idle() { for (Session *s : m_sessions->sessions()) s->setPresenceProbeForTest(Foreground::Shell, false); }
     bool asking() const { return m_ask->property("visible").toBool(); }
@@ -724,7 +733,7 @@ private slots:
         const auto tidy = qScopeGuard([&] { store->removeProject(QStringLiteral("p")); });
         worker->setProgramAgent(QStringLiteral("claude"));
         plain->setPresenceProbeForTest(Foreground::Shell, false);
-        plain->setTitle(QStringLiteral("<img src=x>\n") + QChar(0x202e) + QString(500, u'x'));
+        entitle(plain, QStringLiteral("<img src=x>\n") + QChar(0x202e) + QString(500, u'x'));
 
         go(QStringLiteral("tile-x"));
         QVERIFY(opened());
@@ -798,11 +807,11 @@ private slots:
         for (int i = 0; i < ids.size(); ++i) {
             Session *s = session(ids.at(i));
             if (i % 3 == 0) s->setProgramAgent(QStringLiteral("claude"));
-            s->setTitle(names.at(i % 3));
+            entitle(s, names.at(i % 3));
             if (i % 3 == 1) s->setPresenceProbeForTest(Foreground::Shell, false);
         }
         if (least) m_main.win->resize(m_main.win->minimumSize());
-        m_sessions->sessions().first()->setTitle(QStringLiteral("Protokoll"));   // sonst stünde der Pfad des Testprogramms im Bild
+        entitle(m_sessions->sessions().first(), QStringLiteral("Protokoll"));   // sonst stünde der Pfad des Testprogramms im Bild
         QCOMPARE(QVariant(js(QStringLiteral("askCloseWindow(%1)").arg(idOfWindow(1)))).isValid(), false);
         QVERIFY(opened());
         QVERIFY(dialogsSettled(m_ask) && sceneStill(m_main.win));

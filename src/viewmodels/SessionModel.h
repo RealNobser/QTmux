@@ -2,6 +2,7 @@
 
 #include <QAbstractListModel>
 #include <QList>
+#include <QSet>
 #include <QVariantList>
 #include <QVariantMap>
 #include <QElapsedTimer>
@@ -209,16 +210,17 @@ public:
     Q_INVOKABLE QVariantMap sessionConfig(int row) const;
     /// Schreibt den farbgetreuen Scrollback der Session in <historyDir>/<key>.ans.
     /// `key` = paneId (stabil über Neustarts) statt des flüchtigen Save-Index. Tut nichts, wenn
-    /// `loadHistoryFor` diese Datei nicht lesen konnte.
+    /// `loadHistoryFor` diese Datei nicht lesen konnte oder `skipHistoryFor` sie liegen ließ. Schlägt das
+    /// Schreiben fehl, bleibt die alte Datei (QTMUX-239).
     Q_INVOKABLE void saveHistoryFor(int row, int key) const;
     /// Liest <historyDir>/<key>.ans und speist ihn in den Screen ein (vor erster
     /// Backend-Ausgabe aufrufen, damit er als Scrollback nach oben rollt). Auf gesperrte Dateien
     /// wartet es, für alle zusammen höchstens `safefile::kBusyWaitMs`. Lässt sich eine vorhandene
     /// Datei nicht lesen, gleich warum, fasst dieser Lauf sie nicht mehr an (QTMUX-238).
     Q_INVOKABLE void loadHistoryFor(int row, int key);
-    /// Ehrlichkeits-Marker ohne Verlaufs-Dump (RestoreMode::WithoutHistory) —
-    /// Begründung an Session::markRestored.
-    Q_INVOKABLE void markRestored(int row) const;
+    /// Start „ohne Verlauf“ (RestoreMode::WithoutHistory): nur der Ehrlichkeits-Marker (Session::markRestored). Liegt für `key` schon ein
+    /// Verlauf, überschreibt ihn dieser Lauf nicht (QTMUX-239), auch nicht nach dem Umstellen auf „Alles“.
+    Q_INVOKABLE void skipHistoryFor(int row, int key);
 
     /// „Bildschirm leeren" unter Erhalt des Scrollbacks (QTMUX-61). Wirkt direkt auf den
     /// Screen der Session — es wird **nichts** an die Shell geschickt: ein getipptes `clear`
@@ -374,6 +376,8 @@ public:
     static void setDataDirOverride(const QString &dir);
     /// Test-Naht: liest die Verlaufsdateien (leer = `safefile::read`). Vor dem Laden des QML setzen.
     static void setHistoryReaderForTest(const safefile::Reader &reader);
+    /// Test-Naht: Grenze eines Verlaufs für Schreiben und Lesen (0 = `safefile::limits::kHistoryDump`).
+    static void setHistoryLimitForTest(qint64 bytes);
 
     // --- Ruhezustand verhindern (QTMUX-89) ---------------------------------------
     /// Anwender-Schalter, **Vorgabe AUS**. Ist er an, hält QTmux das System wach,
@@ -425,6 +429,7 @@ private:
     QString historyPath(int key) const;
     /// Verlaufsdateien, die dieser Lauf vorfand und nicht lesen konnte: Bereich → Sitzung.
     QHash<int, int> m_historyUnread;
+    QSet<int> m_historySkipped;                    ///< Bereiche, deren Verlauf dieser Start liegen ließ
     int m_historyWaitMs = safefile::kBusyWaitMs;   ///< was vom Warten auf gesperrte noch übrig ist
 
     /// Persistierbare Beschreibung einer Session (Inhalt ist nicht wiederherstellbar).
