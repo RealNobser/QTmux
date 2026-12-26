@@ -1,10 +1,10 @@
 #include <QtTest>
+#include "OwnSettings.h"
 #include "TestSpeaks.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QSettings>
 #include <QStandardPaths>
 
 #include <functional>
@@ -191,9 +191,7 @@ private slots:
     void initTestCase()
     {
         QStandardPaths::setTestModeEnabled(true);
-        QCoreApplication::setOrganizationName(QStringLiteral("QTmux"));
-        QCoreApplication::setApplicationName(QStringLiteral("QTmuxSavedViewTest"));
-        QSettings().clear();
+        QVERIFY(qtmux_test::useOwnSettings(QStringLiteral("savedview")));
     }
 
     void roundTripKeepsEverything()
@@ -250,7 +248,7 @@ private slots:
     }
 
     /// Das Modell kommt aus der Sitzung, die Rolle aus dem Aufbau. Beide an einer Sitzung: Keines verdrängt das andere,
-    /// und woher das Modell stammt, steht nicht in der Sicht.
+    /// und woher das Modell stammt, steht nicht in der Sicht: Zwei Herkünfte ergeben dieselbe Datei.
     void aModelAndARoleTravelTogether()
     {
 #ifdef Q_OS_WIN
@@ -260,6 +258,8 @@ private slots:
         const int row = model.createShellSession(QStringLiteral("/"), QStringLiteral("/bin/sh"));
         QVERIFY(row >= 0);
         const QString name = QStringLiteral("claude-opus-5-6[1m]");
+        const SavedView base = full();
+        QByteArray firstJson;
         for (const AgentModelSource source : {AgentModelSource::Chosen, AgentModelSource::Switched}) {
             model.setAgentModel(row, name, source);
             const QVariantMap config = model.sessionConfig(row);
@@ -267,7 +267,7 @@ private slots:
             const auto fromSession = sessionFromConfig(config);
             QVERIFY(fromSession);
 
-            SavedView v = full();
+            SavedView v = base;
             SessionEntry &e = v.windows.first().sessions.first();
             const SessionEntry member = e;
             e = *fromSession;
@@ -279,6 +279,8 @@ private slots:
             const Result w = toJson(v, &json);
             QVERIFY2(w.ok(), qPrintable(w.message));
             QCOMPARE(w.cleaned, 0);
+            if (firstJson.isEmpty()) firstJson = json;
+            QCOMPARE(json, firstJson);
             SavedView back;
             const Result r = fromJson(json, &back);
             QVERIFY2(r.ok(), qPrintable(r.message));
