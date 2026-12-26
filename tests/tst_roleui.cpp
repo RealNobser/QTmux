@@ -4975,7 +4975,7 @@ private slots:
         QVERIFY2(openOverview(rig, h == 360 ? 700 : 1280, h), qPrintable(m_why));
         QQuickItem *area = rig.item("canvas");
         QVERIFY(sceneStill(rig.win));
-        QVERIFY2(mostOf(area) > 600, "Positivkontrolle: es gibt genug zu rollen");
+        QVERIFY2(mostOf(area) > 600, qPrintable(QStringLiteral("Positivkontrolle, genug zu rollen: %1 (Inhalt %2, Fläche %3)").arg(mostOf(area)).arg(area->property("contentHeight").toReal()).arg(area->height())));
         area->setProperty("contentY", mostOf(area) - 120);
         QVERIFY(sceneStill(rig.win));
         const auto cards = all(area, "card-");
@@ -5281,7 +5281,7 @@ Window { id: w; width: 200; height: 200; visible: true
         QTest::addColumn<int>("h");
         QTest::addColumn<bool>("moving");
         QTest::newRow("klein") << 300 << false;
-        QTest::newRow("normal") << 820 << false;
+        QTest::newRow("normal") << 760 << false;
         QTest::newRow("klein, im Schwung") << 300 << true;
     }
     void waitingPanelStaysWhereItIsScrolled()
@@ -5294,21 +5294,24 @@ Window { id: w; width: 200; height: 200; visible: true
         qtmux::TaskBookStore book(rig.dir.filePath(qtmux::TaskBookStore::fileName()));
         buildMany(rig, book);
         qtmux::taskbook::TaskRef last;
+        // Zwei Prüfungen je Projekt: Mit jeder Schrift bleibt unter dem Bild genug zu rollen.
         for (int i = 6; i < 12; ++i) {
-            last = give(rig, book, 3 * i + 1, 3 * i + 2, QStringLiteral("Auftrag %1").arg(i));
-            QVERIFY(startTask(rig, book, 3 * i + 2, last, true));
+            for (int to : {2, 3}) {
+                last = give(rig, book, 3 * i + 1, 3 * i + to, QStringLiteral("Auftrag %1").arg(i));
+                QVERIFY(startTask(rig, book, 3 * i + to, last, true));
+            }
         }
         for (int i = 0; i < 6; ++i) QVERIFY(rig.view.assign(uid(3 * i + 1), "none", {}, {}).isEmpty());   // unbesetzte Stellen
         QVERIFY2(openOverview(rig, 1280, h), qPrintable(m_why));
         QQuickItem *area = panelArea(rig);
         QVERIFY(area);
         QVERIFY(sceneStill(rig.win));
-        QVERIFY2(mostOf(area) > 300, "Positivkontrolle: es gibt genug zu rollen");
+        QVERIFY2(mostOf(area) > 300, qPrintable(QStringLiteral("Positivkontrolle, genug zu rollen: %1 (Inhalt %2, Fläche %3)").arg(mostOf(area)).arg(area->property("contentHeight").toReal()).arg(area->height())));
         area->setProperty("contentY", mostOf(area) - 40);
         QVERIFY(sceneStill(rig.win));
         const auto entries = all(area, "waiting-");
         const auto reviews = all(area, "pendingReview-");
-        QCOMPARE(reviews.size(), 6);
+        QCOMPARE(reviews.size(), 12);
         QVERIFY(entries.size() >= 6);
         if (moving) {
             area->setProperty("contentY", mostOf(area) / 2);
@@ -5378,7 +5381,7 @@ Window { id: w; width: 200; height: 200; visible: true
         QCOMPARE(yOf(area) > y2 + 5, above);
         // Ein Auftrag fällt weg: Die übrigen Prüfungen bleiben dieselben Objekte.
         QVERIFY(book.apply(rig.store.hierarchy(), qtmux::roleaccess::Caller::session(uid(34)), last, qtmux::taskbook::Op::Withdraw, {}).ok);
-        QTRY_COMPARE(all(area, "pendingReview-").size(), 5);
+        QTRY_COMPARE(all(area, "pendingReview-").size(), 11);
         QTRY_COMPARE(std::count(reviews.cbegin(), reviews.cend(), nullptr), 1);
         QVERIFY2(sceneStill(rig.win) && std::count(reviews.cbegin(), reviews.cend(), nullptr) == 1, "auch eine andere Prüfung wurde neu gebaut");
         // Ein offener Dialog hält die Übersicht an, das Seitenfeld nicht: Es hält seine Stelle selbst.
