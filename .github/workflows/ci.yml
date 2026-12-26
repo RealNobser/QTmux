@@ -200,6 +200,8 @@ jobs:
       # der Prozesse liest (realChildFindsItsParent); „Passed“ allein nennt die gelaufenen Fälle nicht.
       # test_overviewmain läuft nur in den Teilen: Er brauchte hier 94 der 237 s (Lauf 51295050602, Grenze
       # 270) und lief danach ohnehin noch einmal. Was er auslässt, druckt sein Teil auch bei Erfolg.
+      # test_roleui_third läuft aus demselben Grund nur in den Teilen (geschätzt 76 s); sein Bericht wird dort
+      # ebenso gesichert.
       - name: Rollen-Tests laut (Windows)
         id: role_tests
         if: matrix.host == 'windows'

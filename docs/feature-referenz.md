@@ -979,7 +979,10 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     Schalter des Agenten enden: bei `--`, `|`, `;`, `&` und Zeilenumbruch. Eine Umleitung (`2>&1`, `> datei`) beendet
     das Kommando nicht und ist nie ein Wert. Ein maskierter Operator (`a\&b`) und ein eingesetztes Kommando
     (`$(git diff | head)`) gehören zu ihrem Wort. Grenze: Ein Windows-Pfad auf `\` mit einem einzelnen Operator ohne
-    Leerzeichen dahinter (`C:\x\| more`) wird wie in einer Unix-Shell gelesen, das Kommando endet dort also nicht. Ein Prompttext bleibt Zeichen für Zeichen, ebenso alles hinter dem Ende.
+    Leerzeichen dahinter (`C:\x\| more`) wird wie in einer Unix-Shell gelesen, das Kommando endet dort also nicht.
+    Zwei seltene Grenzen mehr: Ein maskiertes `` \` `` oder `\$(` in doppelten Anführungszeichen gilt als Beginn eines eingesetzten
+    Kommandos; das wirkt nur, wenn dessen Ende erst in einem späteren Wort steht (``claude "a\`b" --resume <Kennung> "c\`d"``), dann bleibt die
+    alte Auswahl stehen. Und `${X:-a|b}` ohne Anführungszeichen endet am `|`; eine Auswahl dahinter bleibt stehen. Ein Prompttext bleibt Zeichen für Zeichen, ebenso alles hinter dem Ende.
     Trägt eine gespeicherte Zeile den Rest schon (`claude "<Kennung>"`), nimmt `withoutLeftOverRef` ihn beim
     Wiederherstellen heraus, nur bei genau der Kennung derselben Sitzung. `resumeCommand` bereinigt zuerst und fügt dann die
     Vorlage des Modus ein. Vorher traf ein getipptes `--continue` auf die Vorlage `--resume
