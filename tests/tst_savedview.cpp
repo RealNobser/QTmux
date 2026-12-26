@@ -249,6 +249,50 @@ private slots:
         QVERIFY(!sessionFromConfig({{QStringLiteral("type"), 9}}));
     }
 
+    /// Das Modell kommt aus der Sitzung, die Rolle aus dem Aufbau. Beide an einer Sitzung: Keines verdrängt das andere,
+    /// und woher das Modell stammt, steht nicht in der Sicht.
+    void aModelAndARoleTravelTogether()
+    {
+#ifdef Q_OS_WIN
+        QSKIP("Braucht eine Shell; die Felder sind auf jeder Plattform dieselben.");
+#else
+        SessionModel model;
+        const int row = model.createShellSession(QStringLiteral("/"), QStringLiteral("/bin/sh"));
+        QVERIFY(row >= 0);
+        const QString name = QStringLiteral("claude-opus-5-6[1m]");
+        for (const AgentModelSource source : {AgentModelSource::Chosen, AgentModelSource::Switched}) {
+            model.setAgentModel(row, name, source);
+            const QVariantMap config = model.sessionConfig(row);
+            QCOMPARE(config.value(QStringLiteral("agentModel")).toString(), name);
+            const auto fromSession = sessionFromConfig(config);
+            QVERIFY(fromSession);
+
+            SavedView v = full();
+            SessionEntry &e = v.windows.first().sessions.first();
+            const SessionEntry member = e;
+            e = *fromSession;
+            e.node = member.node;
+            e.role = hierarchy::Role::Worker;
+            const SessionEntry saved = e;
+
+            QByteArray json;
+            const Result w = toJson(v, &json);
+            QVERIFY2(w.ok(), qPrintable(w.message));
+            QCOMPARE(w.cleaned, 0);
+            SavedView back;
+            const Result r = fromJson(json, &back);
+            QVERIFY2(r.ok(), qPrintable(r.message));
+            QCOMPARE(r.cleaned, 0);
+            const SessionEntry &restored = back.windows.first().sessions.first();
+            QCOMPARE(restored.agentModel, name);
+            QCOMPARE(int(restored.role), int(hierarchy::Role::Worker));
+            QVERIFY(restored.node == member.node);
+            QVERIFY(restored == saved);
+            QCOMPARE(sessionToConfig(restored), config);
+        }
+#endif
+    }
+
     void refusesWhatIsNoView_data()
     {
         QTest::addColumn<QByteArray>("json");
