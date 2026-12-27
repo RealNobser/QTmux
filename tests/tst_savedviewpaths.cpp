@@ -236,6 +236,26 @@ private slots:
         QVERIFY(r.untouched.isEmpty());
     }
 
+    /// Die Regeln werden einmal zerlegt, nicht je Pfad. Verglichen mit dem Weg, der es je Pfad tut, nicht mit der Uhr.
+    void aReplacerReadsTheRulesOnce()
+    {
+        const QString steps = QStringLiteral("/a").repeated(2000);
+        QList<FolderRule> rules;
+        for (int i = 0; i < 100; ++i) rules << FolderRule{QStringLiteral("/q%1").arg(i, 3, 10, QLatin1Char('0')) + steps, QStringLiteral("/neu")};
+        const QString path = QStringLiteral("/anders/a");
+        constexpr int kPaths = 20;
+        QElapsedTimer t;
+        t.start();
+        for (int i = 0; i < kPaths; ++i) QCOMPARE(replacedFolder(path, rules), std::optional<QString>(path));
+        const qint64 each = t.nsecsElapsed();
+        t.restart();
+        const auto replaced = folderReplacer(rules);
+        for (int i = 0; i < kPaths; ++i) QCOMPARE(replaced(path), std::optional<QString>(path));
+        const qint64 once = t.nsecsElapsed();
+        qInfo("je Pfad %.1f ms, einmal %.1f ms", double(each) / 1e6, double(once) / 1e6);
+        QVERIFY(once < each / 4);
+    }
+
     void netPathsAreReplacedWithoutAsking()
     {
         const FolderReplacement r = replaceFolders(viewOf({"//server/teil/a"}), {{"//server/teil", "/mnt"}});

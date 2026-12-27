@@ -796,6 +796,7 @@ private slots:
         v.structure = there;
         openRestore(import(v));
         if (QTest::currentTestFailed()) return;
+        QVERIFY(part(m_restore, "viewConfirm")->isEnabled());   // nicht gewählt: Es muss nicht ganz dastehen
         click(m_restore, "viewSetupCheck");
         if (QTest::currentTestFailed()) return;
         QVERIFY(part(m_restore, "viewLinesMore"));
@@ -815,6 +816,29 @@ private slots:
         QVERIFY(!part(m_restore, "viewReportCounts"));
         QCOMPARE(m_main->win->property("pasteWarnMultiline").toBool(), warns);
         QVERIFY(!hs()->hierarchy().project(p.id));
+    }
+
+    // Was nicht gewählt ist, hält nicht auf: weder ein langer Eintrag noch einer, der noch gar nicht in der Liste steht.
+    void whatIsNotChosenNeedNotBeShown()
+    {
+        freshProfile();
+        if (QTest::currentTestFailed()) return;
+        hierarchy::Hierarchy there;
+        for (int i = 0; i < 40; ++i) {
+            hierarchy::Project p = project(QStringLiteral("p%1").arg(i), QStringLiteral("Projekt %1").arg(i), path(QStringLiteral("p%1").arg(i)));
+            for (int k = 0; k < 60; ++k) p.dirs << hierarchy::ProjectDir{path(QStringLiteral("p%1-%2").arg(i).arg(k)), {}};
+            QVERIFY(there.upsertProject(p));
+        }
+        SavedView v = foreignView({shell(m_dir.path())});
+        v.structure = there;
+        openRestore(import(v));
+        if (QTest::currentTestFailed()) return;
+        QVERIFY(sceneStill(m_main->win));
+        const auto shown = parts(m_restore, "viewSetupItem").size();
+        QVERIFY2(shown > 0 && shown < 40, qPrintable(QString::number(shown)));
+        click(m_restore, "viewConfirm");
+        if (QTest::currentTestFailed()) return;
+        QVERIFY(part(m_restore, "viewConfirm")->property("checked").toBool() && part(m_restore, "viewRestoreNow")->isEnabled());
     }
 
     // Der erste Aufbau setzt durch, gleich was in der Datei steht (Owner, QTMUX-213).
@@ -1119,6 +1143,8 @@ private slots:
     // Die Geduldsgrenze zählt die ganze Rechnung: Hier fragt niemand die Platte, die Pfade sind vom anderen System.
     void thePatienceCoversTheWholeCalculation()
     {
+        freshProfile();
+        if (QTest::currentTestFailed()) return;
         const auto restore = qScopeGuard([was = viewtravel::Folders::s_patienceMs] { viewtravel::Folders::s_patienceMs = was; });
         SavedView v = foreignView({shell(m_dir.path())});
         const SessionEntry sample = v.windows[0].sessions[0];
@@ -1148,8 +1174,6 @@ private slots:
         QVERIFY(!own.gaveUp);
 
         // In der Vorschau: Die Sicht lässt sich nicht wiederherstellen, und der Satz sagt, warum.
-        freshProfile();
-        if (QTest::currentTestFailed()) return;
         const QString id = import(foreignView({shell(m_dir.path())}));
         viewtravel::Folders::s_patienceMs = -1;
         const QVariantMap p = m_views->preview(id, true);
