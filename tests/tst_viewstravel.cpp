@@ -59,7 +59,9 @@ hierarchy::Project project(const QString &id, const QString &name, const QString
 QVariantMap choiceOf(const QStringList &families, const QStringList &projects) { return {{"families", families}, {"projects", projects}}; }
 }  // namespace
 
-constexpr int kShellMs = 20000;   // so lange darf eine Shell auf einem ausgelasteten Rechner brauchen
+// So lange darf eine Shell auf einem ausgelasteten Rechner brauchen. Ein QTRY, das scheitert, wartet dreimal so lange: Das muss
+// unter der Frist je Testfunktion bleiben (TestSpeaks.h, 60 s), sonst endet das Programm, bevor es sagt, was fehlte.
+constexpr int kShellMs = 15000;
 
 class TestViewsTravel : public QObject {
     Q_OBJECT
@@ -116,6 +118,8 @@ class TestViewsTravel : public QObject {
     }
     /// Schirm ohne Leerraum: Je nach Schrift bricht er eine Zeile woanders um.
     static QString flat(const Session *s) { return s->screen()->screenText().simplified().remove(u' '); }
+    /// Dasselbe mit dem, was darüber liegt: Unter ConPTY steht ein wiederhergestellter Verlauf nur dort.
+    static QString flatAll(const Session *s) { return (s->screen()->scrollbackText() + s->screen()->screenText()).simplified().remove(u' '); }
     QString stampOf(const QString &id) const
     {
         for (const ViewInfo &i : store().list().views) if (i.id == id) return i.stamp;
@@ -278,7 +282,7 @@ private slots:
 
         // Der Ordner.
         QCOMPARE(parts(m_restore, "viewMissing").size(), 1);
-        QCOMPARE(texts(m_restore, "viewRuleFrom"), QStringList{oldHome + "/laden"});
+        QCOMPARE(texts(m_restore, "viewRuleFrom"), QStringList{QDir::toNativeSeparators(oldHome + "/laden")});
         part(m_restore, "viewRuleFrom")->setProperty("text", oldHome);
         part(m_restore, "viewRuleTo")->setProperty("text", newHome);
         click(m_restore, "viewRuleApply");
@@ -560,11 +564,11 @@ private slots:
         QVERIFY(run(id, {}).value("done").toBool());
         Session *made = byUid(s.uid);
         QVERIFY(made);
-        QTRY_VERIFY_WITH_TIMEOUT(flat(made).contains(QStringLiteral("vorherrot")), kShellMs);
+        QTRY_VERIFY2_WITH_TIMEOUT(flatAll(made).contains(QStringLiteral("vorherrot")), qPrintable(flatAll(made)), kShellMs);
         QTRY_VERIFY2_WITH_TIMEOUT(flat(made).contains(QStringLiteral("--x'<imgsrc=")), qPrintable(made->screen()->screenText()), kShellMs);
         QTest::qWait(300);
-        QVERIFY2(!flat(made).contains(QStringLiteral("[?")) && !flat(made).contains(QRegularExpression(QStringLiteral("\\d+;\\d+R"))),
-                 qPrintable(made->screen()->screenText()));
+        QVERIFY2(!flatAll(made).contains(QStringLiteral("[?")) && !flatAll(made).contains(QRegularExpression(QStringLiteral("\\d+;\\d+R"))),
+                 qPrintable(flatAll(made)));
         QVERIFY(made->title() != u"Titel");
     }
 
@@ -1158,7 +1162,7 @@ private slots:
         viewtravel::Folders::s_patienceMs = 60000;
         QCOMPARE(patient.missing(v).groups.size(), 500);
         QVERIFY(!patient.gaveUp);
-        viewtravel::Folders::s_patienceMs = 5;
+        viewtravel::Folders::s_patienceMs = 1;
         viewtravel::Folders outside;
         outside.limited = true;
         QVERIFY(outside.missing(v).groups.size() < 500);
@@ -1167,7 +1171,8 @@ private slots:
         viewtravel::Folders often;
         often.limited = true;
         viewtravel::Folders::s_patienceMs = 100;
-        for (int i = 0; i < 200000 && !often.gaveUp; ++i) often.exists(m_dir.path());
+        QElapsedTimer waited;                          // nach Zeit, nicht nach Zahl: Wie schnell der Rechner ist, zählt hier nicht
+        for (waited.start(); !often.gaveUp && waited.elapsed() < 20000;) often.exists(m_dir.path());
         QVERIFY(often.gaveUp);
         viewtravel::Folders own;                       // eine eigene Sicht hat keine Grenze
         QCOMPARE(own.missing(v).groups.size(), 500);

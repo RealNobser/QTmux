@@ -31,7 +31,7 @@ void itemsNamed(QQuickItem *root, const QString &name, QList<QQuickItem *> *out)
     if (root->objectName() == name && root->isVisible()) *out << root;
     for (QQuickItem *c : root->childItems()) itemsNamed(c, name, out);
 }
-constexpr int kShellMs = 20000;   // so lange darf eine Shell auf einem ausgelasteten Rechner brauchen
+constexpr int kShellMs = 15000;   // eine Shell auf einem ausgelasteten Rechner; dreimal so lange (QTRY) bleibt unter der Frist je Testfunktion
 const QString kRef = QStringLiteral("11111111-2222-4333-8444-555555555555");
 }  // namespace
 
