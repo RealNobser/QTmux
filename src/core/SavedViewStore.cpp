@@ -90,10 +90,10 @@ ViewList SavedViewStore::list() const
     return out;
 }
 
-StoreResult SavedViewStore::load(const QString &id, SavedView *out) const
+StoreResult SavedViewStore::load(const QString &id, SavedView *out, QString *stamp) const
 {
     if (!isId(id)) return failure(E::BadName, QCoreApplication::translate("qtmux::savedview", "Die Kennung der Sicht ist ungültig."));
-    return read(fileNameFor(id), out);
+    return read(fileNameFor(id), out, nullptr, stamp);
 }
 
 StoreResult SavedViewStore::save(const SavedView &view, const QString &stamp) const

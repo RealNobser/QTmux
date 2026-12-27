@@ -27,6 +27,10 @@ using hierarchy::NodeKind;
 using hierarchy::ReleaseRule;
 using hierarchy::Role;
 
+#ifdef Q_OS_UNIX
+#include <sys/resource.h>
+#endif
+
 namespace {
 void itemsNamed(QQuickItem *root, const QString &name, QList<QQuickItem *> *out)
 {
@@ -564,10 +568,31 @@ private slots:
         QVERIFY(made->title() != u"Titel");
     }
 
+    /// Höchster Speicher dieses Prozesses bisher; 0, wo wir ihn nicht messen.
+    static qint64 peakMegabytes()
+    {
+#ifdef Q_OS_UNIX
+        rusage u{};
+        getrusage(RUSAGE_SELF, &u);
+#ifdef Q_OS_MACOS
+        return u.ru_maxrss / (1024 * 1024);
+#else
+        return u.ru_maxrss / 1024;
+#endif
+#else
+        return 0;
+#endif
+    }
+
     // Prüfkriterium 4 und Punkt 8: Höchstzahlen halten die Oberfläche nicht an.
     void largestFile_data()
     {
         QTest::addColumn<int>("kind");
+        // Zuerst, denn die Spitze des Speichers gilt für den ganzen Prozess.
+        QTest::addRow("tiefe Ordner, jeder woanders") << 4;
+        QTest::addRow("tiefe Ordner unter einem vorhandenen") << 5;
+        QTest::addRow("tiefe Ordner, langer gemeinsamer Anfang") << 6;
+        QTest::addRow("tiefe Verzeichnisse von Projekten") << 7;
         QTest::addRow("Startzeilen voller $(") << 0;
         QTest::addRow("fehlende Ordner") << 1;
         QTest::addRow("Projekte") << 2;
@@ -576,14 +601,25 @@ private slots:
     void largestFile()
     {
         QFETCH(int, kind);
+        // Gemessen wird die ganze Rechnung; die Grenze selbst prüft `thePatienceCoversTheWholeCalculation`.
+        const auto restore = qScopeGuard([was = viewtravel::Folders::s_patienceMs] { viewtravel::Folders::s_patienceMs = was; });
+        viewtravel::Folders::s_patienceMs = 60000;
         freshProfile();
         if (QTest::currentTestFailed()) return;
         SavedView v = foreignView({shell(m_dir.path())});
         const SessionEntry sample = v.windows[0].sessions[0];
         hierarchy::Hierarchy there;
-        if (kind < 2) {
+        // 4096 Zeichen, gut 2000 Ordner ineinander.
+        const auto deep = [&](int n) {
+            const QString name = QStringLiteral("q%1").arg(n, 4, 10, QLatin1Char('0')), steps = QStringLiteral("/a").repeated(limits::kMaxPath / 2);
+            if (kind == 5) return (m_dir.filePath(name) + steps).left(limits::kMaxPath - 1);
+            if (kind == 6) return (u"/q" + steps).left(limits::kMaxPath - 8) + u'/' + name;
+            return (u'/' + name + steps).left(limits::kMaxPath - 1);
+        };
+        const int most = qEnvironmentVariableIntValue("QTMUX_TEST_DEEP") > 0 ? qEnvironmentVariableIntValue("QTMUX_TEST_DEEP") : limits::kMaxSessions;
+        if (kind < 2 || kind == 4 || kind == 5 || kind == 6) {
             v.windows.clear();
-            for (int w = 0; w < (kind == 0 ? 64 : limits::kMaxSessions / 4); ++w) {
+            for (int w = 0; w < (kind == 0 ? 64 : most / 4); ++w) {
                 SavedWindow sw;
                 sw.layout = Layout();
                 for (int k = 0; k < 4; ++k) {
@@ -593,6 +629,8 @@ private slots:
                     if (kind == 0) {
                         s.agentId = QStringLiteral("claude");
                         s.agentCommand = QStringLiteral("claude %1 ").arg(n) + QStringLiteral("$(").repeated(4000);
+                    } else if (kind > 3) {
+                        s.workingDir = deep(n);
                     } else {
                         s.workingDir = m_dir.filePath(QStringLiteral("fehlt-%1/ordner")).arg(n);
                     }
@@ -601,6 +639,14 @@ private slots:
                 }
                 v.windows << sw;
             }
+        } else if (kind == 7) {
+            for (int i = 0; i < 3; ++i) {      // mehr nimmt der Aufbau nicht auf (4 MB)
+                hierarchy::Project p = project(QStringLiteral("p%1").arg(i), QStringLiteral("Projekt %1").arg(i), deep(1000 * i));
+                for (int k = 1; k < std::min(most / 4, hierarchy::limits::kMaxDirsPerProject); ++k) p.dirs << hierarchy::ProjectDir{deep(1000 * i + k), {}};
+                QString why;
+                QVERIFY2(there.upsertProject(p, &why), qPrintable(why));
+            }
+            v.structure = there;
         } else if (kind == 2) {
             for (int i = 0; i < 300; ++i) {
                 hierarchy::Project p = project(QStringLiteral("p%1").arg(i), QStringLiteral("Projekt %1").arg(i), QStringLiteral("/home/fehlt/%1").arg(i));
@@ -630,8 +676,15 @@ private slots:
         const QString id = import(v);
         QVERIFY(!id.isEmpty());
         const qint64 reading = t.restart();
+        const qint64 before = peakMegabytes();
         const QVariantMap p = m_views->preview(id, true);
-        const qint64 planning = t.restart();
+        const qint64 planning = t.restart(), more = peakMegabytes() - before;
+        qInfo("Vorschau %lld ms, Spitze des Speichers +%lld MB", planning, more);
+        QVERIFY2(more < 300, qPrintable(QString::number(more)));
+        if (kind > 3) {
+            QVERIFY2(p.value("ok").toBool(), qPrintable(p.value("message").toString()));
+            QCOMPARE(p.value("impossible").toInt(), kind < 7 ? most : 0);
+        }
         openRestore(id);
         if (QTest::currentTestFailed()) return;
         QVERIFY(sceneStill(m_main->win));
@@ -998,6 +1051,237 @@ private slots:
         QVERIFY(QFileInfo(u'/' + m_dir.path()).isDir());
         QVERIFY(!folders.exists(u'/' + m_dir.path()));
 #endif
+    }
+
+#ifndef Q_OS_WIN
+    // Jeden Ordner einmal, von oben nach unten und nicht weiter als bis zum ersten, der fehlt.
+    void foldersAreAskedFromTheTop()
+    {
+        const QString deep = QStringLiteral("/a").repeated(2000);
+        viewtravel::Folders folders;
+        QVERIFY(!folders.exists(QStringLiteral("/fehlt-hier") + deep));
+        QCOMPARE(folders.asked, 2);                                          // `/` und der erste
+        QVERIFY(!folders.exists(QStringLiteral("/fehlt-hier/b") + deep));
+        QCOMPARE(folders.normalized(QStringLiteral("/fehlt-hier") + deep), QStringLiteral("/fehlt-hier") + deep);
+        QCOMPARE(folders.asked, 2);
+
+        QVERIFY(QDir().mkpath(path(QStringLiteral("gang/da"))));
+        QVERIFY(folders.exists(path(QStringLiteral("gang/da"))));
+        const int before = folders.asked;
+        QCOMPARE(folders.normalized(path(QStringLiteral("gang/weg/x"))), QFileInfo(path(QStringLiteral("gang"))).canonicalFilePath() + QStringLiteral("/weg/x"));
+        QCOMPARE(folders.asked, before + 1);
+        // Hinter einer Verknüpfung führt `..` woandershin, als der Text sagt.
+        QVERIFY(QDir().mkpath(path(QStringLiteral("fern/tief"))));
+        QVERIFY(QFile::link(path(QStringLiteral("fern/tief")), path(QStringLiteral("gang/link"))));
+        QVERIFY(!folders.exists(path(QStringLiteral("gang/link/../da"))));
+        QVERIFY(folders.exists(path(QStringLiteral("gang/link/../tief"))) == false);   // als Text fehlt `gang/tief`
+
+        // Von außen fragt niemand nach `/net/…`, auch nicht unterwegs.
+        viewtravel::Folders outside;
+        outside.limited = true;
+        QVERIFY(!outside.exists(QStringLiteral("/net/rechner/a")) && !outside.exists(QStringLiteral("/net/rechner/../../tmp")));
+        QCOMPARE(outside.normalized(QStringLiteral("/net/rechner/a")), QStringLiteral("/net/rechner/a"));
+        QCOMPARE(outside.asked, 0);
+
+        // Auch nicht über eine Verknüpfung, ob sie dorthin zeigt oder nur zur Wurzel wie `/proc/self/root` unter Linux.
+        QVERIFY(QFile::link(QStringLiteral("/"), path(QStringLiteral("wurzel"))));
+        QVERIFY(QFile::link(path(QStringLiteral("wurzel")), path(QStringLiteral("umweg"))));
+        QVERIFY(QFile::link(QStringLiteral("/net/rechner"), path(QStringLiteral("fremd"))));
+        for (const char *link : {"wurzel", "umweg"}) {
+            QVERIFY(outside.exists(path(QString::fromLatin1(link)) + QStringLiteral("/tmp")));
+            const int asked = outside.asked;
+            QVERIFY(!outside.exists(path(QString::fromLatin1(link)) + QStringLiteral("/net/rechner/a")));
+            QCOMPARE(outside.asked, asked);
+        }
+        const int asked = outside.asked;
+        QVERIFY(!outside.exists(path(QStringLiteral("fremd/a"))));
+        QCOMPARE(outside.asked, asked);
+        // Ein Pfad mit `..` gilt von außen als fehlend; zwei Punkte in einem Namen nicht.
+        QVERIFY(QDir().mkpath(path(QStringLiteral("a..b"))));
+        QVERIFY(outside.exists(path(QStringLiteral("a..b"))) && !outside.exists(path(QStringLiteral("a..b/../a..b"))));
+    }
+
+    // In der Vorschau steht `/net/…` von außen da wie ein Netzpfad: im Wortlaut, nicht als fehlender Ordner.
+    void theAutofsPathIsNamed()
+    {
+        freshProfile();
+        if (QTest::currentTestFailed()) return;
+        const QString there = QStringLiteral("/net/rechner/a");
+        const QVariantMap p = m_views->preview(import(foreignView({shell(there)})), true);
+        QVERIFY(p.value("ok").toBool());
+        QCOMPARE(p.value("impossible").toInt(), 0);
+        QVERIFY(p.value("missing").toList().isEmpty());
+        QStringList named;
+        for (const QVariant &e : p.value("effects").toList()) named << e.toMap().value("text").toString();
+        QVERIFY2(named.contains(there), qPrintable(named.join(u'|')));
+    }
+
+    // Die Geduldsgrenze zählt die ganze Rechnung: Hier fragt niemand die Platte, die Pfade sind vom anderen System.
+    void thePatienceCoversTheWholeCalculation()
+    {
+        const auto restore = qScopeGuard([was = viewtravel::Folders::s_patienceMs] { viewtravel::Folders::s_patienceMs = was; });
+        SavedView v = foreignView({shell(m_dir.path())});
+        const SessionEntry sample = v.windows[0].sessions[0];
+        v.windows[0].sessions.clear();
+        for (int i = 0; i < 500; ++i) {
+            v.windows[0].sessions << sample;
+            v.windows[0].sessions.last().workingDir = QStringLiteral("C:\\q%1").arg(i) + QStringLiteral("\\a").repeated(2000);
+        }
+        viewtravel::Folders patient;
+        patient.limited = true;
+        viewtravel::Folders::s_patienceMs = 60000;
+        QCOMPARE(patient.missing(v).groups.size(), 500);
+        QVERIFY(!patient.gaveUp);
+        viewtravel::Folders::s_patienceMs = 5;
+        viewtravel::Folders outside;
+        outside.limited = true;
+        QVERIFY(outside.missing(v).groups.size() < 500);
+        QVERIFY(outside.gaveUp && outside.asked == 0);
+        // Viele kurze Aufrufe zählen zusammen.
+        viewtravel::Folders often;
+        often.limited = true;
+        viewtravel::Folders::s_patienceMs = 100;
+        for (int i = 0; i < 200000 && !often.gaveUp; ++i) often.exists(m_dir.path());
+        QVERIFY(often.gaveUp);
+        viewtravel::Folders own;                       // eine eigene Sicht hat keine Grenze
+        QCOMPARE(own.missing(v).groups.size(), 500);
+        QVERIFY(!own.gaveUp);
+
+        // In der Vorschau: Die Sicht lässt sich nicht wiederherstellen, und der Satz sagt, warum.
+        freshProfile();
+        if (QTest::currentTestFailed()) return;
+        const QString id = import(foreignView({shell(m_dir.path())}));
+        viewtravel::Folders::s_patienceMs = -1;
+        const QVariantMap p = m_views->preview(id, true);
+        QVERIFY(!p.value("ok").toBool());
+        QVERIFY2(p.value("message").toString().contains(QStringLiteral("so viele Ordner")), qPrintable(p.value("message").toString()));
+    }
+#endif
+
+    // Eine Ordnerregel macht ein gewähltes Projekt gleich: Der Eintrag verschwindet, und der Dialog bleibt bedienbar.
+    void aRuleTakesAnUnreadItemAway()
+    {
+        freshProfile();
+        if (QTest::currentTestFailed()) return;
+        const QString here = path(QStringLiteral("neuheim"));
+        hierarchy::Project mine = project(QStringLiteral("a"), QStringLiteral("Eins"), here + QStringLiteral("/b0"));
+        hierarchy::Project theirs = project(QStringLiteral("a"), QStringLiteral("Eins"), QStringLiteral("/home/fehlt/b0"));
+        for (int i = 0; i < 30; ++i) {
+            const QString name = QStringLiteral("/b%1").arg(i);
+            QVERIFY(QDir().mkpath(here + name));
+            if (i == 0) continue;
+            mine.dirs << hierarchy::ProjectDir{here + name, {}};
+            theirs.dirs << hierarchy::ProjectDir{QStringLiteral("/home/fehlt") + name, {}};
+        }
+        QVERIFY(hs()->upsertProject(mine));
+        SavedView v = foreignView({shell(m_dir.path())});
+        hierarchy::Hierarchy there;
+        QVERIFY(there.upsertProject(theirs));
+        v.structure = there;
+        openRestore(import(v));
+        if (QTest::currentTestFailed()) return;
+        click(m_restore, "viewSetupCheck");
+        QVERIFY(part(m_restore, "viewLinesMore"));
+        QVERIFY(!part(m_restore, "viewConfirm")->isEnabled());
+        js(QStringLiteral("viewRestoreDialog.setRule('/home/fehlt', '%1')").arg(here));
+        QVERIFY(sceneStill(m_main->win));
+        QCOMPARE(parts(m_restore, "viewSetupItem").size(), 0);
+        QVERIFY(part(m_restore, "viewConfirm")->isEnabled());
+
+        // Ohne die Regel ist es wieder da, noch gewählt und noch nicht ganz gezeigt.
+        js(QStringLiteral("viewRestoreDialog.dropRule('/home/fehlt')"));
+        QVERIFY(sceneStill(m_main->win));
+        QCOMPARE(parts(m_restore, "viewSetupItem").size(), 1);
+        QVERIFY(!part(m_restore, "viewConfirm")->isEnabled());
+    }
+
+    // Verschieben sich die Einträge, zählt weiter der gewählte, auch wenn seine Zeile jetzt woanders steht.
+    void aRuleMovesTheItems()
+    {
+        freshProfile();
+        if (QTest::currentTestFailed()) return;
+        const QString here = path(QStringLiteral("neureihe"));
+        QVERIFY(QDir().mkpath(here + QStringLiteral("/kurz")));
+        QVERIFY(hs()->upsertProject(project(QStringLiteral("a"), QStringLiteral("Kurz"), here + QStringLiteral("/kurz"))));
+        hierarchy::Project big = project(QStringLiteral("b"), QStringLiteral("Lang"), QStringLiteral("/home/lang/b0"));
+        for (int i = 1; i < 60; ++i) big.dirs << hierarchy::ProjectDir{QStringLiteral("/home/lang/b%1").arg(i), {}};
+        SavedView v = foreignView({shell(m_dir.path())});
+        hierarchy::Hierarchy there;
+        QVERIFY(there.upsertProject(project(QStringLiteral("a"), QStringLiteral("Kurz"), QStringLiteral("/home/fehlt/kurz"))));
+        QVERIFY(there.upsertProject(big));
+        v.structure = there;
+        openRestore(import(v));
+        if (QTest::currentTestFailed()) return;
+        QCOMPARE(parts(m_restore, "viewSetupItem").size(), 2);
+        js(QStringLiteral("viewRestoreDialog.choose(viewRestoreDialog.items[1], true)"));
+        js(QStringLiteral("viewRestoreDialog.setRule('/home/fehlt', '%1')").arg(here));
+        QVERIFY(sceneStill(m_main->win));
+        QCOMPARE(parts(m_restore, "viewSetupItem").size(), 1);
+        QVERIFY(part(m_restore, "viewSetupCheck")->property("checked").toBool());
+        QVERIFY(!part(m_restore, "viewConfirm")->isEnabled());
+        for (int i = 0; i < 10 && part(m_restore, "viewLinesMore"); ++i) click(m_restore, "viewLinesMore");
+        QVERIFY(part(m_restore, "viewConfirm")->isEnabled());
+    }
+
+    // Eine Ordnerregel macht ein gewähltes Projekt zum Konflikt: Übernommen würde es nicht, also ist es nicht mehr gewählt.
+    void aRuleMakesAConflict()
+    {
+        freshProfile();
+        if (QTest::currentTestFailed()) return;
+        const QString here = path(QStringLiteral("neukonflikt"));
+        QVERIFY(QDir().mkpath(here + QStringLiteral("/laden")));
+        QVERIFY(hs()->upsertProject(project(QStringLiteral("hier"), QStringLiteral("Hier"), here + QStringLiteral("/laden"))));
+        SavedView v = foreignView({shell(m_dir.path())});
+        hierarchy::Hierarchy there;
+        QVERIFY(there.upsertProject(project(QStringLiteral("a"), QStringLiteral("Eins"), QStringLiteral("/home/fehlt/laden"))));
+        v.structure = there;
+        openRestore(import(v));
+        if (QTest::currentTestFailed()) return;
+        click(m_restore, "viewSetupCheck");
+        QVERIFY(part(m_restore, "viewSetupCheck")->property("checked").toBool());
+        js(QStringLiteral("viewRestoreDialog.setRule('/home/fehlt', '%1')").arg(here));
+        QVERIFY(sceneStill(m_main->win));
+        QVERIFY(part(m_restore, "viewSetupConflict"));
+        QVERIFY(!part(m_restore, "viewSetupCheck")->property("checked").toBool());
+        QCOMPARE(m_restore->property("projects").toStringList(), QStringList());
+    }
+
+    // Bestätigt ist die ganze Datei, auch was darin niemand gewählt hat.
+    void theConfirmationCoversTheWholeFile_data()
+    {
+        QTest::addColumn<bool>("rights");
+        QTest::addRow("Stufe der Rechte") << true;
+        QTest::addRow("nicht gewähltes Projekt") << false;
+    }
+    void theConfirmationCoversTheWholeFile()
+    {
+        QFETCH(bool, rights);
+        freshProfile();
+        if (QTest::currentTestFailed()) return;
+        QVERIFY(hs()->upsertProject(project(QStringLiteral("hier"), QStringLiteral("Hier"), path(QStringLiteral("hier")))));
+        QVERIFY(hs()->saveRights(roleaudit::Mode::Log, roleenforce::UnknownCaller::Read));
+        SavedView v = foreignView({shell(m_dir.path())});
+        v.rights = Rights{roleaudit::Mode::Log, roleenforce::UnknownCaller::Allow};
+        hierarchy::Hierarchy there;
+        QVERIFY(there.upsertProject(project(QStringLiteral("a"), QStringLiteral("Eins"), m_dir.path())));
+        v.structure = there;
+        const QString id = import(v);
+        QVariantMap choice{{"rights", true}};
+        const QVariantMap p = m_views->preview(id, true, choice);
+        QVERIFY(p.value("rights").toMap().value("weaker").toBool());
+        choice.insert("confirmed", p.value("stamp"));
+        SavedView changed;
+        QVERIFY(store().load(id, &changed).ok());
+        if (rights) {
+            changed.rights = Rights{roleaudit::Mode::Off, roleenforce::UnknownCaller::Allow};
+        } else {
+            hierarchy::Hierarchy other;
+            QVERIFY(other.upsertProject(project(QStringLiteral("a"), QStringLiteral("Ganz anders"), m_dir.path())));
+            changed.structure = other;
+        }
+        QVERIFY(store().save(changed).ok());
+        QVERIFY(m_views->restore(id, p.value("stamp").toString(), true, false, {}, choice).contains("changed"));
+        QCOMPARE(hs()->checkMode(), roleaudit::Mode::Log);
     }
 
     // Eine Startzeile, die ihr Gespräch selbst wählt oder es vielleicht tut: Die Vorschau sagt es.

@@ -13,22 +13,46 @@ namespace qtmux {
 
 namespace viewtravel {
 
-/// Fragt nach Ordnern, jeden einmal, und nie unter einem Ordner, den es schon nicht gibt. Nach Netzpfaden und Pfaden vom
-/// anderen System fragt es nie (`mayAskFor`).
+/// Fragt nach Ordnern, jeden einmal, von oben nach unten und nie unter einem Ordner, den es schon nicht gibt. Nach
+/// Netzpfaden und Pfaden vom anderen System fragt es nie (`mayAskFor`).
+///
+/// 🔑 Ein Pfad darf 4096 Zeichen haben, also gut 2000 Ordner. Gemerkt wird je Stufe nur ihr Name, nie der ganze Pfad,
+/// und von einem fehlenden nur die oberste Stufe.
 class Folders {
 public:
     bool exists(const QString &path);
     /// Für den Vergleich von Verzeichnissen (`StructureInput::normalize`).
     QString normalized(const QString &path);
-    /// Von außen: Nach `kPatienceMs` fragt es nicht mehr, und `gaveUp` steht.
+    savedview::MissingFolders missing(const savedview::SavedView &view);
+    /// Nur Pfade, deren Frage diesen Rechner nicht verlässt; von außen auch keine unter `/net/` (`reachesOut`).
+    bool mayAsk(const QString &path) const { return savedview::mayAskFor(path) && !savedview::reachesOut(path, limited); }
+    /// Von außen: Haben die drei Aufrufe oben zusammen `s_patienceMs` gebraucht, fragt es nicht mehr, und `gaveUp` steht.
     bool limited = false;
     bool gaveUp = false;
-    static constexpr int kPatienceMs = 2000;
+    int asked = 0;                  ///< so oft wurde das System gefragt
+    inline static int s_patienceMs = 2000;   ///< Tests stellen sie kürzer
 
 private:
+    /// Misst den äußersten Aufruf, nicht nur die Fragen: Auch das Zerlegen langer Pfade kostet.
+    struct Spending {
+        explicit Spending(Folders *f);
+        ~Spending();
+        Folders *folders;               ///< null = innerer Aufruf
+    };
+    bool spent();
     bool ask(const QString &path);
-    QHash<QString, bool> m_known;
+    /// Ende des obersten fehlenden Ordners in `clean`; -1 = alle da.
+    qsizetype firstMissing(const QString &clean);
+    /// Der Pfad als Text, auch einer mit `..`.
+    static QString cleaned(const QString &path);
+    static qsizetype rootOf(const QString &clean);
+
+    QHash<std::pair<int, QString>, int> m_steps;     ///< Stufe darüber und Name → Stufe; -1 = gibt es nicht
+    int m_stepCount = 0;
+    QHash<int, QString> m_links;                     ///< Stufe → Ziel, wenn sie eine Verknüpfung ist (nur `limited`)
+    QHash<QString, bool> m_roundabout;               ///< Pfade mit `..`: Das System löst sie anders auf als der Text
     QHash<QString, QString> m_normalized;
+    QElapsedTimer m_clock;
     qint64 m_spentNs = 0;
 };
 

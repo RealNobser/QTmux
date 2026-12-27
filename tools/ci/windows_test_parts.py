@@ -33,7 +33,7 @@ SLOW = {
     "test_startlock": 14,           # estimated from macOS
     "test_historykept": 16,         # estimated from macOS
     "test_viewsmain": 24,           # estimated from macOS
-    "test_viewstravel": 34,         # estimated from macOS
+    "test_viewstravel": 43,         # estimated from macOS
     "test_startlock_wide": 10,      # estimated from macOS
     "test_roleui_third": 76,        # these three: estimated from macOS, in three parts since QTMUX-220
     "test_roleui_second": 60,

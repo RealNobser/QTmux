@@ -23,6 +23,10 @@ PathSystem hostSystem();
 /// Darf man nach diesem Pfad hier fragen? Nicht nach einem Netzpfad (schon die Frage spräche den Server an) und nicht
 /// nach einem Pfad vom anderen System: Den läse dieses als relativen oder als etwas auf dem eigenen Laufwerk.
 bool mayAskFor(const QString &path, PathSystem host = hostSystem());
+/// Führt schon die Frage nach diesem Pfad zu einem anderen Rechner? Netzpfade; in einer Sicht von außen (`outside`) auch
+/// alles unter `/net/`: Dort hängt autofs den Rechner ein, dessen Name im Pfad steht.
+/// Rechnet nur mit dem Text; Verknüpfungen löst `viewtravel::Folders` auf.
+bool reachesOut(const QString &path, bool outside);
 
 /// Zum Vergleich: ohne `.`, `..`, doppelte und schließende Trenner, bei Windows klein und mit `/`. Rein aus dem Text.
 QString pathKey(const QString &path);
@@ -39,6 +43,8 @@ QString rulesProblem(const QList<FolderRule> &rules);
 /// ersetzt. Passt keine, kommt der Pfad unverändert zurück; `nullopt`, wenn eine passt, das Ergebnis aber nicht geht
 /// (zu lang, oder ein Name mit `\`, der unter Windows zwei Ordner ergäbe). Setzt geprüfte Regeln voraus.
 std::optional<QString> replacedFolder(const QString &path, const QList<FolderRule> &rules);
+/// Dasselbe für viele Pfade: Die Regeln werden einmal zerlegt.
+std::function<std::optional<QString>(const QString &)> folderReplacer(const QList<FolderRule> &rules);
 
 struct FolderReplacement {
     struct Change {
@@ -75,8 +81,15 @@ struct MissingFolders {
     QList<Group> groups;            ///< in der Reihenfolge der Sicht: erst Sitzungen, dann Projekte
     QStringList notAsked;           ///< Netzpfade
 };
-/// `directoryExists` wird nur für Pfade gerufen, die `mayAskFor` erlaubt; vom anderen System gilt jeder als fehlend.
-MissingFolders missingFolders(const SavedView &view, const std::function<bool(const QString &)> &directoryExists,
-                              PathSystem host = hostSystem());
+/// Womit `missingFolders` fragt.
+struct FolderQuestions {
+    /// Der oberste Ordner des Pfads, den es nicht gibt; leer, wenn alle da sind. Gerufen nur für Pfade, die `mayAskFor`
+    /// erlaubt; vom anderen System gilt jeder als fehlend.
+    std::function<QString(const QString &)> topMissing;
+    std::function<bool()> giveUp;   ///< ja = Suche beenden mit dem, was da ist; leer = nie
+    bool outside = false;           ///< wie bei `reachesOut`
+    PathSystem host = hostSystem();
+};
+MissingFolders missingFolders(const SavedView &view, const FolderQuestions &ask);
 
 }  // namespace qtmux::savedview

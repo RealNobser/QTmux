@@ -34,12 +34,20 @@ AppDialog {
     property var projects: []
     property bool takeRights: false
     property string confirmedStamp: ""
-    property var unread: []               // gewählte Familien und Projekte, die noch nicht ganz dastehen
     property int itemsGiven: 30
     readonly property bool usable: info.ok === true
     readonly property var items: usable ? info.items : []
     readonly property bool anything: usable && (info.create > 0 || (lookCheck.checked && info.look.length > 0) || allowed.length > 0 || info.adopt > 0 || info.takeRights)
-    readonly property bool allShown: effects.complete && unread.length === 0
+    // Gewähltes steht ganz da. Aus dem jetzigen Bestand gerechnet: Eine Ordnerregel nimmt Einträge weg und verschiebt sie.
+    readonly property bool itemsShown: {
+        for (let i = 0; i < items.length; ++i) {
+            if (!chosen(items[i])) continue
+            const row = i < setupRows.count ? setupRows.itemAt(i) : null
+            if (!row || row.unread) return false
+        }
+        return true
+    }
+    readonly property bool allShown: effects.complete && itemsShown
     readonly property bool confirmed: usable && allShown && confirmedStamp === info.stamp
     readonly property bool ready: anything && info.problem.length === 0 && allShown && (!info.mustConfirm || confirmed)
     // „Es läuft ein neues Gespräch“ (2, 3, 8) stimmt nicht, wenn die Startzeile ihr Gespräch selbst wählt (`codex resume --last`).
@@ -55,7 +63,6 @@ AppDialog {
         message = ""
         allowed = []
         rules = []
-        unread = []
         itemsGiven = 30
         agentsCheck.checked = true
         lookCheck.checked = true
@@ -72,7 +79,15 @@ AppDialog {
     }
     function forget() { allowed = []; families = []; projects = []; takeRights = false; confirmedStamp = "" }
     function choice() { return { rules: rules, families: families, projects: projects, rights: takeRights, confirmed: confirmedStamp } }
-    function renew() { info = views.preview(viewId, agentsCheck.checked, choice()) }
+    function renew() {
+        info = views.preview(viewId, agentsCheck.checked, choice())
+        // Was eine Ordnerregel zum Konflikt macht, ist nicht mehr gewählt: Übernommen würde es nicht, und abwählen ließe es sich nicht.
+        const lost = (info.items || []).filter(e => e.match === "conflict" && chosen(e))
+        if (lost.length === 0) return
+        families = families.filter(id => !lost.some(e => e.family && e.id === id))
+        projects = projects.filter(id => !lost.some(e => !e.family && e.id === id))
+        renew()
+    }
     function chosen(e) { return (e.family ? families : projects).indexOf(e.id) >= 0 }
     // Ein Projekt nimmt seine Familie mit, wenn es sie hier nicht gibt; ohne sie bleibt auch das Projekt weg.
     function choose(e, on) {
@@ -321,15 +336,14 @@ AppDialog {
                 text: qsTr("Ohne Häkchen bleibt, was hier gilt. Was es nur hier gibt, bleibt immer.")
             }
             Repeater {
+                id: setupRows
                 model: dlg.report ? 0 : Math.min(dlg.itemsGiven, dlg.items.length)
                 ViewSetupItem {
                     id: setupItem
                     required property int index
-                    readonly property string key: (entry.family ? "f" : "p") + entry.id
                     entry: dlg.items[index] || ({ name: "", match: "conflict" })
                     chosen: (dlg.families, dlg.projects, dlg.chosen(entry))
                     onToggled: (on) => dlg.choose(entry, on)
-                    onUnreadChanged: dlg.unread = dlg.unread.filter(k => k !== key).concat(unread ? [key] : [])
                 }
             }
             UpdateButton {

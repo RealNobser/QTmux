@@ -2425,9 +2425,13 @@ davon unberührt. Als Datei gesichert, geht sie auch auf einen anderen Rechner.
 - **Gleiches Gespräch:** Wählt eine Startzeile ihr Gespräch selbst (`codex resume --last`) und hat eine zweite Sitzung mit demselben
   Agenten denselben Ordner, sagen Vorschau und Bericht, dass beide dasselbe bekommen können. Verhindern kann QTmux es nicht. Den Satz „Es läuft ein neues
   Gespräch“ zeigt der Bericht für solche Sitzungen nicht (`ownTalk`).
-- **Ordner** fragt die Vorschau je Verzeichnis einmal: Ein fehlendes Laufwerk antwortet langsam (gemessen: 256 fehlende Ordner
-  unter `/home` auf dem Mac, je einzeln gefragt, 3,8 s). Fehlt ein Ordner, fragt sie nach nichts darunter. Bei einer Sicht von
-  außen hört sie nach zwei Sekunden Fragezeit auf und lässt sie nicht wiederherstellen (`viewtravel::Folders`).
+- **Ordner** fragt die Vorschau je Verzeichnis einmal, von oben nach unten: Ein fehlendes Laufwerk antwortet langsam (gemessen: 256 fehlende Ordner
+  unter `/home` auf dem Mac, je einzeln gefragt, 3,8 s). Fehlt ein Ordner, fragt sie nach nichts darunter und
+  merkt sich nur ihn: Ein Pfad darf gut 2000 Ordner tief sein, und je Stufe den ganzen Text gemerkt kostete er 8 MB. Bei einer Sicht
+  von außen hört sie auf, wenn alles rund um die Ordner (Zerlegen, Fragen, Zusammenfassen) zwei Sekunden gebraucht hat, und lässt sie
+  nicht wiederherstellen (`viewtravel::Folders`). `/net/…` gilt dort als Netzpfad (`reachesOut`): autofs hängte den genannten Rechner
+  sonst schon bei der Frage ein. Verknüpfungen folgt sie dafür, ohne ihr Ziel zu
+  fragen, auch `/proc/self/root`; ein solcher Ordner und jeder mit `..` gilt von außen als fehlend.
 - **Datei:** „Als Datei sichern …“ und „Aus Datei einlesen …“ in „Sichten …“; dasselbe Format wie in der Ablage, lesbar nur für
   den Benutzer. Einlesen legt ab und tut sonst nichts; gibt es die Sicht oder den Namen schon, fragt der Dialog.
 - **Von außen** ist eine Sicht mit fremder Kennung der Installation und jede eingelesene (`views/fromFile`), denn die
@@ -2435,16 +2439,18 @@ davon unberührt. Als Datei gesichert, geht sie auch auf einen anderen Rechner.
   Startzeilen, SSH-Ziele, serielle Anschlüsse und Netzpfade im Wortlaut, und `restore` verlangt den Abdruck ein zweites Mal als Bestätigung
   (`choice.confirmed`). Der Dialog setzt ihn mit einem Häkchen, das erst geht, wenn alle Zeilen gezeigt sind; jede
   Änderung ergibt einen neuen Abdruck und nimmt es weg. Dasselbe Häkchen verlangt eine eigene Sicht nur für weniger Schutz und
-  schwere Folgen.
+  schwere Folgen. Im Abdruck steckt die ganze Datei, auch was niemand gewählt hat.
 - **Verlauf von außen** läuft einmal durch ein Terminal ohne Sitzung (`harmlessHistory`): Eine Abfrage darin (`ESC[6n`) beantwortete QTmux
   sonst in die neue Shell. Der Rechnername steht bei `ssh` hinter `--`, sonst wäre `-oProxyCommand=…` eine Option.
 - **Fehlende Ordner:** Regel „Anfang → neuer Anfang“ für alle Verzeichnisse, auch die der Projekte; die Datei bleibt, wie sie ist. Programme,
-  Startzeilen und Schlüssel ändert QTmux nicht, sondern nennt sie.
+  Startzeilen und Schlüssel ändert QTmux nicht, sondern nennt sie. Macht eine Regel ein gewähltes Projekt zum Konflikt, ist es nicht mehr
+  gewählt; ob alles Gewählte ganz dasteht, rechnet der Dialog aus den jetzigen Einträgen.
 - **Aufbau und Rechte übernehmen:** je Familie und Projekt mit eigenem Häkchen, vorab aus; Unterschiede und Prüfanweisungen im Wortlaut, die
   Folgen für offene Aufträge mit den Sätzen der Projekteinstellungen. Reihenfolge: `commitSetup`, Stufe der Rechte, Sitzungen. Scheitert das
   Schreiben, geschieht gar nichts. Beim ersten Aufbau gilt „durchsetzen“ (`enforcesFirstSetup`), gleich was die Sicht sagt. Ein nicht
   gelesener Aufbau (`structureUnknown`) lässt nichts übernehmen.
-- **Höchstlast** (macOS, Debug, `test_viewstravel::largestFile`): 256 Startzeilen voller `$(` 3,2 s, 1024 verschiedene fehlende Ordner 0,2 s,
+- **Höchstlast** (macOS, Debug, `test_viewstravel::largestFile`): 256 Startzeilen voller `$(` 3,0 s, 1024 verschiedene fehlende Ordner 0,1 s,
+  1024 Ordner mit je 4096 Zeichen Pfad 2,5 bis 3,1 s (Release 0,2 s) und 16 MB, 768 solche Verzeichnisse von Projekten 3,0 s (Release 0,2 s),
   300 Projekte 0,4 s je Vorschau. 1024 solche Startzeilen in Release 1,0 s. `splitWords` sucht darum nur dreimal vergeblich nach dem Ende einer Klammer.
 
 - **Format** (`core/SavedView`, eine JSON-Datei je Sicht): Kennung, Name, Zeitpunkt, zufällige Kennung der

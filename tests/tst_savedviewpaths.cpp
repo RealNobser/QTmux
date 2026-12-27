@@ -1,3 +1,4 @@
+#include <QElapsedTimer>
 #include <QtTest>
 #include "TestSpeaks.h"
 
@@ -156,7 +157,15 @@ private slots:
     {
         const QSet<QString> disk{"/", "/home", "/home/ben", "/home/ben/da", "/srv"};
         QStringList asked;
-        const auto exists = [&](const QString &p) { asked << p; return disk.contains(p); };
+        FolderQuestions ask;
+        ask.host = PathSystem::Posix;
+        ask.topMissing = [&](const QString &p) {
+            asked << p;
+            for (qsizetype end = p.indexOf('/', 1);; end = p.indexOf('/', end + 1)) {
+                if (!disk.contains(end < 0 ? p : p.first(end))) return end < 0 ? p : p.first(end);
+                if (end < 0) return QString();
+            }
+        };
         SavedView v = viewOf({"/home/anna/arbeit/a", "/home/ben/da", "/home/anna/arbeit/b/c", "//server/teil", "/srv/weg", "/home/anna/arbeit/a/", "", "\\\\server\\x"});
         SessionEntry ssh;
         ssh.kind = SessionKind::Ssh;
@@ -167,7 +176,7 @@ private slots:
         p.dirs = {{"/home/anna/privat", hierarchy::DirKind::GitRoot}, {"C:\\Projekte\\a", hierarchy::DirKind::Worktree}, {"c:\\projekte\\b", hierarchy::DirKind::Worktree}};
         v.structure.emplace();
         QVERIFY(v.structure->upsertProject(p));
-        const MissingFolders m = missingFolders(v, exists, PathSystem::Posix);
+        const MissingFolders m = missingFolders(v, ask);
         QCOMPARE(m.groups, (QList<MissingFolders::Group>{{"/home/anna", {"/home/anna/arbeit/a", "/home/anna/arbeit/b/c", "/home/anna/privat"}},
                                                         {"/srv/weg", {"/srv/weg"}},
                                                         {"C:\\Projekte", {"C:\\Projekte\\a", "c:\\projekte\\b"}}}));
@@ -180,8 +189,51 @@ private slots:
             for (const QString &f : g.folders) QVERIFY(replacedFolder(f, {{g.beginning, "/neu"}}).value_or(f) != f);
 
         asked.clear();
-        QCOMPARE(missingFolders(viewOf({"/home/anna"}), exists, PathSystem::Windows).groups.size(), 1);
+        ask.host = PathSystem::Windows;
+        QCOMPARE(missingFolders(viewOf({"/home/anna"}), ask).groups.size(), 1);
         QVERIFY(asked.isEmpty());      // vom anderen System: fehlt, ohne zu fragen
+
+        ask.host = PathSystem::Posix;
+        ask.outside = true;
+        QCOMPARE(missingFolders(viewOf({"/net/server/teil"}), ask).notAsked, QStringList{"/net/server/teil"});
+        QVERIFY(asked.isEmpty());
+        int left = 2;
+        ask.giveUp = [&left] { return left-- == 0; };
+        QCOMPARE(missingFolders(viewOf({"/a", "/b", "/c"}), ask).groups.size(), 2);
+    }
+
+    // Von außen ist auch `/net/…` ein anderer Rechner: Dort hängt autofs ihn ein, sobald jemand fragt.
+    void autofsIsAnotherComputer()
+    {
+        for (const char *path : {"/net/server", "/net/server/teil", "//./net/server", "/net//server/", "/./net/server", "/x/../net/server", "/net/server/../../home", "/NET/server", "/System/Volumes/Data/net/server", "/System//Volumes/Data/net/server",
+                                 "/./System/Volumes/Data/net/server", "/x/../system/volumes/data/net/server", "/System/Volumes/Data/net/server/../.."})
+            QVERIFY2(reachesOut(path, true), path);
+        for (const char *path : {"/net", "/net/", "/network/a", "/home/net/a", "/net/../home/a", "/System/Volumes/Data/home/a", "/System/Volumes/Data/net", "net/server", "C:\\net\\server", "/"})
+            QVERIFY2(!reachesOut(path, true), path);
+        QVERIFY(!reachesOut("/net/server", false));       // eine eigene Sicht
+        QVERIFY(reachesOut("//server/teil", false));
+    }
+
+    // Aufwand je Regel und Zeile, nicht je Regel mal Länge mal Treffer.
+    void manyDeepRules()
+    {
+        const QString steps = QStringLiteral("/a").repeated(2000);
+        QList<FolderRule> rules;
+        SavedView v = viewOf(QStringList(256, QStringLiteral("/a")));
+        for (int i = 0; i < 100; ++i) rules << FolderRule{QStringLiteral("/q%1").arg(i, 3, 10, QLatin1Char('0')) + steps, QStringLiteral("/neu")};
+        rules << FolderRule{QStringLiteral("/a"), QStringLiteral("/b")};
+        for (int i = 0; i < 256; ++i) {
+            v.windows[0].sessions[i].workingDir = QStringLiteral("/q%1").arg(i, 3, 10, QLatin1Char('0')) + steps;
+            v.windows[0].sessions[i].agentCommand = u'x' + QStringLiteral("/a").repeated(4000);
+        }
+        QElapsedTimer t;
+        t.start();
+        const FolderReplacement r = replaceFolders(v, rules);
+        qInfo("%lld ms", t.elapsed());
+        QVERIFY2(t.elapsed() < 5000, qPrintable(QString::number(t.elapsed())));
+        QCOMPARE(r.changes.size(), 100);
+        QCOMPARE(r.view.windows[0].sessions[99].workingDir, QStringLiteral("/neu"));
+        QVERIFY(r.untouched.isEmpty());
     }
 
     void netPathsAreReplacedWithoutAsking()

@@ -39,44 +39,140 @@ const QString kFromFileKey = QStringLiteral("views/fromFile");
 
 QString shown(const QString &text) { return plaintext::oneLine(text, kShown); }
 
+Folders::Spending::Spending(Folders *f) : folders(f->m_clock.isValid() ? nullptr : f)
+{
+    if (folders) folders->m_clock.start();
+}
+
+Folders::Spending::~Spending()
+{
+    if (!folders) return;
+    folders->m_spentNs += folders->m_clock.nsecsElapsed();
+    folders->m_clock.invalidate();
+}
+
+bool Folders::spent()
+{
+    if (limited && m_spentNs + (m_clock.isValid() ? m_clock.nsecsElapsed() : 0) > qint64(s_patienceMs) * 1000 * 1000) gaveUp = true;
+    return gaveUp;
+}
+
 bool Folders::ask(const QString &path)
 {
-    if (gaveUp) return false;
-    QElapsedTimer t;
-    t.start();
-    const bool there = QFileInfo(path).isDir();
-    m_spentNs += t.nsecsElapsed();
-    if (limited && m_spentNs > qint64(kPatienceMs) * 1000 * 1000) gaveUp = true;
-    return there;
+    if (spent()) return false;
+    ++asked;
+    return QFileInfo(path).isDir();
+}
+
+QString Folders::cleaned(const QString &path) { return QDir::cleanPath(QDir::fromNativeSeparators(path)); }
+qsizetype Folders::rootOf(const QString &clean) { return std::min<qsizetype>(clean.size(), systemOf(clean) == PathSystem::Windows ? 3 : 1); }
+
+/// Wohin eine Verknüpfung am Ende führt, auch über weitere; leer, wenn es keine ist.
+static QString linkTarget(QString path)
+{
+    QString target;
+    for (int i = 0; i < 40; ++i) {
+        const QFileInfo fi(path);
+        if (!fi.isSymLink()) break;
+        path = target = QDir::cleanPath(fi.symLinkTarget());
+        if (reachesOut(target, true)) break;
+    }
+    return target;
+}
+
+/// `..` als eigener Ordner, nicht als Teil eines Namens.
+static bool wayBack(const QString &path)
+{
+    for (const QStringView name : QStringView(path).tokenize(u'/'))
+        if (name == u"..") return true;
+    return false;
+}
+
+qsizetype Folders::firstMissing(const QString &clean)
+{
+    int above = 0;
+    /// Gibt es die Stufe `name`, deren Pfad bei `end` endet? Merkt sich die Antwort unter der Stufe darüber.
+    const auto down = [&](const QString &name, qsizetype end) {
+        const std::pair<int, QString> step{above, name};
+        auto it = m_steps.constFind(step);
+        if (it == m_steps.cend()) {
+            // Von außen: Eine Verknüpfung kann nach `/net/` führen, unter Linux auch `/proc/self/root`. Ihr Ziel nennt
+            // das System, ohne dort nachzusehen.
+            const QString target = limited ? linkTarget(clean.first(end)) : QString();
+            if (reachesOut(target, limited)) return false;
+            const bool there = ask(clean.first(end));
+            if (gaveUp) return false;
+            it = m_steps.insert(step, there ? ++m_stepCount : -1);
+            if (there && !target.isEmpty()) m_links.insert(m_stepCount, target);
+        }
+        above = *it;
+        if (above <= 0 || !limited) return above > 0;
+        const auto link = m_links.constFind(above);
+        return link == m_links.cend() || !reachesOut(QDir::cleanPath(*link + clean.mid(end)), true);
+    };
+    const auto endOf = [&](qsizetype start) {
+        const qsizetype at = clean.indexOf(u'/', start);
+        return at < 0 ? clean.size() : at;
+    };
+    const qsizetype root = rootOf(clean);
+    if (!down(clean.first(root), root)) return endOf(root);     // Laufwerk fehlt: genannt wird der erste Ordner darauf
+    for (qsizetype start = root; start < clean.size();) {
+        const qsizetype end = endOf(start);
+        if (!down(clean.mid(start, end - start), end)) return end;
+        start = end + 1;
+    }
+    return -1;
 }
 
 bool Folders::exists(const QString &path)
 {
-    if (path.isEmpty() || !mayAskFor(path)) return false;
-    if (const auto it = m_known.constFind(path); it != m_known.cend()) return *it;
-    const QString clean = QDir::cleanPath(path);
-    const QString parent = clean.contains(QLatin1String("..")) || QDir::isRelativePath(clean) ? QString() : QFileInfo(clean).path();
-    const bool there = (parent.isEmpty() || parent == clean || exists(parent)) && ask(path);
-    m_known.insert(path, there);
+    if (path.isEmpty() || !mayAsk(path)) return false;
+    const Spending spending(this);
+    if (spent()) return false;
+    const QString clean = cleaned(path);
+    if (firstMissing(clean) >= 0) return false;
+    if (!wayBack(QDir::fromNativeSeparators(path))) return true;
+    if (limited) return false;      // von außen nicht: Wohin es unterwegs führt, sähe erst das System
+    // Hinter einer Verknüpfung führt `..` woandershin, als der Text sagt: Das System fragen.
+    if (const auto it = m_roundabout.constFind(path); it != m_roundabout.cend()) return *it;
+    const bool there = ask(path);
+    if (!gaveUp) m_roundabout.insert(path, there);
     return there;
 }
 
 QString Folders::normalized(const QString &path)
 {
     if (const auto it = m_normalized.constFind(path); it != m_normalized.cend()) return *it;
+    const Spending spending(this);
+    const QString clean = cleaned(path);
+    if (!mayAsk(path) || spent()) return clean;
     QString out;
     if (exists(path)) {
         out = hierarchy::diskNormalizer(path);
     } else {
         // Wie `gitrepo::normalizePath` bei einem Pfad, den es nicht gibt: den vorhandenen Teil auflösen, den Rest anhängen.
-        const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(path));
-        const QFileInfo fi(clean);
-        const QString parent = fi.path();
-        if (QDir::isRelativePath(clean) || parent == clean) out = clean;
-        else out = QDir::cleanPath(normalized(parent) + u'/' + fi.fileName());
+        const qsizetype end = firstMissing(clean);
+        if (gaveUp) return clean;
+        const qsizetype above = end < 0 ? clean.size() : clean.lastIndexOf(u'/', end - 1);
+        out = above < rootOf(clean) ? clean : QDir::cleanPath(hierarchy::diskNormalizer(clean.first(above)) + clean.mid(above));
     }
     m_normalized.insert(path, out);
     return out;
+}
+
+MissingFolders Folders::missing(const SavedView &view)
+{
+    const Spending spending(this);
+    FolderQuestions q;
+    q.outside = limited;
+    q.giveUp = [this] { return spent(); };
+    q.topMissing = [this](const QString &path) {
+        const QString clean = cleaned(path);
+        const qsizetype end = firstMissing(clean);
+        if (end >= 0) return clean.first(end);
+        return exists(path) ? QString() : clean;
+    };
+    return missingFolders(view, q);
 }
 
 bool isFromFile(const QString &id) { return !id.isEmpty() && QSettings().value(kFromFileKey).toStringList().contains(id); }
@@ -144,11 +240,13 @@ void replaceMissing(SavedViews::Prepared &p, const QVariantMap &choice)
         }
     }
     // Genannt wird, was in der Datei steht: Danach richtet sich eine Regel.
-    const auto found = [&p](const QString &path) {
-        const std::optional<QString> to = p.rules.isEmpty() || !p.ruleProblem.isEmpty() ? path : replacedFolder(path, p.rules);
-        return to && (p.folders.exists(*to) || (*to != path && !mayAskFor(*to) && systemOf(*to) != PathSystem::Unknown));
+    p.missing = p.folders.missing(saved);
+    if (p.rules.isEmpty() || !p.ruleProblem.isEmpty()) return;
+    const auto replaced = folderReplacer(p.rules);
+    const auto found = [&](const QString &path) {
+        const std::optional<QString> to = replaced(path);
+        return to && (p.folders.exists(*to) || (*to != path && !p.folders.mayAsk(*to) && systemOf(*to) != PathSystem::Unknown));
     };
-    p.missing = missingFolders(saved, [&p](const QString &path) { return p.folders.exists(path); });
     for (MissingFolders::Group &g : p.missing.groups) g.folders.removeIf(found);
     p.missing.groups.removeIf([](const MissingFolders::Group &g) { return g.folders.isEmpty(); });
 }
