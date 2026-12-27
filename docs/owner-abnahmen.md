@@ -374,7 +374,15 @@ Isolierte Instanz (`QTMUX_PROFILE=sicht QTMUX_MCP_PORT=7346`), zwei Fenster, ein
    Die übrigen Sitzungen liefen durch.
 6. Noch einmal wiederherstellen: „wird angelegt: 0“.
 
-Bewusst nicht enthalten: eine Sicht von einem anderen Rechner. Sie steht in der Liste, mit Grund, und lässt sich nicht wiederherstellen.
+Mitnehmen auf einen anderen Rechner; ein zweites Profil (`QTMUX_PROFILE=sicht2`) genügt dafür:
+
+7. Mit einem Projekt und einem Agenten eine Sicht speichern, dann Ansicht › Sichten … › Als Datei sichern …: Der Dialog sagt, was in der Datei steht.
+8. Im zweiten Profil Aus Datei einlesen …: Die Sicht steht in der Liste, geschehen ist sonst nichts.
+9. Wiederherstellen …: Programme, Startzeilen und SSH-Ziele stehen im Wortlaut da. „Wiederherstellen“ geht erst nach dem Häkchen ganz unten.
+10. Fehlt ein Ordner: „Ordner wählen …“, „Ersetzen“. Die Zahlen oben ändern sich, das Häkchen unten ist wieder weg.
+11. Das Projekt ankreuzen: Prüfschritte und Verzeichnisse stehen da. Nach dem Wiederherstellen ist es in der Übersicht, mit Rollen.
+
+Die Dateidialoge selbst sind nur hier zu sehen; die Tests rufen dahinter auf.
 
 ## Offen je Ticket (aus der `CLAUDE.md`, 2026-12-25)
 

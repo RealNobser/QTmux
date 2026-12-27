@@ -1,4 +1,9 @@
+#include <QElapsedTimer>
 #include <QtTest>
+
+#include <algorithm>
+#include <limits>
+
 #include "AgentRegistry.h"
 #include "RestoreReport.h"
 #include "ActivityMark.h"
@@ -23,6 +28,7 @@ private slots:
     void theCommandEndsWhereTheShellEndsIt();
     void promptsSurviveTheRestart();
     void leftOverOfAnOlderVersionGoes();
+    void aLineFullOfOpeningsStaysCheap();
     void agentsWithoutCleaningKeepTheirLine();
     void onlySafeRefsReachAStartLine();
     void startWithGivenId();
@@ -616,6 +622,27 @@ void TestAgentStartLine::noticeOnlyWhenItCameOutDifferently() {
     QCOMPARE(t.notExact, 2);
     QCOMPARE(t.surprises, 1);
     QVERIFY(t.showsNotice());
+}
+
+// QTMUX-210: Eine Startzeile kann aus einer fremden Datei stammen. Lauter `$(` ohne Ende kosteten quadratisch Zeit.
+void TestAgentStartLine::aLineFullOfOpeningsStaysCheap()
+{
+    const auto costs = [](int count) {
+        const QString line = QStringLiteral("claude ") + QStringLiteral("$(").repeated(count);
+        qint64 best = std::numeric_limits<qint64>::max();
+        for (int i = 0; i < 3; ++i) {
+            QElapsedTimer t;
+            t.start();
+            AgentRegistry::cleanStartLine(line);
+            best = std::min(best, t.nsecsElapsed());
+        }
+        return best;
+    };
+    const qint64 few = costs(4000), many = costs(32000);     // achtmal so lang: linear 8, quadratisch 64
+    QVERIFY2(many < 25 * few, qPrintable(QStringLiteral("%1 µs, %2 µs").arg(few / 1000).arg(many / 1000)));
+    // Ein einzelnes offenes Zeichen ändert nichts an dem, was danach geschlossen dasteht.
+    const QString mixed = QStringLiteral("claude --x '`' `a --resume b` $(c --continue)");
+    QCOMPARE(AgentRegistry::cleanStartLine(mixed), mixed);
 }
 
 QTEST_MAIN(TestAgentStartLine)

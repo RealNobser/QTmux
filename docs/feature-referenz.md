@@ -2399,8 +2399,7 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
 ### Gespeicherte Sicht (QTMUX-210)
 
 Eine Sicht hält Fenster, Bereiche und Rollen unter einem Namen fest. Das Speichern und Wiederherstellen beim Neustart ist
-davon unberührt. Wiederherstellen geht nur auf der Installation, die gespeichert hat; Sichern, Einlesen und Übernehmen des
-Aufbaus gibt es noch nicht.
+davon unberührt. Als Datei gesichert, geht sie auch auf einen anderen Rechner.
 
 - **Oberfläche:** „Sicht speichern …“ und „Sichten …“ im Menü „Ansicht“ und in der Befehlssuche, ohne Kürzel und bewusst ohne
   MCP-Werkzeug: Das ist Sache des Menschen. Die Entscheidungen trifft `viewmodels/SavedViews`; `Main.qml` liefert die Fenster
@@ -2419,7 +2418,26 @@ Aufbaus gibt es noch nicht.
 - **Gleiches Gespräch:** Wählt eine Startzeile ihr Gespräch selbst (`codex resume --last`) und hat eine zweite Sitzung mit demselben
   Agenten denselben Ordner, sagen Vorschau und Bericht, dass beide dasselbe bekommen können. Verhindern kann QTmux es nicht.
 - **Ordner** fragt die Vorschau je Verzeichnis einmal: Ein fehlendes Laufwerk antwortet langsam (gemessen: 256 fehlende Ordner
-  unter `/home` auf dem Mac, je einzeln gefragt, 3,8 s).
+  unter `/home` auf dem Mac, je einzeln gefragt, 3,8 s). Fehlt ein Ordner, fragt sie nach nichts darunter. Bei einer Sicht von
+  außen hört sie nach zwei Sekunden Fragezeit auf und lässt sie nicht wiederherstellen (`viewtravel::Folders`).
+- **Datei:** „Als Datei sichern …“ und „Aus Datei einlesen …“ in „Sichten …“; dasselbe Format wie in der Ablage, lesbar nur für
+  den Benutzer. Einlesen legt ab und tut sonst nichts; gibt es die Sicht oder den Namen schon, fragt der Dialog.
+- **Von außen** ist eine Sicht mit fremder Kennung der Installation und jede eingelesene (`views/fromFile`), denn die
+  eigene Kennung kann in jeder Datei stehen. Neu gespeichert ist sie wieder eine eigene. Von außen heißt: Die Vorschau nennt Programme,
+  Startzeilen, SSH-Ziele, serielle Anschlüsse und Netzpfade im Wortlaut, und `restore` verlangt den Abdruck ein zweites Mal als Bestätigung
+  (`choice.confirmed`). Der Dialog setzt ihn mit einem Häkchen, das erst geht, wenn alle Zeilen gezeigt sind; jede
+  Änderung ergibt einen neuen Abdruck und nimmt es weg. Dasselbe Häkchen verlangt eine eigene Sicht nur für weniger Schutz und
+  schwere Folgen.
+- **Verlauf von außen** läuft einmal durch ein Terminal ohne Sitzung (`harmlessHistory`): Eine Abfrage darin (`ESC[6n`) beantwortete QTmux
+  sonst in die neue Shell. Der Rechnername steht bei `ssh` hinter `--`, sonst wäre `-oProxyCommand=…` eine Option.
+- **Fehlende Ordner:** Regel „Anfang → neuer Anfang“ für alle Verzeichnisse, auch die der Projekte; die Datei bleibt, wie sie ist. Programme,
+  Startzeilen und Schlüssel ändert QTmux nicht, sondern nennt sie.
+- **Aufbau und Rechte übernehmen:** je Familie und Projekt mit eigenem Häkchen, vorab aus; Unterschiede und Prüfanweisungen im Wortlaut, die
+  Folgen für offene Aufträge mit den Sätzen der Projekteinstellungen. Reihenfolge: `commitSetup`, Stufe der Rechte, Sitzungen. Scheitert das
+  Schreiben, geschieht gar nichts. Beim ersten Aufbau gilt „durchsetzen“ (`enforcesFirstSetup`), gleich was die Sicht sagt. Ein nicht
+  gelesener Aufbau (`structureUnknown`) lässt nichts übernehmen.
+- **Höchstlast** (macOS, Debug, `test_viewstravel::largestFile`): 256 Startzeilen voller `$(` 3,2 s, 1024 verschiedene fehlende Ordner 0,2 s,
+  300 Projekte 0,4 s je Vorschau. 1024 solche Startzeilen in Release 1,0 s. `splitWords` sucht darum nur dreimal vergeblich nach dem Ende einer Klammer.
 
 - **Format** (`core/SavedView`, eine JSON-Datei je Sicht): Kennung, Name, Zeitpunkt, zufällige Kennung der
   Installation (nie der Rechnername), Fenster mit Teilungsbaum, je Bereich die Angaben aus
