@@ -690,6 +690,10 @@ private slots:
         QTRY_VERIFY(part(m_restore, "viewReportCounts"));
         QCOMPARE(hs()->checkMode(), roleaudit::Mode::Off);
         QCOMPARE(hs()->hierarchy().project(p.id)->release, ReleaseRule::NextHigher);
+        // Hier gelöscht: Auch ein neu angelegtes Projekt, dessen Auslieferung ein Agent freigibt, will bestätigt sein.
+        QVERIFY(hs()->removeProject(p.id));
+        QVERIFY(run(id, choiceOf({}, {p.id}), false).value("unconfirmed").toBool());
+        QVERIFY(!hs()->hierarchy().project(p.id));
     }
 
     // Der erste Aufbau setzt durch, gleich was in der Datei steht (Owner, QTMUX-213).
