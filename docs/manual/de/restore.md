@@ -195,10 +195,11 @@ Gespräche der Agenten**. Die Gespräche liegen beim jeweiligen Agenten auf dem 
 4. **Projekte und Rollen übernehmen.** Setzen Sie bei jeder Familie und jedem Projekt, das Sie hier haben möchten, das
    Häkchen. Ohne das Projekt kommen seine Sitzungen ohne Rolle. Ist ein Projekt hier anders, zeigt QTmux jeden Unterschied; mit
    dem Häkchen gilt danach die Fassung der Sicht. Weniger Schutz ist eigens gekennzeichnet.
-   Die Stufe der Rechte hat ein eigenes Häkchen, wenn sie hier anders ist.
+   Die Stufe der Rechte hat ein eigenes Häkchen, wenn sie hier anders ist. Ein Projekt, dessen Verzeichnis unsichtbare
+   Zeichen enthält oder zu lang ist, liest QTmux nicht mit ein und nennt es.
 5. **Lesen und bestätigen.** Unter „Das geschieht beim Wiederherstellen“ stehen die Programme, Startzeilen und
    Verbindungen im Wortlaut. Erst mit dem Häkchen „Ich habe gelesen, was gestartet, verbunden und geändert wird“ lässt sich die
-   Sicht wiederherstellen.
+   Sicht wiederherstellen. Ändern Sie danach noch etwas an der Auswahl, bestätigen Sie erneut.
 
 > **Stellen Sie nur Sichten wieder her, deren Herkunft Sie kennen.** Eine Sicht kann Programme starten, Agenten Anweisungen
 > geben und sich mit anderen Rechnern verbinden.

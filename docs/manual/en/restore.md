@@ -190,9 +190,11 @@ the agents** don't travel along. The conversations stay with each agent on the o
 4. **Adopt projects and roles.** Check every family and every project you want to have here. Without the project, its
    sessions come without a role. If a project is different here, QTmux shows every difference; with the check mark, the
    version from the view applies afterwards. Less protection is marked.
-   The level of the role permissions has a check mark of its own if it is different here.
+   The level of the role permissions has a check mark of its own if it is different here. QTmux does not read a project whose
+   directory contains invisible characters or is too long, and it names that project.
 5. **Read and confirm.** Under “This happens on restoring” you see the programs, start lines and connections word for word.
-   The view can only be restored once you check “I have read what will be started, connected and changed”.
+   The view can only be restored once you check “I have read what will be started, connected and changed”. If you change
+   anything in the selection after that, confirm again.
 
 > **Only restore views if you know where they come from.** A view can start programs, give instructions to agents and connect
 > to other computers.
