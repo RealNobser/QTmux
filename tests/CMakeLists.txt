@@ -1561,6 +1561,16 @@ if(WIN32)
     set_target_properties(test_viewsmain PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# QTMUX-246: Fehlt ein gespeicherter Schlüssel, geht kein anderer Wert verloren.
+qt_add_executable(test_settingsupgrade tst_settingsupgrade.cpp UnseenMain.h)
+target_link_libraries(test_settingsupgrade PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+target_compile_definitions(test_settingsupgrade PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+add_test(NAME test_settingsupgrade COMMAND test_settingsupgrade)
+set_tests_properties(test_settingsupgrade PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    set_target_properties(test_settingsupgrade PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
 # QTMUX-210: dieselben Dialoge mit einer Sicht von einem anderen Rechner, zwei getrennte Profile.
 qt_add_executable(test_viewstravel tst_viewstravel.cpp UnseenMain.h)
 target_link_libraries(test_viewstravel PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)

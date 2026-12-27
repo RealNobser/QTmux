@@ -99,6 +99,7 @@ Window {
     Settings {
         id: prefsSettings
         category: "ui"
+        Component.onCompleted: prefsCategoryChanged()   // nicht überflüssig, siehe Main.qml (QTMUX-246)
         property alias prefsX: root.x
         property alias prefsY: root.y
         property alias prefsWidth: root.width

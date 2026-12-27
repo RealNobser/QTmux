@@ -437,7 +437,7 @@ private slots:
         if (QTest::currentTestFailed()) return;
         const QStringList never{QStringLiteral("mcp/token"), QStringLiteral("mcp/port"), QStringLiteral("mcp/bindAddress"), QStringLiteral("rights/geheim"),
                                 QStringLiteral("updates/proxyUser"), QStringLiteral("updates/proxyHost"), QStringLiteral("profiles/list"),
-                                QStringLiteral("window/restoreAgents"), QStringLiteral("window/defaultShellProgram")};
+                                QStringLiteral("window/defaultShellProgram")};
         QVariantMap kept;
         {
             QSettings s;
@@ -446,12 +446,16 @@ private slots:
                 kept.insert(k, s.value(k));
             }
         }
+        // „Agenten wiederherstellen“ gehört dem laufenden Fenster: Ein Wert nur in der Datei würde bei der nächsten Änderung
+        // irgendeiner Einstellung überschrieben, auch ohne Sicht. Darum ein echter Wert, eingeschaltet wie vom Menschen.
+        m_main.win->setProperty("restoreAgents", true);
         m_sessions->sessions().constFirst()->setSshPassword(QStringLiteral("KANARIE-passwort"));
         const QString id = save(QStringLiteral("A"));             // Schrift 13, Warnen an, Nachfragen: nie
         QFile f(folder() + QStringLiteral("/views/") + SavedViewStore::fileNameFor(id));
         QVERIFY(f.open(QIODevice::ReadOnly));
         const QByteArray json = f.readAll();
-        QVERIFY(json.contains("terminalFontSize") && !json.contains("KANARIE") && !json.contains("mcp/") && !json.contains("proxy"));
+        QVERIFY(json.contains("terminalFontSize") && !json.contains("KANARIE") && !json.contains("mcp/") && !json.contains("proxy")
+                && !json.contains("restoreAgents"));
 #ifndef Q_OS_WIN
         QCOMPARE(f.permissions() & (QFile::ReadGroup | QFile::WriteGroup | QFile::ReadOther | QFile::WriteOther), QFile::Permissions());
 #endif
@@ -481,6 +485,10 @@ private slots:
         win->setProperty("terminalFontSize", 20);
         run(id);                                                         // ohne das Häkchen bleibt auch das Aussehen
         QCOMPARE(win->property("terminalFontSize").toInt(), 20);
+        // Erst wenn die Schriftgröße gespeichert ist, ist es auch alles andere, was sich seither änderte.
+        QTRY_COMPARE_WITH_TIMEOUT(QSettings().value(QStringLiteral("window/terminalFontSize")).toInt(), 20, 15000);
+        QCOMPARE(win->property("restoreAgents").toBool(), true);
+        QCOMPARE(QSettings().value(QStringLiteral("window/restoreAgents")).toBool(), true);
         QSettings s;
         for (auto it = kept.cbegin(); it != kept.cend(); ++it) QCOMPARE(s.value(it.key()), it.value());
     }

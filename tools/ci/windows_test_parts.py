@@ -34,6 +34,7 @@ SLOW = {
     "test_historykept": 33,
     "test_viewsmain": 54,           # run 52039393189
     "test_viewstravel": 80,         # estimated: 44 s on macOS, others take up to twice as long here
+    "test_settingsupgrade": 45,     # estimated: 25 s on macOS
     "test_startlock_wide": 10,      # estimated from macOS
     # In four parts since run 52039393189; its three parts took 59, 59 and 84 s in the run before and were spread
     # over the four by their times on macOS.

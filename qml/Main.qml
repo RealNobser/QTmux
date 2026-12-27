@@ -2424,6 +2424,9 @@ ApplicationWindow {
     // Fenstergeometrie + gewählter Session-Typ über Neustarts erhalten.
     Settings {
         category: "window"
+        // Nicht überflüssig (QTMUX-246): Fehlt ein Schlüssel, merkt Settings beim Laden auch alles Folgende vor, mit der
+        // Vorgabe statt dem gespeicherten Wert. Irgendein Änderungssignal NACH dem Laden merkt alles neu und richtig vor.
+        Component.onCompleted: confirmQuitChanged()
         property alias x: window.x
         property alias y: window.y
         property alias width: window.width
@@ -2463,6 +2466,7 @@ ApplicationWindow {
     // prüft, muss also BEIDE Blöcke lesen (Notiz in CLAUDE.md).
     Settings {
         category: "ui"
+        Component.onCompleted: sidebarWidthChanged()   // wie oben (QTMUX-246)
         property alias sidebarWidth: window.sidebarWidth
         property alias sidebarCollapsed: window.sidebarCollapsed
         property alias statusBarVisible: window.statusBarVisible

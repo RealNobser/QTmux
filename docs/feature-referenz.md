@@ -724,6 +724,16 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Standard sofort wieder in die Einstellungen). `colorSchemes/*`, `hotkeys/*`, `profiles/*`
   halten C++-Registries → dort neues `reload()` (bei den Schemata mit vollständigem Neuaufbau,
   weil `loadPersisted` importierte Schemata nur **anhängt**).
+  🔴 **Fehlt EIN Schlüssel, gingen ohne Gegenmittel andere verloren (QTMUX-246).** Trifft QML-`Settings` beim Laden auf
+  einen Schlüssel, den es in der Ablage noch nicht gibt, merkt es die Werte ALLER Eigenschaften des Blocks zum Schreiben vor.
+  Was im Block weiter unten steht, ist da noch nicht geladen und geht mit seiner Vorgabe in die Ablage. Die laufende Sitzung
+  zeigt weiter die richtigen Werte, der Verlust wirkt erst beim nächsten Start. Jede Version mit einem neuen Schlüssel mitten
+  im Block löst das aus (gemessen: `window/confirmClose` in 1.14.0 nahm „Agenten wiederherstellen“ und vier weitere mit).
+  Darum hat jeder Block ein `Component.onCompleted`, das nach dem Laden ein Änderungssignal auslöst: Dann merkt `Settings`
+  alles neu vor, jetzt mit den geladenen Werten. Ein neuer Block braucht dieselbe Zeile. Wächter `test_settingsupgrade`:
+  Er liest die Schlüssel aus den Blöcken selbst und lässt jeden einmal fehlen, **ein neuer Schlüssel erreicht den Test von
+  selbst**. Für Tests heißt das auch: Ein Probewert nur in der Ablage hält bei diesen Schlüsseln nicht, die nächste Änderung
+  irgendeiner Einstellung des Blocks überschreibt ihn mit dem laufenden Wert.
   ⚠️ **Bewusst nicht bekämpft:** Setzt `applySettingValue` eine Property auf ihren Standard,
   merkt QML-`Settings` die Änderung und schreibt den Standardwert zurück — der Wert ist danach
   korrekt der Standard, der Schlüssel kann aber wieder auftauchen. Das zu verhindern hieße, die

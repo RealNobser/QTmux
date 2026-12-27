@@ -37,6 +37,7 @@ class UnseenMain {
 public:
     qtmux::AppController *app = nullptr;
     QQuickWindow *win = nullptr;
+    QObject *quake = nullptr;   ///< vor start(): steht statt des globalen Tastenkürzels da
 
     void prepare(const QString &name)
     {
@@ -85,7 +86,7 @@ public:
         ctx->setContextProperty(QStringLiteral("Vault"), qtmux::SecretsVault::instance());
         ctx->setContextProperty(QStringLiteral("AgentEvents"), qtmux::AgentEventHub::instance());
         ctx->setContextProperty(QStringLiteral("SettingsIo"), m_settingsIo.get());
-        ctx->setContextProperty(QStringLiteral("QuakeHotkey"), m_quake.get());
+        ctx->setContextProperty(QStringLiteral("QuakeHotkey"), quake ? quake : m_quake.get());
         ctx->setContextProperty(QStringLiteral("Plugins"), &qtmux::PluginHost::instance());
         ctx->setContextProperty(QStringLiteral("Updates"), m_updates.get());
         ctx->setContextProperty(QStringLiteral("qtmuxScreenshotMode"), true);
