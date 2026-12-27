@@ -70,8 +70,8 @@ profiles and your own color schemes.
 **Import / export** writes your settings to a file, for example for a second computer. Before an import,
 QTmux shows what would change.
 
-Not in the file: the Secrets Vault, the access token of the MCP server and your windows. Connection profiles
-are included, and with them host and user names; keep that in mind before you pass the file on.
+Not in the file: the Secrets Vault, the access token of the MCP server and your windows. To take windows, projects
+and roles along, use a [saved view](restore.md#taking-a-view-to-another-computer). Connection profiles are included, and with them host and user names; keep that in mind before you pass the file on.
 
 ---
 

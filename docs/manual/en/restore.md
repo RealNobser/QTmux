@@ -1,4 +1,7 @@
-# 5 · Restoring after a restart
+# 5 · Restoring
+
+[After a restart](#what-comes-back) · [Saving and restoring a view](#saving-and-restoring-a-view) ·
+[Taking a view to another computer](#taking-a-view-to-another-computer)
 
 ## What comes back
 
@@ -115,6 +118,91 @@ command palette.
 
 If an agent can't find its old conversation, QTmux starts it once more from scratch instead of leaving an
 empty shell.
+
+## Saving and restoring a view
+
+A **view** keeps what is open right now under a name: windows and splits, groups, directories, agents, projects and roles,
+plus appearance and controls. It has nothing to do with restarting: QTmux only saves a view when you tell it to, and only
+restores it when you tell it to.
+
+### Saving
+
+**View › Save view …**, also in the command search (⌘K / Ctrl+K).
+
+![Saving a view](../images/restore/view-save-en.png)
+
+QTmux only saves the **history** of the terminals if you check “Save the history as well”. It may contain confidential
+text, and this copy stays until you delete the view, even after the session is closed.
+
+If the name already exists, QTmux asks: “Replace” or “Create a second one”.
+
+### Restoring
+
+**View › Views …** shows your views. You can also rename and delete them here; open sessions stay as they are.
+
+![The list of views](../images/restore/view-list-en.png)
+
+“Restore …” first shows a preview: what is still running, what will be created, what isn't possible and why. Only the
+“Restore” button in it changes anything. If something changes before that, QTmux shows the preview again.
+
+![Preview before restoring](../images/restore/view-preview-en.png)
+
+- **What is running stays as it is.** QTmux closes nothing and starts nothing twice; it only adds what is missing.
+- **Agents** come back with their conversation if QTmux knows its ID. Otherwise they begin a new one. If the conversation is
+  already running in another session, only the shell comes back. Without the check mark at “Start agents with
+  their conversation”, only the shell comes back; an agent that was itself the program of its session begins a new conversation.
+- **Appearance and controls** are applied with a check mark; below it you see what changes. The view's own color schemes
+  are added, and all of yours stay. If a shortcut of the view already belongs to another command here, yours stays, and
+  QTmux says so.
+- **Settings that protect you,** such as the question before closing, are listed one by one and stay as they are unless you
+  check them.
+- **Families and projects** that are missing or different here are listed one by one as well. Without a check mark, what
+  applies here stays. What exists only here always stays.
+
+Afterwards a report names what was created and which agent is running without its earlier conversation. QTmux doesn't close
+windows that are already open, even if they aren't part of the view.
+
+## Taking a view to another computer
+
+### Saving to a file
+
+In **View › Views …**, select the view and click “Save as a file …”.
+
+**The file is readable text.** It contains paths, host and user names, programs, start lines and check instructions, plus
+the history if you saved it. **If a start line contains a password, the file contains it too.** Keep that in mind before you
+pass it on.
+
+The Secrets Vault, the access token of the MCP server, your connection profiles, the task book and **the conversations of
+the agents** don't travel along. The conversations stay with each agent on the old computer; on the new one, the agents start over.
+
+### Reading it in and restoring
+
+1. On the other computer, click “Read from a file …” in **View › Views …**. The view is then in the list; nothing has been
+   started yet. If the view or its name already exists, QTmux asks.
+2. Click “Restore …”.
+
+   ![A view from another computer: replacing missing folders](../images/restore/view-import-en.png)
+
+3. **Replace folders.** If your projects are somewhere else here, QTmux names the missing folders. Enter the new beginning of
+   the path, for example `/Users/anna/projects` instead of `/Users/demo/projects`, and click “Replace”. That applies to all
+   sessions and projects of the view. QTmux doesn't change programs, start lines and SSH keys; if the old folder is still in
+   there, it says so. It doesn't create sessions whose folder is missing.
+4. **Adopt projects and roles.** Check every family and every project you want to have here. Without the project, its
+   sessions come without a role. If a project is different here, QTmux shows every difference; with the check mark, the
+   version from the view applies afterwards. Less protection is marked.
+   The level of the role permissions has a check mark of its own if it is different here.
+5. **Read and confirm.** Under “This happens on restoring” you see the programs, start lines and connections word for word.
+   The view can only be restored once you check “I have read what will be started, connected and changed”.
+
+> **Only restore views if you know where they come from.** A view can start programs, give instructions to agents and connect
+> to other computers.
+
+**Permissions:** If there are no projects on the new computer yet, role permissions are
+[enforced](roles.md#recording-or-enforcing) once you adopt them, whatever the view says. This doesn't apply if you have already
+changed the switch there yourself, nor on Windows.
+
+**Review profiles:** If a review profile has a different name in the view, reviewers already working here keep their old one.
+The preview names them; assign the new one to them afterwards.
 
 ## Moving from a version before 1.12.0
 

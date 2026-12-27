@@ -53,7 +53,9 @@ Quake-Modus (globaler Hotkey, macOS).
 da, auf Wunsch auch die Agenten. Kennt QTmux die Kennung eines Gesprächs, kommt der Agent mit
 genau diesem zurück, auch wenn mehrere im selben Ordner arbeiten; für Claude Code meldet sie
 unter macOS und Linux ein mitgelieferter Hook. Kam ein Agent nicht exakt zurück, sagt
-QTmux es und nennt den Grund ([Handbuch](docs/manual/de/restore.md)).
+QTmux es und nennt den Grund. Eine ganze Zusammenstellung aus Fenstern, Agenten und Projekten lässt sich
+als **Sicht** speichern, später wiederherstellen und als Datei auf einen anderen Rechner mitnehmen *(ab 1.14.0)*
+([Handbuch](docs/manual/de/restore.md)).
 
 **KI-Agenten im Blick** — Zustände (arbeitet / wartet / Fehler) aus OSC 133 oder vom Agenten
 selbst gemeldet, Benachrichtigungen (OSC 9 / 777), Fortschrittsbalken (OSC 9;4),
@@ -277,7 +279,9 @@ Quake mode (global hotkey, macOS).
 **Restoring** — after a restart, windows, panes, directories and history are back and, if you
 like, so are the agents. If QTmux knows the ID of a conversation, the agent comes back with exactly
 that one, even when several work in the same folder; on macOS and Linux, a bundled hook reports it
-for Claude Code. If an agent didn't come back exactly, QTmux says so and gives the reason ([manual](docs/manual/en/restore.md)).
+for Claude Code. If an agent didn't come back exactly, QTmux says so and gives the reason.
+You can save a whole set of windows, agents and projects as a **view**, restore it later and take it to another
+computer as a file *(from 1.14.0 on)* ([manual](docs/manual/en/restore.md)).
 
 **Agents at a glance** — states (working / waiting / error) from OSC 133 or reported by the
 agent itself, notifications (OSC 9 / 777), progress bars (OSC 9;4), attention pulse on bell,

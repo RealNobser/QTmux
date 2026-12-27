@@ -2450,7 +2450,7 @@ davon unberührt. Als Datei gesichert, geht sie auch auf einen anderen Rechner.
 - **Format** (`core/SavedView`, eine JSON-Datei je Sicht): Kennung, Name, Zeitpunkt, zufällige Kennung der
   Installation (nie der Rechnername), Fenster mit Teilungsbaum, je Bereich die Angaben aus
   `SessionModel::sessionConfig` als getypte Felder, Knoten und Rolle, dazu Ansicht, Einstellungen, Aufbau, Stufe der
-  Rechte und Verlauf. Die letzten vier werden gelesen und geschrieben, aber noch nicht angewandt. ⚠️ Ein neues Feld in
+  Rechte und Verlauf. ⚠️ Ein neues Feld in
   `sessionConfig` braucht einen Eintrag in `kTextFields`, sonst fehlt es in jeder Sicht;
   `test_savedview::sessionConfigTranslatesWithoutLoss` wird dann rot.
 - **Eine Datei von außen ist eine Eingabe.** Größe und Klammertiefe werden geprüft, bevor `QJsonDocument` zerlegt.

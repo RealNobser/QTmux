@@ -635,6 +635,8 @@ In the dark theme:
   towards the maximum number.
 - If you close a session yourself, it no longer belongs to the project.
 
+A [saved view](restore.md#taking-a-view-to-another-computer) takes projects and roles to another computer, but not the tasks.
+
 ## 13 Questions and answers
 
 **How do I create a review profile?**

@@ -62,6 +62,19 @@ Your sessions are in the first one. For another terminal, use **New Session**.
 
 **The sidebar has disappeared or is very narrow.** ⌘B / Ctrl+Shift+L expands it again.
 
+## Views
+
+**“Restore” in the preview is grayed out.** Either there is nothing to do because everything is already running, or your check
+mark at the very bottom is still missing. You can only set it once all lines are shown (“Show more”).
+
+**A session of the view isn't created.** Its folder is missing here. [Replace it](restore.md#reading-it-in-and-restoring) in the
+preview.
+
+**The agents remember nothing on the new computer.** Their conversations stay with the agent on the old computer and
+[don't travel along](restore.md#taking-a-view-to-another-computer).
+
+**Sessions come without a role.** The project is still missing here. Check it in the preview.
+
 ## Reporting a bug
 
 Report bugs on [GitHub](https://github.com/RealNobser/QTmux/issues). Name your system and the full version from

@@ -1,4 +1,7 @@
-# 5 · Wiederherstellung nach einem Neustart
+# 5 · Wiederherstellung
+
+[Nach einem Neustart](#was-zurückkommt) · [Eine Sicht speichern und wiederherstellen](#eine-sicht-speichern-und-wiederherstellen) ·
+[Auf einen anderen Rechner mitnehmen](#auf-einen-anderen-rechner-mitnehmen)
 
 ## Was zurückkommt
 
@@ -119,6 +122,93 @@ zeigen“ in der Befehlspalette.
 
 Findet ein Agent sein altes Gespräch nicht mehr, startet QTmux ihn einmal neu, statt eine leere Shell
 zu hinterlassen.
+
+## Eine Sicht speichern und wiederherstellen
+
+Eine **Sicht** hält unter einem Namen fest, was gerade offen ist: Fenster und Teilungen, Gruppen, Verzeichnisse, Agenten,
+Projekte und Rollen, dazu Aussehen und Bedienung. Das hat mit dem Neustart nichts zu tun: QTmux speichert eine Sicht nur,
+wenn Sie es sagen, und stellt sie nur wieder her, wenn Sie es sagen.
+
+### Speichern
+
+**Ansicht › Sicht speichern …**, auch in der Befehlssuche (⌘K / Strg+K).
+
+![Eine Sicht speichern](../images/restore/view-save-de.png)
+
+Den **Verlauf** der Terminals speichert QTmux nur mit, wenn Sie „Verlauf mitspeichern“ ankreuzen. Er kann Vertrauliches
+enthalten, und diese Kopie bleibt, bis Sie die Sicht löschen, auch wenn die Sitzung längst geschlossen ist.
+
+Gibt es den Namen schon, fragt QTmux: „Ersetzen“ oder „Zweite anlegen“.
+
+### Wiederherstellen
+
+**Ansicht › Sichten …** zeigt Ihre Sichten. Hier können Sie sie auch umbenennen und löschen; offene Sitzungen bleiben
+dabei, wie sie sind.
+
+![Die Liste der Sichten](../images/restore/view-list-de.png)
+
+„Wiederherstellen …“ zeigt zuerst eine Vorschau: was noch läuft, was angelegt wird, was nicht geht und warum. Erst der
+Knopf „Wiederherstellen“ darin ändert etwas. Ändert sich bis dahin etwas, zeigt QTmux die Vorschau neu.
+
+![Vorschau vor dem Wiederherstellen](../images/restore/view-preview-de.png)
+
+- **Was läuft, bleibt, wie es ist.** QTmux schließt nichts und startet nichts doppelt; es ergänzt nur, was fehlt.
+- **Agenten** kommen mit ihrem Gespräch zurück, wenn QTmux dessen Kennung kennt. Sonst beginnen sie ein neues. Läuft das
+  Gespräch schon in einer anderen Sitzung, kommt nur die Shell. Ohne das Häkchen bei „Agenten mit ihrem
+  Gespräch starten“ kommt nur die Shell; war ein Agent selbst das Programm seiner Sitzung, beginnt er ein neues Gespräch.
+- **Aussehen und Bedienung** übernehmen Sie mit einem Häkchen; darunter steht, was sich ändert. Eigene Farbschemata der
+  Sicht kommen dazu, Ihre heutigen bleiben alle. Gehört ein Tastenkürzel der Sicht hier schon zu einem anderen Befehl,
+  bleibt Ihres, und QTmux sagt es.
+- **Einstellungen, die Sie schützen,** etwa die Rückfrage vor dem Schließen, stehen einzeln da und bleiben ohne Ihr Häkchen, wie
+  sie sind.
+- **Familien und Projekte,** die hier fehlen oder anders sind, stehen ebenfalls einzeln da. Ohne Häkchen gilt, was hier
+  gilt. Was es nur hier gibt, bleibt immer.
+
+Danach nennt ein Bericht, was angelegt wurde und welcher Agent ohne sein früheres Gespräch läuft. Schon offene Fenster
+schließt QTmux auch dann nicht, wenn sie nicht zur Sicht gehören.
+
+## Auf einen anderen Rechner mitnehmen
+
+### Sichern
+
+Wählen Sie in **Ansicht › Sichten …** die Sicht und klicken Sie auf „Als Datei sichern …“.
+
+**Die Datei ist lesbarer Text.** Darin stehen Pfade, Rechner- und Benutzernamen, Programme, Startzeilen und
+Prüfanweisungen, dazu der Verlauf, wenn Sie ihn mitgespeichert haben. **Steht in einer Startzeile ein Passwort, steht es
+auch in der Datei.** Bedenken Sie das, bevor Sie sie weitergeben.
+
+Nicht dabei sind der Secrets-Vault, das Zugriffs-Token des MCP-Servers, Ihre Verbindungsprofile, das Auftragsbuch und **die
+Gespräche der Agenten**. Die Gespräche liegen beim jeweiligen Agenten auf dem alten Rechner; auf dem neuen beginnen die Agenten neu.
+
+### Einlesen und wiederherstellen
+
+1. Klicken Sie auf dem anderen Rechner in **Ansicht › Sichten …** auf „Aus Datei einlesen …“. Die Sicht steht dann in der
+   Liste; gestartet ist noch nichts. Gibt es sie oder ihren Namen schon, fragt QTmux.
+2. Klicken Sie auf „Wiederherstellen …“.
+
+   ![Eine Sicht von einem anderen Rechner: fehlende Ordner ersetzen](../images/restore/view-import-de.png)
+
+3. **Ordner ersetzen.** Liegen Ihre Projekte hier woanders, nennt QTmux die fehlenden Ordner. Geben Sie den neuen Anfang des
+   Pfads ein, etwa `/Users/anna/projects` statt `/Users/demo/projects`, und klicken Sie auf „Ersetzen“. Das gilt für alle
+   Sitzungen und Projekte der Sicht. Programme, Startzeilen und SSH-Schlüssel ändert QTmux nicht; steht darin noch der alte
+   Ordner, sagt es das. Sitzungen, deren Ordner fehlt, legt es nicht an.
+4. **Projekte und Rollen übernehmen.** Setzen Sie bei jeder Familie und jedem Projekt, das Sie hier haben möchten, das
+   Häkchen. Ohne das Projekt kommen seine Sitzungen ohne Rolle. Ist ein Projekt hier anders, zeigt QTmux jeden Unterschied; mit
+   dem Häkchen gilt danach die Fassung der Sicht. Weniger Schutz ist eigens gekennzeichnet.
+   Die Stufe der Rechte hat ein eigenes Häkchen, wenn sie hier anders ist.
+5. **Lesen und bestätigen.** Unter „Das geschieht beim Wiederherstellen“ stehen die Programme, Startzeilen und
+   Verbindungen im Wortlaut. Erst mit dem Häkchen „Ich habe gelesen, was gestartet, verbunden und geändert wird“ lässt sich die
+   Sicht wiederherstellen.
+
+> **Stellen Sie nur Sichten wieder her, deren Herkunft Sie kennen.** Eine Sicht kann Programme starten, Agenten Anweisungen
+> geben und sich mit anderen Rechnern verbinden.
+
+**Rechte:** Gibt es auf dem neuen Rechner noch keine Projekte, werden die Rechte der Rollen mit dem Übernehmen
+[durchgesetzt](roles.md#mitschreiben-oder-durchsetzen), gleich was die Sicht sagt. Das gilt nicht, wenn Sie den Schalter dort
+schon selbst umgelegt haben, und nicht unter Windows.
+
+**Prüfprofile:** Heißt ein Prüfprofil in der Sicht anders als hier, behalten Reviewer, die hier schon arbeiten, ihr altes. Die
+Vorschau nennt sie; weisen Sie ihnen danach das neue zu.
 
 ## Umstieg von einer Version vor 1.12.0
 

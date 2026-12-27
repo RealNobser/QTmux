@@ -16,7 +16,7 @@ terminal. It runs on macOS, Windows and Linux.
 | 2 | [Windows, panes and groups](windows.md) | Sidebar, splitting, zoom, command palette, keyboard shortcuts |
 | 3 | [The terminal](terminal.md) | Copy and paste, links, search, shell integration |
 | 4 | [Agents](agents.md) | Starting, states, queue, input to all sessions |
-| 5 | [Restoring after a restart](restore.md) | What comes back, the report, the hook |
+| 5 | [Restoring](restore.md) | After a restart, saving views, taking them to another computer |
 | 6 | [Connections](connections.md) | SSH, serial, SFTP, profiles, Secrets Vault |
 | 7 | [Settings](settings.md) | Theme, language, colors, reset, export and import |
 | 8 | [Remote control for agents (MCP)](mcp.md) | What for, on and off, access over the network |
@@ -34,8 +34,8 @@ it; without projects, QTmux behaves as described in the other chapters. Everythi
 
 ## Which version does this cover?
 
-This manual describes version 1.13.0. Older versions do not have **roles and hierarchy**, so they
-also lack the menu items “Overview”, “Create project …”, “Create family …”,
+This manual describes version 1.14.0. New in it are **saved views** (“Save view …”, “Views …”) and the question before
+closing. Versions before 1.13.0 also do not have **roles and hierarchy**, so they lack the menu items “Overview”, “Create project …”, “Create family …”,
 “Create role set …” and “Role and membership …”, the settings pages “Role set” and “Role permissions”,
 and the “Project detected” hint.
 

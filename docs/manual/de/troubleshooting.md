@@ -68,6 +68,19 @@ unabhängiges QTmux. Ihre Sessions sind im ersten. Ein weiteres Terminal öffnet
 
 **Die Seitenleiste ist verschwunden oder ganz schmal.** ⌘B / Strg+Umschalt+L klappt sie wieder aus.
 
+## Sichten
+
+**„Wiederherstellen“ in der Vorschau ist grau.** Entweder ist nichts zu tun, weil alles schon läuft, oder es fehlt noch Ihr
+Häkchen ganz unten. Es lässt sich erst setzen, wenn alle Zeilen gezeigt sind („Weitere zeigen“).
+
+**Eine Sitzung der Sicht wird nicht angelegt.** Ihr Ordner fehlt hier. [Ersetzen Sie ihn](restore.md#einlesen-und-wiederherstellen)
+in der Vorschau.
+
+**Die Agenten haben auf dem neuen Rechner kein Gedächtnis.** Ihre Gespräche liegen beim Agenten auf dem alten Rechner und
+[reisen nicht mit](restore.md#auf-einen-anderen-rechner-mitnehmen).
+
+**Sitzungen kommen ohne Rolle.** Das Projekt fehlt hier noch. Setzen Sie in der Vorschau sein Häkchen.
+
 ## Einen Fehler melden
 
 Melden Sie Fehler bei [GitHub](https://github.com/RealNobser/QTmux/issues). Nennen Sie Ihr System und die

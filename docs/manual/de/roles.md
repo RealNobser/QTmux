@@ -664,6 +664,9 @@ Im dunklen Design:
   mit, auch bei der Höchstzahl.
 - Schließen Sie eine Sitzung selbst, fällt ihre Zugehörigkeit weg.
 
+Projekte und Rollen nehmen Sie mit einer [gespeicherten Sicht](restore.md#auf-einen-anderen-rechner-mitnehmen) auf einen
+anderen Rechner mit, die Aufträge nicht.
+
 ## 13 Fragen und Antworten
 
 **Wie lege ich ein Prüfprofil an?**

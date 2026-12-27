@@ -105,6 +105,9 @@ Wie oft QTmux fragt, wählen Sie unter **Einstellungen › Allgemein › Vor dem
 
 Ist das Programm schon beendet oder schließt ein Agent über MCP eine Session, fragt QTmux nicht.
 
+Wollen Sie eine Zusammenstellung von Fenstern später noch einmal brauchen, speichern Sie sie vorher als
+[Sicht](restore.md#eine-sicht-speichern-und-wiederherstellen).
+
 ## Zwischen Fenstern wechseln
 
 - Klick auf die Kachel,

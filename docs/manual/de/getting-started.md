@@ -60,7 +60,8 @@ Oberfläche folgt der Sprache und dem hellen oder dunklen Design Ihres Systems; 
 1. **Menüleiste.** Alle Befehle. Auf einem Mac steht sie oben am Bildschirmrand.
 2. **Werkzeugleiste.** Von links: neue Session und ihr Typ, SSH, seriell, Verbindungen, Secrets-Vault,
    Session schließen, nebeneinander und untereinander teilen, Eingabe an alle Sessions. Rechts:
-   Übersicht, Design umschalten, MCP-Server, Einstellungen, Über QTmux.
+   Übersicht, Design umschalten, MCP-Server, Einstellungen, Über QTmux. Was in ein schmales Fenster nicht
+   passt, steht hinter ».
 3. **Befehlssuche.** Hier finden Sie jeden Befehl, indem Sie tippen. ⌘K / Strg+K setzt den Cursor
    hinein.
 4. **Seitenleiste.** Ihre Fenster, auf Wunsch in Gruppen. Unten legt **+ Shell** eine neue Session an,
@@ -96,7 +97,8 @@ QTmux und zählt auf, was offen ist.
 ![Rückfrage vor dem Beenden](../images/start/quit-de.png)
 
 Beim nächsten Start sind Ihre Fenster wieder da. Was dabei genau zurückkommt, steht unter
-[Wiederherstellung](restore.md).
+[Wiederherstellung](restore.md). Mehrere Zusammenstellungen halten Sie als
+[Sichten](restore.md#eine-sicht-speichern-und-wiederherstellen) fest.
 
 ---
 

@@ -16,7 +16,7 @@ Terminal taugt QTmux genauso. Es läuft auf macOS, Windows und Linux.
 | 2 | [Fenster, Panes und Gruppen](windows.md) | Seitenleiste, Teilen, Zoom, Befehlspalette, Tastenkürzel |
 | 3 | [Das Terminal](terminal.md) | Kopieren und Einfügen, Links, Suche, Shell-Integration |
 | 4 | [Agenten](agents.md) | Starten, Zustände, Warteschlange, Eingabe an alle |
-| 5 | [Wiederherstellung nach einem Neustart](restore.md) | Was zurückkommt, der Bericht, der Hook |
+| 5 | [Wiederherstellung](restore.md) | Nach einem Neustart, Sichten speichern, auf einen anderen Rechner mitnehmen |
 | 6 | [Verbindungen](connections.md) | SSH, seriell, SFTP, Profile, Secrets-Vault |
 | 7 | [Einstellungen](settings.md) | Design, Sprache, Farben, Zurücksetzen, Export und Import |
 | 8 | [Fernsteuerung für Agenten (MCP)](mcp.md) | Wozu, an und aus, Zugriff aus dem Netz |
@@ -34,7 +34,8 @@ in einem [eigenen Kapitel](roles.md).
 
 ## Für welche Version gilt das?
 
-Das Handbuch beschreibt Version 1.13.0. In älteren Versionen fehlen **Rollen und Hierarchie** und mit ihnen die Menüpunkte
+Das Handbuch beschreibt Version 1.14.0. Neu darin sind die **gespeicherten Sichten** („Sicht speichern …“, „Sichten …“) und die
+Rückfrage vor dem Schließen. In Versionen vor 1.13.0 fehlen auch **Rollen und Hierarchie** und mit ihnen die Menüpunkte
 „Übersicht“, „Projekt anlegen …“, „Familie anlegen …“, „Rollensatz anlegen …“ und „Rolle und Zugehörigkeit …“, die
 Einstellungsseiten „Rollensatz“ und „Rechte der Rollen“ und der Hinweis „Projekt erkannt“.
 

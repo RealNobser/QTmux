@@ -100,6 +100,9 @@ Choose how often QTmux asks under **Settings › General › Ask before closing*
 
 If the program has already ended, or an agent closes a session over MCP, QTmux does not ask.
 
+If you will need a set of windows again later, save it as a
+[view](restore.md#saving-and-restoring-a-view) first.
+
 ## Switching between windows
 
 - Click the tile,
