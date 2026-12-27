@@ -1,3 +1,5 @@
+#include <QElapsedTimer>
+#include <algorithm>
 #include <QtTest>
 #include <QSignalSpy>
 #include "PtyBackend.h"
@@ -264,8 +266,10 @@ void TestSession::sshPasswordAutoFillOnPrompt() {
 // QTMUX-31: Das abschließende Enter darf NICHT im selben Schreibvorgang stehen wie der
 // Text — TUI-Anwendungen werten einen in einem Rutsch ankommenden Block als
 // Einfügevorgang und machen aus dem \r einen Zeilenumbruch im Eingabefeld statt eines
-// Absendens. Der Test belegt die Absetzung am Verhalten einer echten Shell: unmittelbar
-// nach dem Aufruf ist der Befehl noch NICHT ausgeführt, nach der Verzögerung schon.
+// Absendens. Der Test belegt die Absetzung am Verhalten einer echten Shell: Sie führt den
+// Befehl erst nach der Verzögerung aus. Gemessen wird die Zeit vom Aufruf bis zur Ausgabe;
+// Last macht sie nur länger. Voraussetzung ist eine Shell, die schon Befehle annimmt: Unter
+// Last kam die Antwort erst nach 16 s, obwohl das Enter pünktlich hinausging.
 void TestSession::enterIsSentSeparatelyAfterText() {
     Session sess;
     auto *pty = new PtyBackend;
@@ -275,22 +279,23 @@ void TestSession::enterIsSentSeparatelyAfterText() {
     sess.attachBackend(pty, Session::Type::Shell, 80, 24);
     sess.setActive(true);
     sess.start(80, 24);
-    QTest::qWait(500);   // Prompt abwarten
 
     // Die Ausgabe (Zeile ist exakt der Marker) unterscheidet sich vom getippten
     // Befehl ("echo <marker>") — daran hängt die Unterscheidung "getippt" vs "gelaufen".
-    auto hasOutputLine = [&sess]() {
+    const auto hasOutputLine = [&sess](const QString &marker) {
         const QStringList rows = sess.screenText().split(QLatin1Char('\n'));
-        for (const QString &r : rows)
-            if (r.trimmed() == QLatin1String("ENTER_SEP_MARKER")) return true;
-        return false;
+        return std::any_of(rows.cbegin(), rows.cend(), [&](const QString &r) { return r.trimmed() == marker; });
     };
+    QTRY_VERIFY_WITH_TIMEOUT(!sess.screenText().trimmed().isEmpty(), 30000);
+    sess.write("echo SHELL_IS_READY" + qtmux_test::enterKey());
+    QTRY_VERIFY_WITH_TIMEOUT(hasOutputLine(QStringLiteral("SHELL_IS_READY")), 30000);
 
-    sess.writeWithEnter("echo ENTER_SEP_MARKER", 400);
-    QTest::qWait(150);
-    QVERIFY2(!hasOutputLine(), "Enter kam zu früh — es wurde offenbar im selben "
-                               "Schreibvorgang wie der Text gesendet");
-    QTRY_VERIFY_WITH_TIMEOUT(hasOutputLine(), 5000);
+    QElapsedTimer since;
+    since.start();
+    sess.writeWithEnter("echo ENTER_SEP_MARKER", 1000);
+    QTRY_VERIFY_WITH_TIMEOUT(hasOutputLine(QStringLiteral("ENTER_SEP_MARKER")), 30000);
+    QVERIFY2(since.elapsed() >= 950, "Enter kam zu früh — es wurde offenbar im selben "
+                                     "Schreibvorgang wie der Text gesendet");
 
     sess.write("\x03");
     sess.shutdown();

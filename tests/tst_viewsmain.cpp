@@ -786,6 +786,38 @@ private slots:
         QCOMPARE(store().list().views.size(), 1);
     }
 
+    // Der zweite Klick eines Doppelklicks träfe schon die neue Frage zum geänderten Stand, die niemand gelesen hat.
+    void aDoubleClickReplacesNothingUnread()
+    {
+        start();
+        if (QTest::currentTestFailed()) return;
+        const QString id = save(QStringLiteral("Abend"));
+        js(QStringLiteral("viewSaveDialog.start()"));
+        QTRY_VERIFY(m_save->property("opened").toBool());
+        part(m_save, "viewName")->setProperty("text", QStringLiteral("Abend"));
+        click(m_save, "viewSave");
+        QTRY_VERIFY(part(m_save, "viewReplace"));
+        SavedView v;
+        QVERIFY(store().load(id, &v).ok());
+        v.windows[0].name = QStringLiteral("Anders");
+        QVERIFY(store().save(v).ok());
+        click(m_save, "viewReplace");
+        if (QTest::currentTestFailed()) return;
+        QVERIFY(part(m_save, "viewSaveMessage"));                       // die neue Frage steht schon da
+        QQuickItem *again = part(m_save, "viewReplace");
+        QVERIFY(again);
+        QTest::mouseClick(m_main.win, Qt::LeftButton, {}, again->mapToScene(QPointF(8, again->height() / 2)).toPoint());
+        QVERIFY(m_save->property("opened").toBool());
+        SavedView now;
+        QVERIFY(store().load(id, &now).ok());
+        QCOMPARE(now.windows[0].name, QStringLiteral("Anders"));
+        // Nach der Sperrzeit ersetzt derselbe Knopf: Der Klick oben traf ihn also und blieb nur wegen der Sperre folgenlos.
+        click(m_save, "viewReplace");
+        QTRY_VERIFY(!m_save->property("opened").toBool());
+        QVERIFY(store().load(id, &now).ok());
+        QVERIFY(now.windows[0].name != u"Anders");
+    }
+
     // Was angekreuzt aussieht, geschieht, und nur das: auch wenn die Liste neu entsteht oder die Vorschau neu kommt.
     void theCheckMarkSaysWhatHappens_data()
     {
