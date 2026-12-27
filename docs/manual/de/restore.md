@@ -155,7 +155,7 @@ Knopf „Wiederherstellen“ darin ändert etwas. Ändert sich bis dahin etwas, 
 - **Was läuft, bleibt, wie es ist.** QTmux schließt nichts und startet nichts doppelt; es ergänzt nur, was fehlt.
 - **Agenten** kommen mit ihrem Gespräch zurück, wenn QTmux dessen Kennung kennt. Sonst beginnen sie ein neues. Läuft das
   Gespräch schon in einer anderen Sitzung, kommt nur die Shell. Ohne das Häkchen bei „Agenten mit ihrem
-  Gespräch starten“ kommt nur die Shell; war ein Agent selbst das Programm seiner Sitzung, beginnt er ein neues Gespräch.
+  Gespräch starten“ kommt überall nur die Shell, auch wenn ein Agent selbst das Programm seiner Sitzung war.
 - **Aussehen und Bedienung** übernehmen Sie mit einem Häkchen; darunter steht, was sich ändert. Eigene Farbschemata der
   Sicht kommen dazu, Ihre heutigen bleiben alle. Gehört ein Tastenkürzel der Sicht hier schon zu einem anderen Befehl,
   bleibt Ihres, und QTmux sagt es.
@@ -196,7 +196,7 @@ Gespräche der Agenten**. Die Gespräche liegen beim jeweiligen Agenten auf dem 
    Häkchen. Ohne das Projekt kommen seine Sitzungen ohne Rolle. Ist ein Projekt hier anders, zeigt QTmux jeden Unterschied; mit
    dem Häkchen gilt danach die Fassung der Sicht. Weniger Schutz ist eigens gekennzeichnet.
    Die Stufe der Rechte hat ein eigenes Häkchen, wenn sie hier anders ist. Ein Projekt, dessen Verzeichnis unsichtbare
-   Zeichen enthält oder zu lang ist, liest QTmux nicht mit ein und nennt es.
+   Zeichen enthält, liest QTmux nicht mit ein und nennt es.
 5. **Lesen und bestätigen.** Unter „Das geschieht beim Wiederherstellen“ stehen die Programme, Startzeilen und
    Verbindungen im Wortlaut. Erst mit dem Häkchen „Ich habe gelesen, was gestartet, verbunden und geändert wird“ lässt sich die
    Sicht wiederherstellen. Ändern Sie danach noch etwas an der Auswahl, bestätigen Sie erneut.

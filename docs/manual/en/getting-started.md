@@ -93,7 +93,8 @@ lists what is open.
 ![Question before quitting](../images/start/quit-en.png)
 
 Your windows are back at the next start. What exactly comes back is described under
-[Restoring](restore.md).
+[Restoring](restore.md). To keep several arrangements, save them as
+[views](restore.md#saving-and-restoring-a-view).
 
 ---
 

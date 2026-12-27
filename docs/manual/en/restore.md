@@ -150,7 +150,8 @@ If the name already exists, QTmux asks: “Replace” or “Create a second one�
 - **What is running stays as it is.** QTmux closes nothing and starts nothing twice; it only adds what is missing.
 - **Agents** come back with their conversation if QTmux knows its ID. Otherwise they begin a new one. If the conversation is
   already running in another session, only the shell comes back. Without the check mark at “Start agents with
-  their conversation”, only the shell comes back; an agent that was itself the program of its session begins a new conversation.
+  their conversation”, only the shell comes back everywhere, even if an agent
+  was itself the program of its session.
 - **Appearance and controls** are applied with a check mark; below it you see what changes. The view's own color schemes
   are added, and all of yours stay. If a shortcut of the view already belongs to another command here, yours stays, and
   QTmux says so.
@@ -191,7 +192,7 @@ the agents** don't travel along. The conversations stay with each agent on the o
    sessions come without a role. If a project is different here, QTmux shows every difference; with the check mark, the
    version from the view applies afterwards. Less protection is marked.
    The level of the role permissions has a check mark of its own if it is different here. QTmux does not read a project whose
-   directory contains invisible characters or is too long, and it names that project.
+   directory contains invisible characters, and it names that project.
 5. **Read and confirm.** Under “This happens on restoring” you see the programs, start lines and connections word for word.
    The view can only be restored once you check “I have read what will be started, connected and changed”. If you change
    anything in the selection after that, confirm again.
