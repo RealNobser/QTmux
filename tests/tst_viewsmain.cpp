@@ -952,6 +952,31 @@ private slots:
         QCOMPARE(run(id, false, {}, false).value("sessions").toInt(), 2);
         QVERIFY(noAgentStarts(byUid(uids.at(0))));
         QCOMPARE(m_sessions->sessionConfig(m_sessions->rowForId(byUid(uids.at(0))->id())).value("agentSessionRef").toString(), kRef);
+
+#ifndef Q_OS_WIN
+        // Auch nicht, wenn der Agent selbst das Programm der Sitzung war: Es kommt die Shell.
+        // Ohne Programm ist das die Anmelde-Shell; hier steht dafür die Shell der Tests, nie die des Rechners.
+        const QString login = m_dir.filePath(QStringLiteral("anmelde-shell"));
+        QFile script(login);
+        QVERIFY(script.open(QIODevice::WriteOnly));
+        script.write("#!/bin/sh\nexec \"" + QCoreApplication::applicationFilePath().toUtf8() + "\" --test-shell\n");
+        script.close();
+        QVERIFY(script.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        const QByteArray shellWas = qgetenv("SHELL");
+        const auto shellBack = qScopeGuard([&] { qputenv("SHELL", shellWas); });
+        qputenv("SHELL", login.toUtf8());
+        closeWork();
+        SavedView v;
+        QVERIFY(store().load(id, &v).ok());
+        savedview::SessionEntry &s = v.windows[1].sessions[0];
+        QCOMPARE(s.uid, uids.at(0));
+        s.program = s.agentCommand;
+        s.agentCommand.clear();
+        QVERIFY(!s.program.isEmpty() && store().save(v).ok());
+        QCOMPARE(run(id, false, {}, false).value("sessions").toInt(), 2);
+        QVERIFY(noAgentStarts(byUid(uids.at(0))));
+        QCOMPARE(m_sessions->sessionConfig(m_sessions->rowForId(byUid(uids.at(0))->id())).value("program").toString(), QString());
+#endif
     }
 
     // Viele Sichten und große Verläufe: Es bleibt bedienbar; die Dauer steht im Protokoll.

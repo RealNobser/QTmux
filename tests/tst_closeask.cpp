@@ -122,6 +122,16 @@ class TestCloseAsk : public QObject {
         std::sort(out.begin(), out.end());
         return out;
     }
+    /// Taste und Zustand für eine rote Zeile.
+    QString state(Qt::Key key) const
+    {
+        const QQuickItem *f = m_main.win->activeFocusItem();
+        return QStringLiteral("Taste 0x%1; offen %2, Sperre %3, Fenster aktiv %4, Fokus %5 (Fokusring %6, Grund %7), gedrückt %8, Zeilen %9, Knopfreihe %10, revision %11, message „%12“")
+            .arg(key, 0, 16).arg(asking()).arg(m_ask->property("settling").toBool()).arg(m_main.win->isActive())
+            .arg(!f ? QStringLiteral("keiner") : f->objectName().isEmpty() ? QString::fromLatin1(f->metaObject()->className()) : f->objectName())
+            .arg(f && f->property("visualFocus").toBool()).arg(f ? f->property("focusReason").toInt() : -1).arg(f && f->property("pressed").toBool())
+            .arg(texts("closeAskName").join(QLatin1Char('|')), m_ask->property("buttonLines").toString(), m_ask->property("revision").toString(), m_ask->property("message").toString());
+    }
     void click(QQuickItem *i) { QTest::mouseClick(m_main.win, Qt::LeftButton, {}, centre(i)); }
     void agree()
     {
@@ -245,14 +255,22 @@ private slots:
         twoWindows();
         NEEDS_ACTIVE_WINDOW(m_main.win);
         const QList<int> all = sids();
+        QObject *lock = m_ask->property("settleLock").value<QObject *>();
+        QVERIFY(lock && lock->property("interval").toInt() >= 500);
+        const QVariant was = lock->property("interval");
+        lock->setProperty("interval", 60000);   // alle vier Tasten fallen in die Sperre, auch auf einem langsamen Rechner
         for (const auto k : {Qt::Key_Return, Qt::Key_Enter, Qt::Key_Space, Qt::Key_Escape}) {
             go(QStringLiteral("tile-x"));
-            QVERIFY(opened());
+            // Erst wenn er gezeichnet ist: Das erste Layout rückt die Knopfreihe, und eine eben gedrückte Leertaste verfällt.
+            QVERIFY2(opened() && sceneStill(m_main.win), qPrintable(state(k)));
+            QVERIFY2(m_ask->property("settling").toBool(), qPrintable(state(k)));
             QCOMPARE(m_main.win->activeFocusItem(), part("closeAskCancel"));
+            const QString before = state(k);
             QTest::keyClick(m_main.win, k);
-            QVERIFY(gone());
+            QVERIFY2(gone(), qPrintable(QStringLiteral("vorher %1\nnachher %2").arg(before, state(k))));
             QCOMPARE(sids(), all);
         }
+        lock->setProperty("interval", was);
         // Gehaltenes Kürzel: Wiederholungen treffen auf den offenen Dialog, und danach steht genau einer da.
         const QKeySequence seq(HotkeyRegistry::instance()->bindings().value(QStringLiteral("actCloseSession")).toString());
         const Qt::Key key = seq[0].key();
@@ -283,14 +301,75 @@ private slots:
         QVERIFY(opened());
         QCOMPARE(sids(), all);
         // … oder genau auf „Fenster schließen“.
-        QObject *lock = m_ask->property("settleLock").value<QObject *>();
-        QVERIFY(lock && lock->property("interval").toInt() >= 500);
         QMetaObject::invokeMethod(m_ask, "settle");
         lock->setProperty("interval", 60000);   // sonst entschiede das Tempo des Rechners
         QVERIFY(sceneStill(m_main.win));
         click(part("closeAskConfirm"));
         QVERIFY(asking());
         QCOMPARE(sids(), all);
+    }
+
+    // Was in der Sperre verfällt, macht den Dialog nicht taub: Dieselbe Taste wirkt danach, Escape immer.
+    // Verfallen kann die Leertaste, wenn die Knopfreihe zwischen Druck und Loslassen rückt (so beim ersten Layout nach dem
+    // Öffnen) oder sich der Inhalt ändert, und Enter, wenn das Fenster kurz nicht vorn war und kein Fokusring mehr da ist.
+    void aDroppedKeyLeavesNothingDeaf()
+    {
+        start(true, {});
+        twoWindows();
+        NEEDS_ACTIVE_WINDOW(m_main.win);
+        const QList<int> all = sids();
+        QObject *lock = m_ask->property("settleLock").value<QObject *>();
+        QVERIFY(lock);
+        const QVariant was = lock->property("interval");
+        const auto open = [&] {
+            lock->setProperty("interval", 60000);   // die Sperre läuft, bis der Fall sie beendet
+            go(QStringLiteral("tile-x"));
+            return opened() && sceneStill(m_main.win) && m_ask->property("settling").toBool() && m_main.win->activeFocusItem() == part("closeAskCancel");
+        };
+        const auto unlock = [&] {
+            lock->setProperty("interval", 1);
+            return QTest::qWaitFor([&] { return !m_ask->property("settling").toBool(); });
+        };
+        const auto drop = [&](Qt::Key k, const char *how) {
+            if (k == Qt::Key_Space) {
+                QTest::keyPress(m_main.win, k);
+                if (!part("closeAskCancel")->property("pressed").toBool()) return false;
+                if (qstrcmp(how, "Knopfreihe") == 0) QMetaObject::invokeMethod(m_ask, "lock", Q_ARG(QVariant, true));
+                else QMetaObject::invokeMethod(m_ask, "settle");
+                QTest::keyRelease(m_main.win, k);
+            } else {
+                QWindow other;
+                other.resize(50, 50);
+                other.show();
+                other.requestActivate();
+                if (!QTest::qWaitForWindowActive(&other, 3000)) return false;
+                other.close();
+                m_main.win->requestActivate();
+                if (!QTest::qWaitForWindowActive(m_main.win, 3000) || !sceneStill(m_main.win)) return false;
+                if (part("closeAskCancel")->property("visualFocus").toBool()) return false;
+                QTest::keyClick(m_main.win, k);
+            }
+            QTest::qWait(50);
+            return asking() && sids() == all;
+        };
+        const QList<std::pair<Qt::Key, const char *>> cases{{Qt::Key_Space, "Knopfreihe"}, {Qt::Key_Space, "Inhalt"}, {Qt::Key_Return, "Fenster"}, {Qt::Key_Enter, "Fenster"}};
+        for (const auto &[k, how] : cases) {
+            for (const Qt::Key next : {k, Qt::Key_Escape}) {
+                const auto told = [&](const char *when) { return qPrintable(QStringLiteral("%1, %2, danach %3: %4").arg(state(k), QString::fromUtf8(how)).arg(next, 0, 16).arg(QString::fromUtf8(when))); };
+                QVERIFY2(open(), told("öffnen"));
+                QVERIFY2(drop(k, how), told("verfallen"));
+                QVERIFY2(unlock(), told("Sperre"));
+                QTest::keyClick(m_main.win, next);
+                QVERIFY2(gone(), told("nach der Sperre"));
+                QCOMPARE(sids(), all);
+            }
+            // Escape wirkt auch schon in der Sperre.
+            QVERIFY2(open() && drop(k, how) && m_ask->property("settling").toBool(), qPrintable(state(k)));
+            QTest::keyClick(m_main.win, Qt::Key_Escape);
+            QVERIFY2(gone(), qPrintable(state(Qt::Key_Escape)));
+            QCOMPARE(sids(), all);
+        }
+        lock->setProperty("interval", was);
     }
 
     // Letztes Fenster: jede Verbindung der beiden Einstellungen, immer höchstens EINE Rückfrage.

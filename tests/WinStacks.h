@@ -5,7 +5,7 @@
 // Solange ein Faden angehalten ist, wird nichts angefordert, was er gesperrt haben könnte: kein Heap, kein printf; nur
 // Adressen in feste Felder. Geschrieben wird erst, wenn alle wieder laufen, zuerst roh (Modul und Abstand), dann mit
 // Namen: Bleibt das Nachschlagen stehen, sind die Adressen schon da. Namen aus dem Testprogramm selbst brauchen dessen
-// PDB (`qtmux_test_symbols` in tests/CMakeLists.txt), die der Systembibliotheken stehen in deren Exporten.
+// PDB (die Schleife mit `/DEBUG` in tests/CMakeLists.txt), die der Systembibliotheken stehen in deren Exporten.
 
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
