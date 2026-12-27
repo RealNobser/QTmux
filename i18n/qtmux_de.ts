@@ -8565,107 +8565,107 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
 <context>
     <name>ViewRestoreDialog</name>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="31"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="33"/>
         <source>Sicht wiederhergestellt</source>
         <translation>Sicht wiederhergestellt</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="31"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="33"/>
         <source>Sicht wiederherstellen</source>
         <translation>Sicht wiederherstellen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="54"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="56"/>
         <source>Inzwischen hat sich etwas geändert. Bitte sehen Sie sich die Vorschau noch einmal an.</source>
         <translation>Inzwischen hat sich etwas geändert. Bitte sehen Sie sich die Vorschau noch einmal an.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="121"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="123"/>
         <source>läuft noch: %1 · wird angelegt: %2 · nicht möglich: %3</source>
         <translation>läuft noch: %1 · wird angelegt: %2 · nicht möglich: %3</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="125"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="127"/>
         <source>Was läuft, bleibt, wie es ist. Geschlossen wird nichts.</source>
         <translation>Was läuft, bleibt, wie es ist. Geschlossen wird nichts.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="131"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="133"/>
         <source>Es wurde keine Sitzung angelegt.</source>
         <translation>Es wurde keine Sitzung angelegt.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="132"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="134"/>
         <source>Angelegt: 1 Sitzung.</source>
         <translation>Angelegt: 1 Sitzung.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="132"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="134"/>
         <source>Angelegt: %1 Sitzungen.</source>
         <translation>Angelegt: %1 Sitzungen.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="133"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="135"/>
         <source>1 Sitzung lief schon.</source>
         <translation>1 Sitzung lief schon.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="133"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="135"/>
         <source>%1 Sitzungen liefen schon.</source>
         <translation>%1 Sitzungen liefen schon.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="134"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="136"/>
         <source>1 Einstellung übernommen.</source>
         <translation>1 Einstellung übernommen.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="134"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="136"/>
         <source>%1 Einstellungen übernommen.</source>
         <translation>%1 Einstellungen übernommen.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="153"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="155"/>
         <source>und %1 weitere</source>
         <translation>und %1 weitere</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="167"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="169"/>
         <source>Agenten mit ihrem Gespräch starten</source>
         <translation>Agenten mit ihrem Gespräch starten</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="176"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="178"/>
         <source>Aussehen und Bedienung übernehmen</source>
         <translation>Aussehen und Bedienung übernehmen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="190"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="192"/>
         <source>Diese Einstellungen schützen Sie. Sie bleiben, wie sie sind, wenn Sie sie nicht einzeln wählen:</source>
         <translation>Diese Einstellungen schützen Sie. Sie bleiben, wie sie sind, wenn Sie sie nicht einzeln wählen:</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="200"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="203"/>
         <source>weniger Schutz</source>
         <translation>weniger Schutz</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="224"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="227"/>
         <source>Wiederherstellen</source>
         <translation>Wiederherstellen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="231"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="234"/>
         <source>Schließen</source>
         <translation>Schließen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="231"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="234"/>
         <source>Abbrechen</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="238"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="241"/>
         <source>Andere Sicht …</source>
         <translation>Andere Sicht …</translation>
     </message>
@@ -10298,328 +10298,356 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
 <context>
     <name>qtmux::SavedViews</name>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="132"/>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="205"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="133"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="215"/>
         <source>Es ist nichts offen, was sich speichern ließe.</source>
         <translation>Es ist nichts offen, was sich speichern ließe.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="167"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="148"/>
+        <source>Inzwischen hat sich etwas geändert. Es ist nichts überschrieben.</source>
+        <translation>Inzwischen hat sich etwas geändert. Es ist nichts überschrieben.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="149"/>
+        <source>Die Sicht, die Sie ersetzen wollten, wurde inzwischen umbenannt oder gelöscht, oder sie ist nicht lesbar. Es ist nichts überschrieben.</source>
+        <translation>Die Sicht, die Sie ersetzen wollten, wurde inzwischen umbenannt oder gelöscht, oder sie ist nicht lesbar. Es ist nichts überschrieben.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="177"/>
         <source>Familien, Projekte und Rollen sind nicht geladen. Die Sicht enthält sie nicht.</source>
         <translation>Familien, Projekte und Rollen sind nicht geladen. Die Sicht enthält sie nicht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="183"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="193"/>
         <source>Fenster „%1“: Diese Art von Sitzung lässt sich nicht speichern.</source>
         <translation>Fenster „%1“: Diese Art von Sitzung lässt sich nicht speichern.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="211"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="222"/>
         <source>Die Einstellung „%1“ fehlt.</source>
         <translation>Die Einstellung „%1“ fehlt.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="212"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="223"/>
         <source>Fenster „%1“: Der Verlauf eines Bereichs fehlt.</source>
         <translation>Fenster „%1“: Der Verlauf eines Bereichs fehlt.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="213"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="224"/>
         <source>Fenster „%1“: Eine Sitzung fehlt.</source>
         <translation>Fenster „%1“: Eine Sitzung fehlt.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="223"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="234"/>
         <source>an</source>
         <translation>an</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="223"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="234"/>
         <source>aus</source>
         <translation>aus</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="228"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="245"/>
         <source>Sprache</source>
         <translation>Sprache</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="229"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="246"/>
         <source>Design</source>
         <translation>Design</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="230"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="247"/>
         <source>Schriftart</source>
         <translation>Schriftart</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="231"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="248"/>
         <source>Schriftgröße</source>
         <translation>Schriftgröße</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="232"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="249"/>
         <source>Programmier-Ligaturen</source>
         <translation>Programmier-Ligaturen</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="233"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="250"/>
         <source>GPU-Glyph-Atlas</source>
         <translation>GPU-Glyph-Atlas</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="234"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="251"/>
         <source>Programmen melden, dass QTmux Hyperlinks versteht</source>
         <translation>Programmen melden, dass QTmux Hyperlinks versteht</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="235"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="252"/>
         <source>Auswahl automatisch kopieren</source>
         <translation>Auswahl automatisch kopieren</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="236"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="253"/>
         <source>Rechtsklick fügt ein</source>
         <translation>Rechtsklick fügt ein</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="237"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="254"/>
         <source>Vor mehrzeiligem Einfügen warnen</source>
         <translation>Vor mehrzeiligem Einfügen warnen</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="238"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="255"/>
         <source>Vor dem Schließen nachfragen</source>
         <translation>Vor dem Schließen nachfragen</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="239"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="256"/>
         <source>Mausrad in Vollbild-Anwendungen</source>
         <translation>Mausrad in Vollbild-Anwendungen</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="240"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="257"/>
         <source>Programme dürfen die Zwischenablage füllen</source>
         <translation>Programme dürfen die Zwischenablage füllen</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="241"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="258"/>
         <source>Farbschema (Dunkel)</source>
         <translation>Farbschema (Dunkel)</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="242"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="259"/>
         <source>Farbschema (Hell)</source>
         <translation>Farbschema (Hell)</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="243"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="260"/>
         <source>Eigene Farbschemata</source>
         <translation>Eigene Farbschemata</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="248"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="263"/>
         <source>Tastenkürzel „%1“</source>
         <translation>Tastenkürzel „%1“</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="255"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="270"/>
         <source>Vorgabe des Systems</source>
         <translation>Vorgabe des Systems</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="257"/>
         <source>1 Schema</source>
-        <translation>1 Schema</translation>
+        <translation type="vanished">1 Schema</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="257"/>
         <source>%1 Schemata</source>
-        <translation>%1 Schemata</translation>
+        <translation type="vanished">%1 Schemata</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="259"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="273"/>
         <source>immer</source>
         <translation>immer</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="259"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="273"/>
         <source>nur wenn etwas läuft</source>
         <translation>nur wenn etwas läuft</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="259"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="273"/>
         <source>nie</source>
         <translation>nie</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="261"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="275"/>
         <source>hell</source>
         <translation>hell</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="261"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="275"/>
         <source>dunkel</source>
         <translation>dunkel</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="261"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="275"/>
         <source>wie das System</source>
         <translation>wie das System</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="262"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="276"/>
         <source>Nur auf Anforderung</source>
         <translation>Nur auf Anforderung</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="262"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="276"/>
         <source>Immer</source>
         <translation>Immer</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="284"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="298"/>
         <source>Diese Sicht stammt von einer anderen Installation von QTmux. Hier lässt sie sich noch nicht wiederherstellen.</source>
         <translation>Diese Sicht stammt von einer anderen Installation von QTmux. Hier lässt sie sich noch nicht wiederherstellen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="334"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="349"/>
         <source>%1 × %2</source>
         <translation>%1 × %2</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="335"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="350"/>
         <source>Breite der Seitenleiste</source>
         <translation>Breite der Seitenleiste</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="336"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="351"/>
         <source>Seitenleiste eingeklappt</source>
         <translation>Seitenleiste eingeklappt</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="337"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="352"/>
         <source>Statusleiste</source>
         <translation>Statusleiste</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="338"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="353"/>
         <source>Größe des Fensters</source>
         <translation>Größe des Fensters</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="343"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="358"/>
         <source>Eingeklappte Gruppen</source>
         <translation>Eingeklappte Gruppen</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="346"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="361"/>
         <source>Familien, Projekte und Rollen sind nicht geladen. Neue Sitzungen kommen deshalb ohne Rolle.</source>
         <translation>Familien, Projekte und Rollen sind nicht geladen. Neue Sitzungen kommen deshalb ohne Rolle.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="354"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="369"/>
         <source>Familien oder Projekte waren beim Speichern anders. Daran ändert das Wiederherstellen nichts.</source>
         <translation>Familien oder Projekte waren beim Speichern anders. Daran ändert das Wiederherstellen nichts.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="356"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="371"/>
         <source>Die Rechte waren beim Speichern anders eingestellt. Auch sie bleiben, wie sie sind.</source>
         <translation>Die Rechte waren beim Speichern anders eingestellt. Auch sie bleiben, wie sie sind.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="387"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="403"/>
         <source>Fenster ohne Namen</source>
         <translation>Fenster ohne Namen</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="387"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="403"/>
         <source>Fenster „%1“</source>
         <translation>Fenster „%1“</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="405"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="421"/>
         <source>Sitzung #%1</source>
         <translation>Sitzung #%1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="406"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="422"/>
         <source>eine andere Sitzung dieser Sicht</source>
         <translation>eine andere Sitzung dieser Sicht</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="413"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="429"/>
         <source>Wird nicht angelegt: Das Verzeichnis gibt es nicht.</source>
         <translation>Wird nicht angelegt: Das Verzeichnis gibt es nicht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="414"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="430"/>
         <source>Wird nicht angelegt: Diese Sitzung steht schon weiter vorn in der Sicht.</source>
         <translation>Wird nicht angelegt: Diese Sitzung steht schon weiter vorn in der Sicht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="415"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="431"/>
         <source>Kommt ohne Agent: Sein Gespräch läuft schon (%1).</source>
         <translation>Kommt ohne Agent: Sein Gespräch läuft schon (%1).</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="416"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="432"/>
         <source>Kommt ohne Agent: Sein Gespräch bekommt eine andere Sitzung dieser Sicht.</source>
         <translation>Kommt ohne Agent: Sein Gespräch bekommt eine andere Sitzung dieser Sicht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="417"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="433"/>
         <source>Kommt ohne Agent: QTmux weiß nicht, womit er gestartet wurde.</source>
         <translation>Kommt ohne Agent: QTmux weiß nicht, womit er gestartet wurde.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="420"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="436"/>
         <source>Der Agent beginnt ein neues Gespräch.</source>
         <translation>Der Agent beginnt ein neues Gespräch.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="421"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="437"/>
         <source>Kommt ohne Rolle: Das Projekt oder die Familie gibt es hier nicht.</source>
         <translation>Kommt ohne Rolle: Das Projekt oder die Familie gibt es hier nicht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="422"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="438"/>
         <source>Kommt ohne Rolle: An dieser Stelle gibt es die Rolle nicht.</source>
         <translation>Kommt ohne Rolle: An dieser Stelle gibt es die Rolle nicht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="423"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="439"/>
         <source>Kommt ohne Rolle: Sie ist schon vergeben (%1).</source>
         <translation>Kommt ohne Rolle: Sie ist schon vergeben (%1).</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="424"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="440"/>
         <source>Behält die Rolle, die sie im Aufbau hier hat; in der Sicht steht eine andere.</source>
         <translation>Behält die Rolle, die sie im Aufbau hier hat; in der Sicht steht eine andere.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="425"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="441"/>
         <source>Liegt auf einem anderen Rechner; geprüft hat QTmux das nicht.</source>
         <translation>Liegt auf einem anderen Rechner; geprüft hat QTmux das nicht.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="432"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="448"/>
         <source>Die Startzeile wählt ihr Gespräch selbst. Eine andere Sitzung mit diesem Agenten im selben Ordner kann dasselbe bekommen.</source>
         <translation>Die Startzeile wählt ihr Gespräch selbst. Eine andere Sitzung mit diesem Agenten im selben Ordner kann dasselbe bekommen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="490"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="466"/>
+        <source>„%1“</source>
+        <translation>„%1“</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="467"/>
+        <source>%1 weitere</source>
+        <translation>%1 weitere</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="468"/>
+        <source>Eigene Farbschemata kommen dazu: %1</source>
+        <translation>Eigene Farbschemata kommen dazu: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="480"/>
+        <source>%1 bleibt, wie es ist: Das Kürzel der Sicht gehört hier zu „%2“.</source>
+        <translation>%1 bleibt, wie es ist: Das Kürzel der Sicht gehört hier zu „%2“.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="517"/>
         <source>Die Rolle fehlt.</source>
         <translation>Die Rolle fehlt.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="498"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="525"/>
         <source>Die Sitzung ließ sich nicht anlegen.</source>
         <translation>Die Sitzung ließ sich nicht anlegen.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SavedViews.cpp" line="531"/>
+        <location filename="../src/viewmodels/SavedViews.cpp" line="561"/>
         <source>Ein Teil der Einstellungen ließ sich nicht übernehmen.</source>
         <translation>Ein Teil der Einstellungen ließ sich nicht übernehmen.</translation>
     </message>
@@ -11784,7 +11812,7 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
     </message>
     <message>
         <location filename="../src/core/SavedView.cpp" line="223"/>
-        <location filename="../src/core/SavedViewSettings.cpp" line="110"/>
+        <location filename="../src/core/SavedViewSettings.cpp" line="171"/>
         <source>Diese Einstellung gehört nicht zu einer Sicht.</source>
         <translation>Diese Einstellung gehört nicht zu einer Sicht.</translation>
     </message>
@@ -11845,55 +11873,60 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation>Die Sicht stammt aus einer neueren QTmux-Fassung (Format %1, bekannt ist %2).</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewStore.cpp" line="42"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="43"/>
         <source>Der Dateiname ist nicht der einer gespeicherten Sicht.</source>
         <translation>Der Dateiname ist nicht der einer gespeicherten Sicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewStore.cpp" line="45"/>
-        <location filename="../src/core/SavedViewStore.cpp" line="159"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="46"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="165"/>
         <source>Diese Sicht gibt es nicht mehr.</source>
         <translation>Diese Sicht gibt es nicht mehr.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewStore.cpp" line="48"/>
-        <location filename="../src/core/SavedViewStore.cpp" line="162"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="49"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="168"/>
         <source>An der Stelle der Sicht liegt keine gewöhnliche Datei.</source>
         <translation>An der Stelle der Sicht liegt keine gewöhnliche Datei.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewStore.cpp" line="55"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="56"/>
         <source>In der Datei steht eine andere Kennung als in ihrem Namen.</source>
         <translation>In der Datei steht eine andere Kennung als in ihrem Namen.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewStore.cpp" line="93"/>
-        <location filename="../src/core/SavedViewStore.cpp" line="99"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="95"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="101"/>
         <source>Die Kennung der Sicht ist ungültig.</source>
         <translation>Die Kennung der Sicht ist ungültig.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewStore.cpp" line="114"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="116"/>
+        <source>Diese Sicht hat sich inzwischen geändert, oder es gibt sie nicht mehr. Es ist nichts überschrieben.</source>
+        <translation>Diese Sicht hat sich inzwischen geändert, oder es gibt sie nicht mehr. Es ist nichts überschrieben.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/SavedViewStore.cpp" line="120"/>
         <source>Es sind schon %1 Sichten gespeichert. Löschen Sie zuerst eine.</source>
         <translation>Es sind schon %1 Sichten gespeichert. Löschen Sie zuerst eine.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewStore.cpp" line="121"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="127"/>
         <source>Die Sicht ließ sich nicht speichern: %1</source>
         <translation>Die Sicht ließ sich nicht speichern: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewStore.cpp" line="143"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="149"/>
         <source>Ein Teil dieser Sicht lässt sich nicht lesen und ginge beim Umbenennen verloren. Die Datei bleibt, wie sie ist.</source>
         <translation>Ein Teil dieser Sicht lässt sich nicht lesen und ginge beim Umbenennen verloren. Die Datei bleibt, wie sie ist.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewStore.cpp" line="150"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="156"/>
         <source>Mit diesem Namen wird die Sicht zu groß, und ein Verlauf ginge verloren. Wählen Sie einen kürzeren Namen.</source>
         <translation>Mit diesem Namen wird die Sicht zu groß, und ein Verlauf ginge verloren. Wählen Sie einen kürzeren Namen.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewStore.cpp" line="165"/>
+        <location filename="../src/core/SavedViewStore.cpp" line="171"/>
         <source>Die Sicht ließ sich nicht löschen: %1</source>
         <translation>Die Sicht ließ sich nicht löschen: %1</translation>
     </message>
@@ -11938,17 +11971,17 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation>Gewählt ist etwas, das in dieser Sicht nicht steht.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewSettings.cpp" line="112"/>
+        <location filename="../src/core/SavedViewSettings.cpp" line="173"/>
         <source>Diese Aktion gibt es in dieser Fassung von QTmux nicht.</source>
         <translation>Diese Aktion gibt es in dieser Fassung von QTmux nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewSettings.cpp" line="114"/>
+        <location filename="../src/core/SavedViewSettings.cpp" line="175"/>
         <source>Dieses Farbschema gibt es hier nicht.</source>
         <translation>Dieses Farbschema gibt es hier nicht.</translation>
     </message>
     <message>
-        <location filename="../src/core/SavedViewSettings.cpp" line="115"/>
+        <location filename="../src/core/SavedViewSettings.cpp" line="176"/>
         <source>Der Wert passt nicht zu dieser Einstellung.</source>
         <translation>Der Wert passt nicht zu dieser Einstellung.</translation>
     </message>

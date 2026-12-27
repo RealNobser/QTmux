@@ -1,5 +1,6 @@
 // Gespeicherte Sichten am ganzen Programm (QTMUX-210): das echte Main.qml, die echten Dialoge, Sitzungen mit der Test-Shell.
 // Agenten sind nur vorgemerkte Startzeilen: Die Test-Shell nimmt sie an und führt nichts davon aus.
+#include "ColorScheme.h"
 #include "DialogSettled.h"
 #include "InstallationId.h"
 #include "SavedViews.h"
@@ -30,6 +31,7 @@ void itemsNamed(QQuickItem *root, const QString &name, QList<QQuickItem *> *out)
     if (root->objectName() == name && root->isVisible()) *out << root;
     for (QQuickItem *c : root->childItems()) itemsNamed(c, name, out);
 }
+constexpr int kShellMs = 20000;   // so lange darf eine Shell auf einem ausgelasteten Rechner brauchen
 const QString kRef = QStringLiteral("11111111-2222-4333-8444-555555555555");
 }  // namespace
 
@@ -99,6 +101,7 @@ class TestViewsMain : public QObject {
             s.setValue(QStringLiteral("window/confirmClose"), 2);
         }
         HotkeyRegistry::instance()->reload();
+        ColorSchemeRegistry::instance()->reload();
         HierarchyStore *hs = HierarchyStore::instance();
         const auto was = hs->hierarchy();
         for (const auto &m : was.memberships()) hs->clearMembership(m.sessionUid);
@@ -138,7 +141,7 @@ class TestViewsMain : public QObject {
     static bool noAgentStarts(Session *s)
     {
         const auto text = [s] { return s->screen()->screenText().simplified().remove(u' '); };
-        if (!QTest::qWaitFor([&] { return text().contains(QStringLiteral("bereit>")); })) return false;
+        if (!QTest::qWaitFor([&] { return text().contains(QStringLiteral("bereit>")); }, kShellMs)) return false;
         return !QTest::qWaitFor([&] { return text().contains(QStringLiteral("claude")); }, 1500);
     }
     /// Führt eine Vorschau sofort aus, ohne Dialog.
@@ -177,7 +180,7 @@ private slots:
         first->write("cd " + d1.toLocal8Bit() + "\r");
         const auto dirNow = [&](Session *s) { return QFileInfo(m_sessions->sessionConfig(m_sessions->rowForId(s->id())).value("workingDir").toString()).canonicalFilePath(); };
 #ifndef Q_OS_WIN
-        QTRY_COMPARE(dirNow(first), QFileInfo(d1).canonicalFilePath());
+        QTRY_COMPARE_WITH_TIMEOUT(dirNow(first), QFileInfo(d1).canonicalFilePath(), kShellMs);
 #endif
         m_sessions->seedAgentConfig(firstRow, QStringLiteral("claude"), QStringLiteral("claude --verbose"), kRef);
         m_sessions->setRestoredAgentModel(firstRow, QStringLiteral("claude-opus-5-6"));
@@ -239,9 +242,9 @@ private slots:
         QCOMPARE(back, uids);
         Session *one = byUid(uids.at(0));
 #ifndef Q_OS_WIN
-        QTRY_COMPARE(dirNow(one), QFileInfo(d1).canonicalFilePath());
+        QTRY_COMPARE_WITH_TIMEOUT(dirNow(one), QFileInfo(d1).canonicalFilePath(), kShellMs);
 #endif
-        QTRY_VERIFY2(one->screen()->screenText().simplified().remove(' ').contains(QStringLiteral("--resume") + kRef), qPrintable(one->screen()->screenText()));
+        QTRY_VERIFY2_WITH_TIMEOUT(one->screen()->screenText().simplified().remove(' ').contains(QStringLiteral("--resume") + kRef), qPrintable(one->screen()->screenText()), kShellMs);
         QCOMPARE(one->agentModel(), QStringLiteral("claude-opus-5-6"));
         const auto m = HierarchyStore::instance()->hierarchy().membershipOf(uids.at(1));
         QVERIFY(m && m->role == hierarchy::Role::Tester && m->node.id == u"p-1");
@@ -487,6 +490,59 @@ private slots:
         for (auto it = kept.cbegin(); it != kept.cend(); ++it) QCOMPARE(s.value(it.key()), it.value());
     }
 
+    // Eigene Farbschemata und Tastenkürzel, die seit dem Speichern dazukamen, überstehen das Wiederherstellen.
+    void whatCameLaterStays()
+    {
+        const auto line = [](const QString &name, const QString &fg) { return name + '|' + fg + QStringLiteral("|101010|abcdef|1|0,1,2,3,4,5,6,7,8,9,a,b,c,d,e,f"); };
+        ColorSchemeRegistry *colors = ColorSchemeRegistry::instance();
+        const auto have = [&](const QStringList &lines) {
+            QSettings().setValue(QStringLiteral("colorSchemes/imported"), lines);
+            colors->reload();
+        };
+        start();
+        if (QTest::currentTestFailed()) return;
+        const auto clean = qScopeGuard([&] { have({}); colors->setDarkScheme(QStringLiteral("QTmux Dunkel")); HotkeyRegistry::instance()->resetAll(); });
+        have({line("A", "aa0000")});
+        colors->setDarkScheme(QStringLiteral("A"));
+        HotkeyRegistry::instance()->setBinding(QStringLiteral("actVault"), QStringLiteral("Ctrl+J"));
+        const QString id = save(QStringLiteral("S"));
+
+        have({line("A", "aa0000"), line("B", "bb0000")});               // B kam dazu, das ist kein Unterschied; die Schriftgröße schon
+        m_main.win->setProperty("terminalFontSize", 20);
+        js(QStringLiteral("viewRestoreDialog.openFor('%1')").arg(id));
+        QTRY_VERIFY(m_restore->property("opened").toBool());
+        QVERIFY2(!texts(m_restore, "viewLookRow").join('|').contains(QStringLiteral("Farbschema")), qPrintable(texts(m_restore, "viewLookRow").join('|')));
+        click(m_restore, "viewRestoreNow");
+        if (QTest::currentTestFailed()) return;
+        QTRY_VERIFY(!parts(m_restore, "viewReportCounts").isEmpty());
+        js(QStringLiteral("viewRestoreDialog.close()"));
+        QVERIFY(colors->names().contains(QStringLiteral("A")) && colors->names().contains(QStringLiteral("B")));
+
+        have({line("A", "00aa00"), line("B", "bb0000")});               // A heißt gleich und sieht anders aus
+        HotkeyRegistry::instance()->reset(QStringLiteral("actVault"));
+        HotkeyRegistry::instance()->setBinding(QStringLiteral("actAbout"), QStringLiteral("Ctrl+J"));
+        js(QStringLiteral("viewRestoreDialog.openFor('%1')").arg(id));
+        QTRY_VERIFY(m_restore->property("opened").toBool());
+        const QStringList look = texts(m_restore, "viewLookRow");
+        QVERIFY2(look.contains(QStringLiteral("Eigene Farbschemata kommen dazu: „A (2)“")), qPrintable(look.join('|')));
+        QVERIFY2(look.contains(QStringLiteral("Farbschema (Dunkel): A → A (2)")), qPrintable(look.join('|')));
+        const QStringList left = texts(m_restore, "viewUnusable");
+        QVERIFY2(left.size() == 1 && left.first().contains(QStringLiteral("gehört hier zu")), qPrintable(left.join('|')));
+        click(m_restore, "viewRestoreNow");
+        if (QTest::currentTestFailed()) return;
+        QTRY_VERIFY(!parts(m_restore, "viewReportCounts").isEmpty());
+        js(QStringLiteral("viewRestoreDialog.close()"));
+        QCOMPARE(colors->names().filter(QRegularExpression(QStringLiteral("\\A[AB]( |\\z)"))), (QStringList{"A", "B", "A (2)"}));
+        QCOMPARE(colors->scheme(QStringLiteral("A")).fg, 0x00aa00u);
+        QCOMPARE(colors->scheme(QStringLiteral("A (2)")).fg, 0xaa0000u);
+        QCOMPARE(colors->darkScheme(), QStringLiteral("A (2)"));
+        QCOMPARE(HotkeyRegistry::instance()->sequence(QStringLiteral("actAbout")), QStringLiteral("Ctrl+J"));
+        QCOMPARE(HotkeyRegistry::instance()->sequence(QStringLiteral("actVault")), QString());
+
+        QVERIFY(run(id, true).value("done").toBool());                  // noch einmal: nichts doppelt
+        QCOMPARE(colors->names().filter(QStringLiteral("A (")), QStringList{"A (2)"});
+    }
+
     // Jede Einstellung des Fensters, die in eine Sicht gehört, kommt aus dem Fenster selbst: gespeichert ist sie erst später.
     void windowSettingsAreLive()
     {
@@ -645,8 +701,12 @@ private slots:
         const auto warned = [&] { return texts(m_restore, "viewNote", "what").filter(QStringLiteral("kann dasselbe bekommen")).size(); };
         QCOMPARE(warned(), 2);
         click(m_restore, "viewRestoreNow");
-        for (const QString &u : uids) QTRY_VERIFY(byUid(u) && byUid(u)->screen()->screenText().simplified().remove(' ').contains(QStringLiteral("codexresume--last")));   // bricht je nach Schrift um
+        if (QTest::currentTestFailed()) return;
+        for (const QString &u : uids) QTRY_VERIFY_WITH_TIMEOUT(byUid(u) && byUid(u)->screen()->screenText().simplified().remove(' ').contains(QStringLiteral("codexresume--last")), kShellMs);   // bricht je nach Schrift um
         QCOMPARE(warned(), 2);
+        // Das Ergebnis steht fest, der Bericht zeigt es trotzdem nicht: „Es läuft ein neues Gespräch“ wäre hier falsch.
+        for (const QString &u : uids) QTRY_COMPARE(byUid(u)->restoreOutcome(), 2);
+        QCOMPARE(texts(m_restore, "viewReportAgent", "what"), QStringList());
         js(QStringLiteral("viewRestoreDialog.close()"));
         SavedView v;
         QVERIFY(store().load(id, &v).ok());
@@ -665,6 +725,70 @@ private slots:
         const QVariantList notes = m_views->preview(id, true).value("notes").toList();
         QCOMPARE(notes.size(), 1);
         QVERIFY(notes.constFirst().toMap().value("text").toString().contains(QStringLiteral("kann dasselbe bekommen")));
+    }
+
+    // `claude` allein beginnt wirklich neu, und der Bericht sagt es.
+    void aNewTalkIsNamed()
+    {
+        start();
+        if (QTest::currentTestFailed()) return;
+        const QStringList uids = workWindow();
+        m_sessions->seedAgentConfig(m_sessions->rowForId(byUid(uids.at(0))->id()), QStringLiteral("claude"), QStringLiteral("claude"), QString());
+        const QString id = save(QStringLiteral("A"));
+        closeWork();
+        js(QStringLiteral("viewRestoreDialog.openFor('%1')").arg(id));
+        QTRY_VERIFY(m_restore->property("opened").toBool());
+        click(m_restore, "viewRestoreNow");
+        if (QTest::currentTestFailed()) return;
+        QTRY_COMPARE_WITH_TIMEOUT(texts(m_restore, "viewReportAgent", "what"),
+                                  QStringList{QStringLiteral("Der Agent meldet seine Kennung nicht. Es läuft ein neues Gespräch.")}, kShellMs);
+    }
+
+    // „Ersetzen“ gilt der Sicht, nach der gefragt wurde, in dem Stand, in dem sie war.
+    void replacingAsksAgainAfterAChange_data()
+    {
+        QTest::addColumn<QString>("what");
+        QTest::addRow("umbenannt") << "name";
+        QTest::addRow("Inhalt geändert") << "content";
+        QTest::addRow("gelöscht") << "gone";
+    }
+    void replacingAsksAgainAfterAChange()
+    {
+        QFETCH(QString, what);
+        start();
+        if (QTest::currentTestFailed()) return;
+        const QString id = save(QStringLiteral("Abend"));
+        js(QStringLiteral("viewSaveDialog.start()"));
+        QTRY_VERIFY(m_save->property("opened").toBool());
+        part(m_save, "viewName")->setProperty("text", QStringLiteral("Abend"));
+        click(m_save, "viewSave");
+        QTRY_VERIFY(part(m_save, "viewReplace"));
+        // Ein zweites QTmux mit demselben Profil ändert sie, während hier die Frage offen ist.
+        SavedView v;
+        QVERIFY(store().load(id, &v).ok());
+        if (what == u"name") QVERIFY(store().rename(id, QStringLiteral("Wichtig")).ok());
+        else if (what == u"gone") QVERIFY(store().remove(SavedViewStore::fileNameFor(id)).ok());
+        else { v.windows[0].name = QStringLiteral("Anders"); QVERIFY(store().save(v).ok()); }
+        const auto bytes = [&] { QFile f(folder() + QStringLiteral("/views/") + SavedViewStore::fileNameFor(id)); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray(); };
+        const QByteArray changed = bytes();
+        QCOMPARE(changed.isEmpty(), what == u"gone");
+        click(m_save, "viewReplace");
+        if (QTest::currentTestFailed()) return;
+        QTRY_VERIFY(part(m_save, "viewSaveMessage"));
+        QCOMPARE(bytes(), changed);
+        QCOMPARE(store().list().views.size(), what == u"gone" ? 0 : 1);
+        QVERIFY(m_save->property("opened").toBool());
+        if (what != u"content") {                                       // der Name ist frei: Speichern legt eine neue an
+            QTRY_VERIFY(part(m_save, "viewSave"));
+            click(m_save, "viewSave");
+            QTRY_COMPARE(store().list().views.size(), what == u"gone" ? 1 : 2);
+            QCOMPARE(bytes(), changed);
+            return;
+        }
+        QTRY_VERIFY(part(m_save, "viewReplace"));                       // dieselbe Frage zum neuen Stand
+        click(m_save, "viewReplace");
+        QTRY_VERIFY(bytes() != changed);
+        QCOMPARE(store().list().views.size(), 1);
     }
 
     // Was angekreuzt aussieht, geschieht, und nur das: auch wenn die Liste neu entsteht oder die Vorschau neu kommt.
@@ -782,7 +906,7 @@ private slots:
         QVERIFY(store().load(id, &v).ok());
         v.installation = newId();
         QVERIFY(store().save(v).ok());
-        const QVariantMap r = m_views->save(QStringLiteral("A"), false, id);
+        const QVariantMap r = m_views->save(QStringLiteral("A"), false, id, false, store().list().views.constFirst().stamp);
         QVERIFY(!r.value("ok").toBool() && r.value("existsForeign").toBool());
         SavedView still;
         QVERIFY(store().load(id, &still).ok());

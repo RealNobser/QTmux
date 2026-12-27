@@ -46,7 +46,7 @@ private slots:
     void initTestCase()
     {
         QVERIFY(qtmux_test::useOwnSettings("savedviewsettings"));
-        m_rules = {HotkeyRegistry::instance()->actionIds(), ColorSchemeRegistry::instance()->names()};
+        m_rules = {HotkeyRegistry::instance()->actionIds(), ColorSchemeRegistry::instance()->names(), {}};
         QVERIFY(!m_rules.actions.isEmpty() && !m_rules.schemes.isEmpty());
     }
 
@@ -167,11 +167,72 @@ private slots:
         // Nicht gespeichert heißt Vorgabe: Die Warnung ist an, eine Sicht mit „an“ ändert nichts.
         const SettingsComparison c = compareSettings(viewOf({{"window/terminalFontSize", 15}, {"window/pasteWarnMultiline", true}, {"window/copyOnSelect", true},
                                                              {"ui/language", "de"}, {"mcp/token", "geheim"}}), current, m_rules, true);
-        QCOMPARE(c.differences, (QList<SettingDifference>{{"ui/language", QJsonValue::Undefined, "de", false}, {"window/copyOnSelect", false, true, false}}));
+        QCOMPARE(c.differences, (QList<SettingDifference>{{"ui/language", QJsonValue::Undefined, "de", false, {}}, {"window/copyOnSelect", false, true, false, {}}}));
         QCOMPARE(c.unusable.size(), 1);
         QVERIFY(!asked.contains("mcp/token"));
         // Ein Schema, das die Sicht mitbringt, darf sie auch wählen.
         QVERIFY(compareSettings(viewOf({{"colorSchemes/dark", "Meins"}, {"colorSchemes/imported", QJsonArray{kScheme}}}), {}, m_rules, true).unusable.isEmpty());
+    }
+
+    // Eigene Farbschemata: Nichts Heutiges geht verloren, nichts wird überschrieben, zweimal legt nichts doppelt an.
+    void ownSchemesAreAddedNeverReplaced()
+    {
+        const auto line = [](const QString &name, const QString &fg) { return name + '|' + fg + kScheme.mid(kScheme.indexOf(u'|', 6)); };
+        const QString key = QStringLiteral("colorSchemes/imported");
+        QStringList here{line("A", "1"), line("B", "2")};
+        QVariant dark = QStringLiteral("A");
+        const auto rules = [&] {
+            SettingRules r = m_rules;
+            for (const QString &l : std::as_const(here)) r.schemes << l.section(u'|', 0, 0);
+            return r;
+        };
+        const auto compare = [&](const QJsonObject &o) {
+            return compareSettings(viewOf(o), [&](const QString &k) { return k == key ? QVariant(here) : k == QLatin1String("colorSchemes/dark") ? dark : QVariant(); },
+                                   rules(), false);
+        };
+        const auto find = [](const SettingsComparison &c, const QString &k) {
+            for (const SettingDifference &d : c.differences) if (d.key == k) return d;
+            return SettingDifference{};
+        };
+        QVERIFY(compare({{key, QJsonArray{}}}).differences.isEmpty());                                 // die Sicht kennt keines
+        QVERIFY(compare({{key, QJsonArray{line("A", "1")}}}).differences.isEmpty());                    // B fehlt ihr: kein Unterschied
+
+        const QJsonObject view{{key, QJsonArray{line("A", "f"), line("C", "3"), line("Dracula", "4")}}, {"colorSchemes/dark", "A"}, {"colorSchemes/light", "C"}};
+        const SettingsComparison c = compare(view);
+        QVERIFY(c.unusable.isEmpty());
+        QCOMPARE(find(c, key).added, (QStringList{"A (2)", "C", "Dracula (2)"}));
+        const QStringList all = find(c, key).there.toVariant().toStringList();
+        QCOMPARE(all, (QStringList{line("A", "1"), line("B", "2"), line("A (2)", "f"), line("C", "3"), line("Dracula (2)", "4")}));
+        QCOMPARE(find(c, "colorSchemes/dark").there, QJsonValue("A (2)"));                             // gewählt war das der Sicht
+        QCOMPARE(find(c, "colorSchemes/light").there, QJsonValue("C"));
+
+        here = all;                                                                                    // übernommen, dann noch einmal
+        dark = QStringLiteral("A (2)");
+        const SettingsComparison again = compare(view);
+        QCOMPARE(find(again, key).key, QString());
+        QCOMPARE(find(again, "colorSchemes/dark").key, QString());
+        // Eine dritte Fassung von A bekommt die nächste Nummer.
+        QCOMPARE(find(compare({{key, QJsonArray{line("A", "9")}}}), key).added, QStringList{"A (3)"});
+    }
+
+    // Ein Kürzel der Sicht, das hier schon einer anderen Aktion gehört: Das heutige bleibt.
+    void takenKeysStay()
+    {
+        SettingRules rules = m_rules;
+        rules.keys = {{"actFind", "Ctrl+J"}, {"actSplitH", "Ctrl+E"}, {"actSplitV", "Ctrl+O"}, {"actVault", ""}, {"actAbout", ""}};
+        const auto compare = [&](const QJsonObject &o) {
+            return compareSettings(viewOf(o), [&](const QString &k) { return QVariant(rules.keys.value(k.mid(8))); }, rules, false);
+        };
+        SettingsComparison c = compare({{"hotkeys/actSplitH", "ctrl+j"}, {"hotkeys/actSplitV", "Ctrl+P"}});
+        QCOMPARE(c.keysTaken, (QList<KeysTaken>{{"hotkeys/actSplitH", "actFind"}}));
+        QCOMPARE(c.differences.size(), 1);
+        QCOMPARE(c.differences.first().key, QStringLiteral("hotkeys/actSplitV"));
+        c = compare({{"hotkeys/actFind", "Ctrl+E"}, {"hotkeys/actSplitH", "Ctrl+J"}});                 // getauscht: beide gehen
+        QVERIFY(c.keysTaken.isEmpty() && c.differences.size() == 2);
+        // Fällt eines weg, gehört sein heutiges wieder ihm: Dann bleibt auch das zweite.
+        c = compare({{"hotkeys/actFind", "Ctrl+O"}, {"hotkeys/actSplitH", "Ctrl+J"}});
+        QCOMPARE(c.keysTaken, (QList<KeysTaken>{{"hotkeys/actFind", "actSplitV"}, {"hotkeys/actSplitH", "actFind"}}));
+        QVERIFY(c.differences.isEmpty());
     }
 
     void protectionIsPointedOut_data()

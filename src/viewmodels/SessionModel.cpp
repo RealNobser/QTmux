@@ -1264,7 +1264,8 @@ void SessionModel::pruneHistoryExcept(const QList<int> &keys) const {
         const int n = f.left(f.size() - 4).toInt(&ok);   // "<n>.ans" -> n
         if (ok && !keys.contains(n) && !m_historyUnread.contains(n)) QFile::remove(d.filePath(f));
     }
-    // Endete QTmux mitten im Schreiben, bleibt die Zwischendatei von `QSaveFile` liegen: „<n>.ans.XXXXXX“.
+    // Endete QTmux mitten im Schreiben, kann die Zwischendatei von `QSaveFile` liegen bleiben: „<n>.ans.XXXXXX“. Unter Linux
+    // hat sie meist bis zum Abschluss keinen Namen und verschwindet dann von selbst.
     static const QRegularExpression rest(QStringLiteral("\\A[0-9]+\\.ans\\.[A-Za-z]{6}\\z"));
     for (const QString &f : d.entryList({QStringLiteral("*.ans.*")}, QDir::Files))
         if (rest.match(f).hasMatch()) QFile::remove(d.filePath(f));

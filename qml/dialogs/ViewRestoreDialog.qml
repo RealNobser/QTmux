@@ -26,7 +26,9 @@ AppDialog {
     property var allowed: []              // gewählte Schutzeinstellungen
     readonly property bool usable: info.ok === true
     readonly property bool anything: usable && (info.create > 0 || (lookCheck.checked && info.look.length > 0) || allowed.length > 0)
-    readonly property var agentRows: report ? agentItems.filter(i => i.outcome > 1 && report.sessionIds.indexOf(i.sessionId) >= 0) : []
+    // „Es läuft ein neues Gespräch“ (2, 3, 8) stimmt nicht, wenn die Startzeile ihr Gespräch selbst wählt (`codex resume --last`).
+    readonly property var agentRows: report ? agentItems.filter(i => i.outcome > 1 && report.sessionIds.indexOf(i.sessionId) >= 0
+                                                                && !([2, 3, 8].indexOf(i.outcome) >= 0 && report.ownTalk.indexOf(i.sessionId) >= 0)) : []
 
     title: report ? qsTr("Sicht wiederhergestellt") : qsTr("Sicht wiederherstellen")
     shownState: report ? "report" : "" + info.stamp + info.message
@@ -181,7 +183,7 @@ AppDialog {
                     required property var modelData
                     objectName: "viewLookRow"
                     Layout.leftMargin: 20
-                    text: modelData.label + ": " + modelData.here + " → " + modelData.there
+                    text: modelData.text || modelData.label + ": " + modelData.here + " → " + modelData.there
                 }
             }
             Small {
@@ -199,15 +201,12 @@ AppDialog {
                     // Die Wahl steht in `allowed`, das Häkchen zeigt sie nur: Die Liste entsteht neu, sobald sich etwas ändert.
                     checked: dlg.allowed.indexOf(modelData.key) >= 0
                     text: modelData.label + ": " + modelData.here + " → " + modelData.there + (modelData.weaker ? " (" + qsTr("weniger Schutz") + ")" : "")
-                    onToggled: {
-                        dlg.allow(modelData.key, checked)
-                        checked = Qt.binding(() => dlg.allowed.indexOf(modelData.key) >= 0)
-                    }
+                    onToggled: dlg.allow(modelData.key, checked)
                 }
             }
             Repeater {
                 model: !dlg.report && dlg.usable ? dlg.info.unusable : []
-                Small { required property string modelData; text: modelData }
+                Small { required property string modelData; objectName: "viewUnusable"; text: modelData }
             }
         }
         Flow {

@@ -27,6 +27,7 @@ using namespace savedview;
 
 namespace {
 
+constexpr int kMaxSchemes = 8;     // Farbschemata, die eine Zeile beim Namen nennt
 constexpr int kMaxNotes = 200;     // Zeilen in Vorschau und Bericht; der Rest steht als Zahl darunter
 constexpr int kShown = 160;        // Zeichen je Pfad, Wert oder Name in einer Zeile
 
@@ -124,7 +125,7 @@ QString SavedViews::remove(const QString &file) const { return m_store.remove(fi
 
 // --- Speichern ----------------------------------------------------------------------------------------------
 
-QVariantMap SavedViews::save(const QString &nameIn, bool withHistory, const QString &replaceId, bool asNew)
+QVariantMap SavedViews::save(const QString &nameIn, bool withHistory, const QString &replaceId, bool asNew, const QString &stamp)
 {
     const auto failed = [](const QString &why) { return QVariantMap{{"ok", false}, {"message", why}}; };
     const QString name = nameIn.trimmed();
@@ -134,22 +135,31 @@ QVariantMap SavedViews::save(const QString &nameIn, bool withHistory, const QStr
     if (!here.ok()) return failed(here.message);
 
     // Ein vorhandener Name: Nur der Mensch entscheidet. Gefragt wird nach dem Stand auf der Platte, auch beim Ersetzen.
-    if (!asNew) {
-        const ViewList all = m_store.list();
+    const bool replaces = !asNew && !replaceId.isEmpty();
+    const auto question = [&](const ViewList &all) -> QVariantMap {
         const ViewInfo *same = nullptr;
         for (const ViewInfo &v : all.views) {
             if (!v.status.ok() || v.name.compare(name, Qt::CaseInsensitive) != 0) continue;
-            if (!replaceId.isEmpty() && v.id == replaceId && v.installation == here.id) { same = nullptr; break; }
-            if (!same) same = &v;
+            if (!same || v.id == replaceId) same = &v;       // gibt es zwei, geht es weiter um die, nach der gefragt war
         }
         if (same)
-            return {{"ok", false}, {"exists", same->id}, {"existsForeign", same->installation != here.id},
-                    {"existsWhen", QDateTime::fromMSecsSinceEpoch(same->createdMs)}};
+            return {{"ok", false}, {"exists", same->id}, {"existsForeign", same->installation != here.id}, {"existsStamp", same->stamp},
+                    {"existsWhen", QDateTime::fromMSecsSinceEpoch(same->createdMs)},
+                    {"message", replaces ? tr("Inzwischen hat sich etwas geändert. Es ist nichts überschrieben.") : QString()}};
+        if (replaces) return failed(tr("Die Sicht, die Sie ersetzen wollten, wurde inzwischen umbenannt oder gelöscht, oder sie ist nicht lesbar. Es ist nichts überschrieben."));
+        return {};
+    };
+    if (!asNew) {
+        const ViewList all = m_store.list();
+        const bool asked = replaces && std::any_of(all.views.cbegin(), all.views.cend(), [&](const ViewInfo &v) {
+            return v.status.ok() && v.id == replaceId && v.installation == here.id && v.stamp == stamp && v.name.compare(name, Qt::CaseInsensitive) == 0;
+        });
+        if (const QVariantMap q = question(all); !asked && !q.isEmpty()) return q;
     }
 
     const QVariantMap st = state();
     SavedView v;
-    v.id = !asNew && isId(replaceId) ? replaceId : newId();
+    v.id = replaces ? replaceId : newId();
     v.name = name;
     v.createdMs = QDateTime::currentMSecsSinceEpoch();
     v.installation = here.id;
@@ -205,7 +215,8 @@ QVariantMap SavedViews::save(const QString &nameIn, bool withHistory, const QStr
     if (v.windows.isEmpty()) return failed(tr("Es ist nichts offen, was sich speichern ließe."));
     if (m_settings) v.settings = settingsToSave(m_settings->exportableKeys() + st.value("settings").toMap().keys(), [&](const QString &k) { return settingHere(st, k); });
 
-    const StoreResult r = m_store.save(v);
+    const StoreResult r = m_store.save(v, replaces ? stamp : QString());
+    if (r.error == StoreResult::Error::Changed) return question(m_store.list());
     if (!r.ok()) return failed(r.message);
     for (const Omission &o : r.view.omitted) {
         const QString what = o.what == Omission::What::Setting ? tr("Die Einstellung „%1“ fehlt.").arg(shown(o.key))
@@ -221,6 +232,12 @@ QVariantMap SavedViews::save(const QString &nameIn, bool withHistory, const QStr
 namespace {
 
 QString onOff(bool on) { return on ? SavedViews::tr("an") : SavedViews::tr("aus"); }
+
+QString actionName(const QString &action, QJSValue &actionLabel)
+{
+    const QString label = actionLabel.isCallable() ? actionLabel.call({action}).toString() : QString();
+    return label.isEmpty() ? shown(action) : label;
+}
 
 QString settingLabel(const QString &key, QJSValue &actionLabel)
 {
@@ -243,9 +260,7 @@ QString settingLabel(const QString &key, QJSValue &actionLabel)
         {QStringLiteral("colorSchemes/imported"), QT_TRANSLATE_NOOP("qtmux::SavedViews", "Eigene Farbschemata")}};
     if (const char *n = names.value(key, nullptr)) return SavedViews::tr(n);
     if (key.startsWith(QLatin1String("hotkeys/"))) {
-        const QString action = key.mid(8);
-        const QString label = actionLabel.isCallable() ? actionLabel.call({action}).toString() : QString();
-        return SavedViews::tr("Tastenkürzel „%1“").arg(label.isEmpty() ? shown(action) : label);
+        return SavedViews::tr("Tastenkürzel „%1“").arg(actionName(key.mid(8), actionLabel));
     }
     return shown(key);
 }
@@ -254,7 +269,6 @@ QString settingText(const QString &key, const QJsonValue &v)
 {
     if (v.isUndefined() || (v.isString() && v.toString().isEmpty())) return SavedViews::tr("Vorgabe des Systems");
     if (v.isBool()) return onOff(v.toBool());
-    if (v.isArray()) return v.toArray().size() == 1 ? SavedViews::tr("1 Schema") : SavedViews::tr("%1 Schemata").arg(v.toArray().size());
     if (key == QLatin1String("window/confirmClose"))
         return v.toInt() == 0 ? SavedViews::tr("immer") : v.toInt() == 1 ? SavedViews::tr("nur wenn etwas läuft") : SavedViews::tr("nie");
     if (key == QLatin1String("ui/themeMode"))
@@ -323,7 +337,8 @@ SavedViews::Prepared SavedViews::prepare(const QString &id, bool startAgents) co
     for (const auto &[at, who] : std::as_const(choosing))
         if (agentsAt.value(at) > 1) p.sameTalk << who;
 
-    const SettingRules rules{HotkeyRegistry::instance()->actionIds(), ColorSchemeRegistry::instance()->names()};
+    SettingRules rules{HotkeyRegistry::instance()->actionIds(), ColorSchemeRegistry::instance()->names(), {}};
+    for (const QString &action : std::as_const(rules.actions)) rules.keys.insert(action, HotkeyRegistry::instance()->sequence(action));
     const QVariantMap st = state();
     p.settings = compareSettings(p.view, [&](const QString &k) { return settingHere(st, k); }, rules, false);
 
@@ -373,6 +388,7 @@ SavedViews::Prepared SavedViews::prepare(const QString &id, bool startAgents) co
     for (const auto &[uid, window] : std::as_const(p.sameTalk)) add("=" + uid.toUtf8());
     for (const Note &n : p.plan.notes) add(n.sessionUid.toUtf8() + QByteArray::number(int(n.reason)) + n.detail.toUtf8());
     for (const SettingDifference &d : p.settings.differences) add(QJsonDocument(QJsonArray{d.key, d.here, d.there}).toJson(QJsonDocument::Compact));
+    for (const KeysTaken &t : p.settings.keysTaken) add(t.key.toUtf8() + '=' + t.action.toUtf8());
     add(QJsonDocument(QJsonArray::fromVariantList(p.look)).toJson(QJsonDocument::Compact));
     add(p.structure.toUtf8());
     p.stamp = QString::fromLatin1(hash.result().toHex());
@@ -445,6 +461,13 @@ QVariantMap SavedViews::described(const Prepared &p) const
     QVariantList look = p.look, protection, unusable;
     for (const SettingDifference &d : p.settings.differences) {
         QVariantMap row{{"key", d.key}, {"label", settingLabel(d.key, m_actionLabel)}, {"here", settingText(d.key, d.here)}, {"there", settingText(d.key, d.there)}};
+        if (!d.added.isEmpty()) {
+            QStringList names;
+            for (const QString &n : d.added.first(std::min<qsizetype>(d.added.size(), kMaxSchemes))) names << tr("„%1“").arg(shown(n));
+            if (d.added.size() > kMaxSchemes) names << tr("%1 weitere").arg(d.added.size() - kMaxSchemes);
+            look << QVariantMap{{"key", d.key}, {"text", tr("Eigene Farbschemata kommen dazu: %1").arg(names.join(QStringLiteral(", ")))}};
+            continue;
+        }
         if (isProtection(d.key)) {
             row.insert("weaker", d.warn);
             protection << row;
@@ -453,6 +476,9 @@ QVariantMap SavedViews::described(const Prepared &p) const
         }
     }
     for (const Omission &o : p.settings.unusable) unusable << settingLabel(o.key, m_actionLabel) + QStringLiteral(": ") + o.message;
+    for (const KeysTaken &t : p.settings.keysTaken)
+        unusable << tr("%1 bleibt, wie es ist: Das Kürzel der Sicht gehört hier zu „%2“.")
+                        .arg(settingLabel(t.key, m_actionLabel), actionName(t.action, m_actionLabel));
     out.insert({{"running", p.plan.kept.size()}, {"create", create}, {"impossible", impossible}, {"notes", noteRows(p, kMaxNotes)},
                 {"moreNotes", std::max<qsizetype>(0, p.plan.notes.size() + p.sameTalk.size() - kMaxNotes)}, {"look", look}, {"protection", protection},
                 {"unusable", unusable}, {"structure", p.structure}});
@@ -473,6 +499,7 @@ QVariantMap SavedViews::restore(const QString &id, const QString &stamp, bool st
     int paneId = state().value("nextPaneId").toInt();
     QStringList failed;
     QVariantList ids;
+    QVariantList ownTalk;   // Sitzungen, deren Startzeile ihr Gespräch selbst wählt: Ein neues beginnt dort nicht
     int windows = 0;
     {
         m_sessions->setRestoring(true);
@@ -501,6 +528,9 @@ QVariantMap SavedViews::restore(const QString &id, const QString &stamp, bool st
                 }
                 // Vor der ersten Ausgabe, darum gleich hier.
                 m_sessions->giveHistory(row, s.history, QDateTime::fromMSecsSinceEpoch(p.view.createdMs));
+                const QString line = s.agentCommand.isEmpty() ? s.program : s.agentCommand;
+                if (pane.startAgent && s.agentSessionRef.isEmpty() && AgentRegistry::conversationInLine(line).kind == LineConversation::Kind::Chosen)
+                    ownTalk << created->id();
                 made << created->id();
                 panes << paneId++;
                 ids << created->id();
@@ -534,7 +564,7 @@ QVariantMap SavedViews::restore(const QString &id, const QString &stamp, bool st
     for (const Session *s : m_sessions->sessions())
         if (s->uid() == p.plan.focusSession) focus = s->id();
     const Appearance &a = p.view.appearance;
-    return {{"done", true}, {"name", p.view.name}, {"windows", windows}, {"sessions", ids.size()}, {"sessionIds", ids}, {"running", p.plan.kept.size()},
+    return {{"done", true}, {"name", p.view.name}, {"windows", windows}, {"sessions", ids.size()}, {"sessionIds", ids}, {"ownTalk", ownTalk}, {"running", p.plan.kept.size()},
             {"notes", notes}, {"moreNotes", std::max<qsizetype>(0, p.plan.notes.size() + p.sameTalk.size() - kMaxNotes)}, {"failed", failed}, {"settings", written},
             {"focusSession", focus}, {"nextPaneId", paneId},
             {"look", !look ? QVariantMap()

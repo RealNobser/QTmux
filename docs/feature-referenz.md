@@ -785,7 +785,8 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Bleibt nach dem Kürzen kein Text, gilt der alte Verlauf weiter.
 - **Verlauf ganz oder gar nicht (QTMUX-239):** `saveHistoryFor` schreibt über `QSaveFile`. ⚠️ Ein nur teilweise
   geschriebener Block (Platte voll) steht allein im Rückgabewert von `write`; ohne die Prüfung ersetzte `commit` den alten
-  Verlauf durch einen halben. Zwischendateien eines harten Endes räumt `pruneHistoryExcept` weg.
+  Verlauf durch einen halben. Bleibt nach einem harten Ende eine Zwischendatei liegen
+  (macOS, Windows; unter Linux ist sie bis zum Abschluss meist namenlos), räumt `pruneHistoryExcept` sie weg.
 - **Ehrlichkeits-Marker in wiederhergestellten Sessions (`Session::markRestored`):** Nach
   einem Neustart sieht eine `Full`-Session **vollständig lebendig** aus — Titel, Verzeichnis,
   kompletter Verlauf — aber der Prozess dahinter ist **immer** tot (am Neustart gemessen,
@@ -2416,8 +2417,15 @@ Aufbaus gibt es noch nicht.
 - **Einstellungen:** Aussehen und Bedienung kommen mit einem Häkchen (vorab an, Unterschiede stehen darunter). Was den
   Menschen schützt (`isProtection`), steht einzeln da, vorab aus. Gespeichert werden auch die festen Vorgaben
   (`settingsToSave`), sonst käme eine später geänderte nicht zurück. ⚠️ Nie geänderte Tastenkürzel stehen nicht in der Sicht.
+  Eigene Farbschemata sind eine Liste und kommen nur dazu: Keines von heute geht verloren. Trägt eines der Sicht einen schon
+  vergebenen Namen und andere Farben, kommt es als „Name (2)“, und war es dort gewählt, wird dieses gewählt. Gehört ein Kürzel der
+  Sicht hier schon einer anderen Aktion, bleibt das heutige, und die Vorschau sagt es (der Import einer Einstellungsdatei prüft das nicht).
+- **Ersetzen:** Die Frage „gibt es schon“ merkt sich den Abdruck der Datei (`ViewInfo::stamp`), `SavedViewStore::save` prüft ihn
+  unmittelbar vor dem Schreiben. Hat ein zweites QTmux mit demselben Profil die Sicht inzwischen umbenannt, geändert oder gelöscht,
+  wird nichts überschrieben und neu gefragt. Eine Sperre über Prozesse hinweg ist das nicht.
 - **Gleiches Gespräch:** Wählt eine Startzeile ihr Gespräch selbst (`codex resume --last`) und hat eine zweite Sitzung mit demselben
-  Agenten denselben Ordner, sagen Vorschau und Bericht, dass beide dasselbe bekommen können. Verhindern kann QTmux es nicht.
+  Agenten denselben Ordner, sagen Vorschau und Bericht, dass beide dasselbe bekommen können. Verhindern kann QTmux es nicht. Den Satz „Es läuft ein neues
+  Gespräch“ zeigt der Bericht für solche Sitzungen nicht (`ownTalk`).
 - **Ordner** fragt die Vorschau je Verzeichnis einmal: Ein fehlendes Laufwerk antwortet langsam (gemessen: 256 fehlende Ordner
   unter `/home` auf dem Mac, je einzeln gefragt, 3,8 s).
 

@@ -21,7 +21,8 @@ struct StoreResult {
         PartlyReadable,  ///< Umbenennen schriebe nicht alles zurück; `view.omitted` nennt, was verloren ginge
         TooManyViews,
         BadRequest,      ///< unzulässiger Name oder eine Sicht, die sich nicht schreiben lässt
-        WriteFailed
+        WriteFailed,
+        Changed          ///< seit der Frage, ob sie ersetzt werden darf, geändert oder weg; nichts geschrieben
     };
     Error error = Error::None;
     QString message;     ///< Satz für den Menschen; leer bei Erfolg
@@ -40,6 +41,7 @@ struct ViewInfo {
     int windows = 0;
     int sessions = 0;
     bool hasHistory = false;
+    QString stamp;       ///< Abdruck der Datei, Name und Inhalt; für `save(view, stamp)`
 };
 
 struct ViewList {
@@ -67,7 +69,8 @@ public:
     StoreResult load(const QString &id, SavedView *out) const;
     /// Legt an oder ersetzt die lesbare Sicht mit derselben Kennung. Atomar, nur für den Benutzer lesbar. Was dabei
     /// wegfiel, steht auch bei Erfolg in `view.omitted`.
-    StoreResult save(const SavedView &view) const;
+    /// Mit `stamp` nur, wenn die Datei noch genau die ist, nach der gefragt wurde; geprüft unmittelbar vor dem Schreiben.
+    StoreResult save(const SavedView &view, const QString &stamp = {}) const;
     /// Ändert nur den Namen. Fiele beim Lesen oder beim Schreiben etwas weg, etwa ein Verlauf, weil die Datei mit dem
     /// längeren Namen zu groß wird, bleibt sie, wie sie ist: `PartlyReadable`.
     StoreResult rename(const QString &id, const QString &name) const;
@@ -76,9 +79,9 @@ public:
 
 private:
     QString pathOf(const QString &fileName) const;
-    StoreResult read(const QString &fileName, SavedView *out, int *leftMs = nullptr) const;
+    StoreResult read(const QString &fileName, SavedView *out, int *leftMs = nullptr, QString *stamp = nullptr) const;
     /// `json` und `written` stammen aus `toJson` der Sicht `id`.
-    StoreResult write(const QString &id, const QByteArray &json, const Result &written) const;
+    StoreResult write(const QString &id, const QByteArray &json, const Result &written, const QString &stamp = {}) const;
 
     QString m_folder;
     safefile::Reader m_read;

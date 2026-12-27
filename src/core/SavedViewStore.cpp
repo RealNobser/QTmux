@@ -4,6 +4,7 @@
 #include "SafeFileRead.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -35,7 +36,7 @@ QString SavedViewStore::fileNameFor(const QString &id) { return isId(id) ? id + 
 
 QString SavedViewStore::pathOf(const QString &fileName) const { return m_folder + QLatin1Char('/') + fileName; }
 
-StoreResult SavedViewStore::read(const QString &fileName, SavedView *out, int *leftMs) const
+StoreResult SavedViewStore::read(const QString &fileName, SavedView *out, int *leftMs, QString *stamp) const
 {
     const QString id = fileName.chopped(qMin(fileName.size(), kSuffix.size()));
     if (fileNameFor(id) != fileName)
@@ -53,6 +54,7 @@ StoreResult SavedViewStore::read(const QString &fileName, SavedView *out, int *l
     if (!r.ok()) return failure(E::BadContent, r.message, r);
     if (view.id != id)
         return failure(E::WrongId, QCoreApplication::translate("qtmux::savedview", "In der Datei steht eine andere Kennung als in ihrem Namen."), r);
+    if (stamp) *stamp = QString::fromLatin1(QCryptographicHash::hash(file.data, QCryptographicHash::Sha256).toHex());
     *out = view;
     return {E::None, {}, r};
 }
@@ -67,7 +69,7 @@ ViewList SavedViewStore::list() const
         SavedView v;
         ViewInfo info;
         info.fileName = fileName;
-        info.status = read(fileName, &v, &leftMs);
+        info.status = read(fileName, &v, &leftMs, &info.stamp);
         if (info.status.ok()) {
             info.id = v.id;
             info.name = v.name;
@@ -94,21 +96,25 @@ StoreResult SavedViewStore::load(const QString &id, SavedView *out) const
     return read(fileNameFor(id), out);
 }
 
-StoreResult SavedViewStore::save(const SavedView &view) const
+StoreResult SavedViewStore::save(const SavedView &view, const QString &stamp) const
 {
     if (!isId(view.id)) return failure(E::BadName, QCoreApplication::translate("qtmux::savedview", "Die Kennung der Sicht ist ungültig."));
     QByteArray json;
     const Result written = toJson(view, &json);
     if (!written.ok()) return failure(E::BadRequest, written.message, written);
-    return write(view.id, json, written);
+    return write(view.id, json, written, stamp);
 }
 
-StoreResult SavedViewStore::write(const QString &id, const QByteArray &json, const Result &written) const
+StoreResult SavedViewStore::write(const QString &id, const QByteArray &json, const Result &written, const QString &stamp) const
 {
     // Ersetzt wird nur, was sich als genau diese Sicht lesen lässt.
     const QString fileName = fileNameFor(id);
     SavedView old;
-    const StoreResult before = read(fileName, &old);
+    QString now;
+    const StoreResult before = read(fileName, &old, nullptr, &now);
+    if (!stamp.isEmpty() && (before.error == E::NotFound || (before.ok() && now != stamp)))
+        return failure(E::Changed, QCoreApplication::translate("qtmux::savedview", "Diese Sicht hat sich inzwischen geändert, oder es gibt sie nicht "
+                                                                                  "mehr. Es ist nichts überschrieben."));
     if (before.error == E::NotFound) {
         if (candidates(m_folder).size() >= kMaxViews)
             return failure(E::TooManyViews, QCoreApplication::translate("qtmux::savedview", "Es sind schon %1 Sichten gespeichert. Löschen Sie "

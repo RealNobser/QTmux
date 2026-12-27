@@ -55,9 +55,12 @@ public:
     /// activeWindow, settings: {Schlüssel: Wert, wo er noch nicht gespeichert sein kann}, nextPaneId, sidebarWidth, sidebarCollapsed, statusBarVisible, collapsedGroups, x, y, width, height}.
     ///
     /// Heißt schon eine Sicht so, geschieht nichts, und die Antwort nennt sie: {ok: false, exists: id, existsForeign,
-    /// existsWhen}. Dann entscheidet der Mensch: `replaceId` ersetzt genau diese, `asNew` legt eine zweite an.
+    /// existsWhen, existsStamp}. Dann entscheidet der Mensch: `replaceId` mit `stamp` ersetzt genau diese in genau diesem
+    /// Stand, `asNew` legt eine zweite an. Ist sie inzwischen anders, wird nichts überschrieben: Es kommt dieselbe Frage
+    /// zum neuen Stand, dazu `message`; heißt keine mehr so, nur `message`.
     /// Sonst {ok, message, omitted: [Satz]}.
-    Q_INVOKABLE QVariantMap save(const QString &name, bool withHistory, const QString &replaceId = {}, bool asNew = false);
+    Q_INVOKABLE QVariantMap save(const QString &name, bool withHistory, const QString &replaceId = {}, bool asNew = false,
+                                 const QString &stamp = {});
     /// Leer = geschehen, sonst der Grund.
     Q_INVOKABLE QString rename(const QString &id, const QString &name) const;
     Q_INVOKABLE QString remove(const QString &file) const;
