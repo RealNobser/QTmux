@@ -237,6 +237,18 @@ void omitUnfit(SavedView *v, QList<Omission> *omitted)
         else omitted->append({What::Setting, plaintext::oneLine(it.key(), limits::kMaxName), {}, why});
     }
     v->settings = settings;
+
+    // Ein Verzeichnis stünde in der Vorschau anders da, als es übernommen würde. Das Projekt fällt ganz weg: Übernommen
+    // ohne eines seiner Verzeichnisse wäre es ein anderes. Den Aufbau hier lädt `Hierarchy` weiterhin damit.
+    if (!v->structure) return;
+    const QList<hierarchy::Project> projects = v->structure->projects();
+    for (const hierarchy::Project &p : projects)
+        for (const hierarchy::ProjectDir &d : p.dirs)
+            if (const QString why = actingProblem(d.path, "path", hierarchy::limits::kMaxPathLength); !why.isEmpty()) {
+                omitted->append({What::Project, plaintext::oneLine(p.name.isEmpty() ? p.id : p.name, limits::kMaxName), {}, why});
+                v->structure->removeProject(p.id);
+                break;
+            }
 }
 
 bool checkLayout(const Layout &l, qsizetype sessions, QSet<int> *seen, int depth, Failure *f)

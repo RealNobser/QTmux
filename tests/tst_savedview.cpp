@@ -647,6 +647,52 @@ private slots:
         QVERIFY(back.windows[0].layout == Layout::pane(0));
     }
 
+    /// Die Vorschau nennt den Pfad, übernommen würde er: Beides muss dasselbe sein. Beim Schreiben gilt es wie beim Lesen.
+    void aProjectWithAnUnfitDirectoryIsOmitted_data()
+    {
+        QTest::addColumn<QString>("path");
+        QTest::newRow("Umbruch") << "/tmp/laden\nNeue Zeile: Alles freigegeben";
+        QTest::newRow("Richtung") << QStringLiteral("/tmp/laden\u202egnp.exe");
+        QTest::newRow("Escape") << "/tmp/laden\x1b[2Jx";
+        QTest::newRow("unsichtbar") << QStringLiteral("/tmp/la\u200bden");
+    }
+    void aProjectWithAnUnfitDirectoryIsOmitted()
+    {
+        QFETCH(QString, path);
+        SavedView v = simple();
+        hierarchy::Hierarchy h;
+        for (const QString &id : {QStringLiteral("gut"), QStringLiteral("schlecht")}) {
+            hierarchy::Project p;
+            p.id = id;
+            p.name = QStringLiteral("Projekt ") + id;
+            p.dirs = {{"/home/anna/" + id, hierarchy::DirKind::GitRoot}};
+            if (id == u"schlecht") p.dirs << hierarchy::ProjectDir{path, hierarchy::DirKind::Worktree};
+            QVERIFY(h.upsertProject(p));                              // der Aufbau selbst nimmt es an
+        }
+        hierarchy::Hierarchy loaded;
+        QVERIFY(hierarchy::Hierarchy::fromJson(h.toJson(), &loaded).ok());
+        QCOMPARE(loaded.projects().size(), 2);
+
+        QJsonObject o = written(v);
+        o.insert("structure", QJsonDocument::fromJson(h.toJson()).object());
+        SavedView back;
+        const Result r = fromJson(QJsonDocument(o).toJson(), &back);
+        QVERIFY2(r.ok(), qPrintable(r.message));
+        QCOMPARE(r.omitted.size(), 1);
+        QCOMPARE(r.omitted[0].what, Omission::What::Project);
+        QCOMPARE(r.omitted[0].key, QStringLiteral("Projekt schlecht"));
+        QVERIFY(back.structure && back.structure->project("gut") && !back.structure->project("schlecht"));
+        QCOMPARE(back.windows[0].sessions.size(), 2);
+
+        v.structure = h;
+        QByteArray json;
+        const Result w = toJson(v, &json);
+        QVERIFY(w.ok());
+        QCOMPARE(w.omitted, r.omitted);
+        const Result again = fromJson(json, &back);
+        QVERIFY(again.ok() && again.omitted.isEmpty());
+    }
+
     void namesAreCleaned()
     {
         SavedView v = simple();

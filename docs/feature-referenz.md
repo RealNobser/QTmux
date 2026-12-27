@@ -2457,7 +2457,8 @@ davon unberührt. Als Datei gesichert, geht sie auch auf einen anderen Rechner.
   Falscher Typ, zu tief, zu viele, doppelte Kennung oder neuere Fassung lehnen die ganze Datei ab, das Ziel bleibt
   unverändert. Trägt dagegen ein Text, der wirkt (Pfad, Programm, Startzeile, Rechner), ein Steuer-, Format- oder
   Richtungszeichen, fällt nur diese Sitzung weg, beim Schreiben wie beim Lesen, und `Result::omitted` nennt sie: Ein
-  Zeilenumbruch im Ordnernamen ist unter Unix erlaubt. Passen die Verläufe zusammen nicht in die Datei, fallen die größten
+  Zeilenumbruch im Ordnernamen ist unter Unix erlaubt. Ebenso fällt ein Projekt weg, wenn eines seiner Verzeichnisse so ein
+  Zeichen trägt; den Aufbau selbst lädt `Hierarchy::fromJson` damit weiterhin. Passen die Verläufe zusammen nicht in die Datei, fallen die größten
   weg und werden genannt. Namen und Gruppen werden bereinigt.
 - **Nie in der Datei:** Vault, Passwörter, MCP-Token, Proxy. Es gibt keine Felder dafür, unbekannte Felder werden nicht
   zurückgeschrieben, und Einstellungen gehen nur nach der Erlaubnisliste `isSettingKey` hinein und heraus. Verlauf und

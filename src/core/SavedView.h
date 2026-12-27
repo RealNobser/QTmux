@@ -180,7 +180,8 @@ struct Omission {
     enum class What {
         Session,         ///< `key`: Kennung der Sitzung
         History,         ///< nur ihr Verlauf; `key`: Kennung der Sitzung
-        Setting          ///< `key`: Schlüssel der Einstellung
+        Setting,         ///< `key`: Schlüssel der Einstellung
+        Project          ///< `key`: Name des Projekts
     };
     What what = What::Session;
     QString key;
