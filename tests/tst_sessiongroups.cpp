@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "TestSpeaks.h"
 #include <QSignalSpy>
 #include <QSettings>
 #include <QTemporaryDir>
@@ -494,9 +495,12 @@ void TestSessionGroups::closedSessionNeverTakesTheNextOneAlong() {
     };
     add();
     // Die Adresse soll wiederkehren: Je Runde kommen neue Sitzungen dazu, bis eine den alten Platz
-    // bekommt (höchstens 32), ohne dass dazwischen ein Ereignis läuft.
+    // bekommt (höchstens 32), ohne dass dazwischen ein Ereignis läuft. Kehrt keine wieder, sind das 6600 Sitzungen
+    // (gemessen 10 s unter macOS): darum auch eine Grenze an Zeit.
     int sameAddress = 0, rounds = 0;
-    for (; rounds < 200 && sameAddress < 20; ++rounds) {
+    QElapsedTimer spent;
+    spent.start();
+    for (; rounds < 200 && sameAddress < 20 && spent.elapsed() < 20000; ++rounds) {
         const quintptr old = quintptr(add());
         QCOMPARE(m.count(), 2);
         m.closeSession(1);
@@ -517,7 +521,7 @@ void TestSessionGroups::closedSessionNeverTakesTheNextOneAlong() {
         QCoreApplication::processEvents();
     }
     qInfo() << "gleiche Adresse" << sameAddress << "mal in" << rounds << "Runden";
-    QVERIFY2(sameAddress > 0, "Der Speicher vergab in 200 Runden keine Adresse zweimal; der Fall kam nicht vor");
+    QVERIFY2(sameAddress > 0, "Der Speicher vergab in 200 Runden oder 20 s keine Adresse zweimal; der Fall kam nicht vor");
 }
 
 QTEST_MAIN(TestSessionGroups)

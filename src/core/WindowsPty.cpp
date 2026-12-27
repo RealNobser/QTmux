@@ -17,6 +17,7 @@
 //      ClosePseudoConsole() (löst EOF auf der Ausgabe-Pipe aus -> Reader endet).
 
 #include "ProcessInfo.h"
+#include "WindowsPtyTrace.h"
 
 #include <windows.h>
 #include <winternl.h>   // PEB, PROCESS_BASIC_INFORMATION, NtQueryInformationProcess
@@ -225,6 +226,7 @@ bool Pty::start(const QString &program, const QStringList &args,
         char buf[8192];
         for (;;) {
             DWORD n = 0;
+            ptytrace::at(ptytrace::Step::ReaderReads);
             const BOOL r = ReadFile(d->hOutputRead, buf, sizeof(buf), &n, nullptr);
             if (!r || n == 0) break;
             QByteArray chunk(buf, static_cast<int>(n));
@@ -297,6 +299,7 @@ void Pty::terminate() {
     // Reader-Thread kehrt aus ReadFile zurück. Beendet man den Prozess vorher
     // hart, hängt ClosePseudoConsole/der Reader (conhost gibt kein EOF) — das
     // war die Ursache mehrsekündiger Hänger beim Beenden.
+    ptytrace::at(ptytrace::Step::ClosePseudoConsole);
     if (d->hPC) { ClosePseudoConsole(d->hPC); d->hPC = nullptr; }
 
     // Wurzelprozess hart beenden (falls er nicht ohnehin schon endet).
@@ -305,12 +308,16 @@ void Pty::terminate() {
     // Sicherheitsnetz: ein evtl. noch in ReadFile blockierender Reader wird
     // entkoppelt, dann beigetreten.
     if (d->reader.joinable()) {
+        ptytrace::at(ptytrace::Step::CancelRead);
         CancelSynchronousIo(d->reader.native_handle());
+        ptytrace::at(ptytrace::Step::JoinReader);
         d->reader.join();
     }
     // Waiter beitreten: WaitForSingleObject kehrt nach TerminateProcess (bzw. dem
     // bereits erfolgten Prozessende) zurück. d->stopping verhindert Rückruf-Schleifen.
+    ptytrace::at(ptytrace::Step::JoinWaiter);
     if (d->waiter.joinable()) d->waiter.join();
+    ptytrace::at(ptytrace::Step::Done);
 
     // Überlebende Nachfahren hart beenden.
     for (const qint64 p : tree) {

@@ -5552,17 +5552,19 @@ int main(int argc, char **argv)
     QCoreApplication::setOrganizationName(QStringLiteral("QTmuxTest"));
     QCoreApplication::setApplicationName(QStringLiteral("tst_roleui"));
     tst_roleui t;
-    // In ctest drei Teile, damit keiner auf einem langsamen Rechner in den Zeitablauf läuft: reihum jede dritte
-    // Testfunktion. Ein neuer Fall landet so immer in genau einem; ohne die Variable läuft alles.
-    const int third = qEnvironmentVariableIntValue("QTMUX_TEST_THIRD");
+    // In ctest vier Teile, damit keiner auf einem langsamen Rechner in den Zeitablauf läuft: hin und zurück verteilt
+    // (1 2 3 4 4 3 2 1 …), gemessen gleichmäßiger als reihum. Ein neuer Fall landet so immer in genau einem; ohne die
+    // Variable läuft alles.
+    const int part = qEnvironmentVariableIntValue("QTMUX_TEST_PART");
     QStringList args = app.arguments();
-    if (third >= 1 && third <= 3) {
+    if (part >= 1 && part <= 4) {
         const QByteArrayList frame{"initTestCase", "cleanupTestCase", "init", "cleanup"};
         const QMetaObject *mo = t.metaObject();
         for (int i = mo->methodOffset(), n = 0; i < mo->methodCount(); ++i) {
             const QMetaMethod m = mo->method(i);
             if (m.methodType() != QMetaMethod::Slot || m.parameterCount() > 0 || m.name().endsWith("_data") || frame.contains(m.name())) continue;
-            if (n++ % 3 == third - 1) args << QString::fromLatin1(m.name());
+            const int turn = n++ % 8;
+            if ((turn < 4 ? turn : 7 - turn) == part - 1) args << QString::fromLatin1(m.name());
         }
     }
     return QTest::qExec(&t, args);

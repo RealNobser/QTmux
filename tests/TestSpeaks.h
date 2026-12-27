@@ -49,6 +49,13 @@
 // Fällen bleibt aber alles stehen, was bis dahin geschrieben wurde (Punkt 1): Die letzte Zeile
 // nennt die zuletzt begonnene Testfunktion.
 //
+// 6. Alle Testfunktionen zusammen: `QTMUX_TEST_TOTAL_SECONDS=<n>` beendet das Programm nach n Sekunden mit der laufenden
+//    Testfunktion, kurz bevor ctest es ohne Namen beendet (gesetzt in tests/CMakeLists.txt, wo das vorkam; QTMUX-200).
+// Bei 5 und 6 und bei jedem anderen Abbruch folgen unter Windows die Stapel aller Fäden (WinStacks.h).
+//
+// `QTMUX_TEST_STDERR=<Datei>` (nur Windows, setzt run_detached.ps1): stderr in diese Datei. Ein losgelöst gestartetes
+// Programm hat sonst keins.
+//
 // Einbinden: `#include "TestSpeaks.h"` in die Testdatei, sonst nichts.
 
 #include <QByteArray>
@@ -60,7 +67,9 @@
 #include <cstdlib>
 #include <cstdint>
 #include <cstring>
+#include <chrono>
 #include <exception>
+#include <thread>
 
 #if defined(_MSC_VER)
 #include <crtdbg.h>
@@ -78,6 +87,7 @@
 #endif
 #include <windows.h>
 #include <io.h>
+#include "WinStacks.h"
 #endif
 
 namespace qtmux_test {
@@ -110,20 +120,37 @@ inline void sayFunction()
     const char *fn = QTest::currentTestFunction();   // liest nur einen Zeiger
     rawWrite(" (in der Testfunktion „");
     rawWrite(fn ? fn : "keine, vor oder nach den Tests");
+    if (const char *row = fn ? QTest::currentDataTag() : nullptr) { rawWrite(", Zeile "); rawWrite(row); }
     rawWrite("“)\n");
 }
+
+#if defined(Q_OS_WIN)
+inline const DWORD s_mainThread = GetCurrentThreadId();   // statisch angelegt, also im Hauptfaden
+#endif
 
 [[noreturn]] inline void sayAndQuit(const char *why)
 {
     rawWrite("\nTESTPROGRAMM BRICHT AB: ");
     rawWrite(why);
     sayFunction();
+#if defined(Q_OS_WIN)
+    sayStacks(rawWrite, s_mainThread);
+#endif
     quitNow(70);
 }
 
 struct Speaks {
     Speaks()
     {
+#if defined(Q_OS_WIN)
+        // „N“: Kindprozesse erben die Datei nicht.
+        if (const char *file = std::getenv("QTMUX_TEST_STDERR")) {
+#if defined(_MSC_VER)
+#pragma warning(suppress : 4996)   // freopen_s sperrt die Datei für den, der sie danach liest
+#endif
+            (void)std::freopen(file, "aN", stderr);
+        }
+#endif
         std::setvbuf(stdout, nullptr, _IONBF, 0);
         std::setvbuf(stderr, nullptr, _IONBF, 0);
         rawWrite("TestSpeaks: Testprogramm gestartet\n");
@@ -164,6 +191,11 @@ struct Speaks {
         });
 #endif
         std::signal(SIGABRT, [](int) { sayAndQuit("abort() wurde gerufen (Q_ASSERT, qFatal, Zeitablauf von QTest oder Laufzeit)"); });
+        if (const int most = qEnvironmentVariableIntValue("QTMUX_TEST_TOTAL_SECONDS"); most > 0)
+            std::thread([most] {
+                std::this_thread::sleep_for(std::chrono::seconds(most));
+                sayAndQuit("Gesamtfrist QTMUX_TEST_TOTAL_SECONDS abgelaufen");
+            }).detach();
         std::set_terminate([] { sayAndQuit("unbehandelte Ausnahme (std::terminate)"); });
     }
 };

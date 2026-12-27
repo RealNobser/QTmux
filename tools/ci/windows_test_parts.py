@@ -28,16 +28,20 @@ from collections import Counter
 # Seconds in run 51936156422 (2026-12-26), every program from 3 s up. Only the proportions matter.
 SLOW = {
     "test_sidebarmain": 82,
-    "test_overviewmain_second": 63,
-    "test_closeask": 62,            # estimated from macOS
+    "test_overviewmain_second": 70,
+    "test_closeask": 82,
     "test_startlock": 14,           # estimated from macOS
-    "test_historykept": 16,         # estimated from macOS
+    "test_historykept": 33,
     "test_viewsmain": 24,           # estimated from macOS
     "test_viewstravel": 34,         # estimated from macOS
     "test_startlock_wide": 10,      # estimated from macOS
-    "test_roleui_third": 76,        # these three: estimated from macOS, in three parts since QTMUX-220
-    "test_roleui_second": 60,
-    "test_roleui": 52,
+    # In four parts since run 52039393189; its three parts took 59, 59 and 84 s in the run before and were spread
+    # over the four by their times on macOS.
+    "test_roleui": 63,
+    "test_roleui_second": 50,
+    "test_roleui_third": 42,
+    "test_roleui_fourth": 48,
+    "test_ptyclose_rounds": 45,     # 40 s by design
     "test_overviewmain": 37,
     "test_overviewmain_recipe_wide": 33,
     "test_overviewmain_recipe": 32,

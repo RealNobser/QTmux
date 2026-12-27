@@ -904,8 +904,19 @@ if(WIN32)
     #  1) GUI-Subsystem  -> keine automatisch allozierte Konsole.
     #  2) run_detached.ps1 -> Start losgelöst von ctest, damit auch dessen Konsole
     #     nicht geerbt wird. Exit-Code wird durchgereicht.
-    set_target_properties(test_pty test_session test_sessiongroups test_agentpresence
+    # Schließt QTmux unter Windows jedes Terminal? (QTMUX-200) Zwei Tests aus einem Programm.
+    qt_add_executable(test_ptyclose tst_ptyclose.cpp)
+    target_link_libraries(test_ptyclose PRIVATE qtmux_core Qt6::Test)
+    set_target_properties(test_pty test_session test_sessiongroups test_agentpresence test_ptyclose
                           PROPERTIES WIN32_EXECUTABLE TRUE)
+    foreach(case rounds:openAndCloseAgainAndAgain late:theReaderStartsAfterTheCancel)
+        string(REPLACE ":" ";" case "${case}")
+        list(GET case 0 _short)
+        list(GET case 1 _function)
+        add_test(NAME test_ptyclose_${_short} COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+            -File "${CMAKE_CURRENT_SOURCE_DIR}/run_detached.ps1" "$<TARGET_FILE:test_ptyclose>" ${_function})
+        set_tests_properties(test_ptyclose_${_short} PROPERTIES TIMEOUT 120)
+    endforeach()
     foreach(t test_pty test_session test_sessiongroups test_agentpresence)
         add_test(NAME ${t} COMMAND powershell -NoProfile -ExecutionPolicy Bypass
             -File "${CMAKE_CURRENT_SOURCE_DIR}/run_detached.ps1" "$<TARGET_FILE:${t}>")
@@ -916,6 +927,7 @@ else()
     add_test(NAME test_sessiongroups COMMAND test_sessiongroups)
     add_test(NAME test_agentpresence COMMAND test_agentpresence)
 endif()
+set_tests_properties(test_sessiongroups PROPERTIES ENVIRONMENT "QTMUX_TEST_TOTAL_SECONDS=100")
 
 # --- Selbsttest des Vendoring-Wächters (QTMUX-144) ---------------------------
 # Prüft tools/check-updater-sync.sh an Attrappen-Bäumen — braucht keinen
@@ -1253,14 +1265,16 @@ qt_add_resources(test_roleui "test_roleui_res"
 add_test(NAME test_roleui COMMAND test_roleui)
 add_test(NAME test_roleui_second COMMAND test_roleui)
 add_test(NAME test_roleui_third COMMAND test_roleui)
+add_test(NAME test_roleui_fourth COMMAND test_roleui)
 # Die Prüfschritte eines Auftrags in Übersicht und Flyout mit breiten Zeichen (QTMUX-187).
 add_test(NAME test_taskchecks_wide COMMAND test_roleui pendingReviewsShowTheirChecks)
 add_test(NAME test_flyoutchecks_wide COMMAND test_sidebarqml tileRoleTaskProgress)
 set_tests_properties(test_taskchecks_wide test_flyoutchecks_wide PROPERTIES TIMEOUT 120
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTMUX_TEST_WIDE_FONT=1")
-set_tests_properties(test_roleui PROPERTIES TIMEOUT 120 ENVIRONMENT "QTMUX_TEST_THIRD=1")
-set_tests_properties(test_roleui_second PROPERTIES TIMEOUT 120 ENVIRONMENT "QTMUX_TEST_THIRD=2")
-set_tests_properties(test_roleui_third PROPERTIES TIMEOUT 120 ENVIRONMENT "QTMUX_TEST_THIRD=3")
+set_tests_properties(test_roleui PROPERTIES TIMEOUT 120 ENVIRONMENT "QTMUX_TEST_PART=1;QTMUX_TEST_TOTAL_SECONDS=105")
+set_tests_properties(test_roleui_second PROPERTIES TIMEOUT 120 ENVIRONMENT "QTMUX_TEST_PART=2;QTMUX_TEST_TOTAL_SECONDS=105")
+set_tests_properties(test_roleui_third PROPERTIES TIMEOUT 120 ENVIRONMENT "QTMUX_TEST_PART=3;QTMUX_TEST_TOTAL_SECONDS=105")
+set_tests_properties(test_roleui_fourth PROPERTIES TIMEOUT 120 ENVIRONMENT "QTMUX_TEST_PART=4;QTMUX_TEST_TOTAL_SECONDS=105")
 if(WIN32)
     set_target_properties(test_roleui PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
@@ -1501,6 +1515,13 @@ if(WIN32)
             target_sources(${t} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/WinTestChildren.cpp")
         endif()
     endforeach()
+    # Funktionsnamen für die Stapel aus WinStacks.h, auch im Release-Bau. Nur der Linker, nur diese Testprogramme:
+    # qtmux_core bleibt, wie es ausgeliefert wird.
+    if(MSVC)
+        foreach(t test_ptyclose test_sessiongroups test_roleui)
+            target_link_options(${t} PRIVATE /DEBUG $<$<NOT:$<CONFIG:Debug>>:/OPT:REF> $<$<NOT:$<CONFIG:Debug>>:/OPT:ICF>)
+        endforeach()
+    endif()
 endif()
 
 # Menüeinträge, die Qt unter macOS am Text erkennt und ins Programm-Menü legt (QTMUX-225): der Wächter über die Texte beider
