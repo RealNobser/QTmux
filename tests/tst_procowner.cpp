@@ -17,6 +17,12 @@
 #  include <string>
 #endif
 
+#if defined(Q_OS_WIN)
+#  include <windows.h>
+#endif
+#include <algorithm>
+#include <cstdio>
+
 #include "ProcessInfo.h"
 
 // procinfo::tcpClientBelongsTo (QTMUX-162): Gehört der TCP-Client am Port X zum
@@ -24,7 +30,8 @@
 // Programm selbst in einer Hilfsrolle), der sich mit einem Server im Test verbindet.
 //
 // Hilfsrollen (Umgebung): QTMUX_PROCOWNER_CONNECT=<port> verbindet und wartet;
-// QTMUX_PROCOWNER_IDLE=1 wartet nur (unbeteiligter Prozess).
+// QTMUX_PROCOWNER_IDLE=1 wartet nur (unbeteiligter Prozess);
+// QTMUX_PROCOWNER_ORPHAN=1 startet einen Wartenden, nennt dessen PID und endet.
 namespace {
 
 int helperMain() {
@@ -197,6 +204,91 @@ private slots:
         QVERIFY(!qtmux::procinfo::ancestorPids(me).contains(it));
     }
 
+    // Die andere Richtung: Was beim Schließen eines Terminals mit beendet wird. Unter Windows darf ein
+    // Prozess nicht dazugehören, nur weil die Shell die Nummer seines beendeten Elternprozesses bekam.
+    void descendantsMustNotBeOlderThanTheirParent() {
+        using qtmux::procinfo::detail::ProcessNode;
+        QHash<qint64, ProcessNode> all;
+        const auto sorted = [](QList<qint64> l) { std::sort(l.begin(), l.end()); return l; };
+        const auto proven = [&] { return sorted(qtmux::procinfo::detail::descendantsByStart(10, all).proven); };
+        const auto unclear = [&] { return sorted(qtmux::procinfo::detail::descendantsByStart(10, all).unclear); };
+        // Shell 10; Kind 20 mit Enkel 30 und Urenkel 40; Kind 21 mit derselben Startzeit wie die Shell.
+        const QHash<qint64, ProcessNode> own{{10, {1, 1000}}, {20, {10, 1100}}, {21, {10, 1000}}, {30, {20, 1200}}, {40, {30, 1200}}, {99, {1, 1500}}};
+        all = own;
+        QCOMPARE(proven(), (QList<qint64>{20, 21, 30, 40}));
+        QCOMPARE(unclear(), QList<qint64>());
+        // Die Anmeldesitzung: Ihr Elternprozess 10 ist lange tot, die Shell bekam seine Nummer. Auch was
+        // unter ihr NACH der Shell gestartet ist, gehört nicht dazu.
+        all.insert(50, {10, 5});
+        all.insert(51, {50, 1300});
+        all.insert(52, {51, 1400});
+        QCOMPARE(proven(), (QList<qint64>{20, 21, 30, 40}));
+        QCOMPARE(unclear(), QList<qint64>());
+        // Dasselbe eine Ebene tiefer: Die neu vergebene Nummer ist die eines Kindes.
+        all = own;
+        all.insert(60, {30, 1199});
+        all.insert(61, {60, 1300});
+        QCOMPARE(proven(), (QList<qint64>{20, 21, 30, 40}));
+        // Startzeit eines Kindes nicht lesbar: nicht belegt, auch nichts darunter, aber gemeldet.
+        all = own;
+        all[20].started = 0;
+        QCOMPARE(proven(), QList<qint64>{21});
+        QCOMPARE(unclear(), QList<qint64>{20});
+        // Die der Shell nicht lesbar: nichts ist belegt.
+        all = own;
+        all[10].started = 0;
+        QCOMPARE(proven(), QList<qint64>());
+        QCOMPARE(unclear(), (QList<qint64>{20, 21}));
+        // Ein Kreis endet, eine unbekannte Wurzel hat nichts Belegtes.
+        all = {{10, {20, 5}}, {20, {10, 5}}};
+        QCOMPARE(proven(), QList<qint64>{20});
+        all = {{20, {10, 5}}};
+        QCOMPARE(proven(), QList<qint64>());
+    }
+
+    void realChildIsADescendant() {
+        ChildProcess child(spawn("QTMUX_PROCOWNER_IDLE", "1"));
+        QVERIFY(child->waitForStarted(5000));
+        const qint64 me = QCoreApplication::applicationPid(), it = child->processId();
+        QVERIFY(qtmux::procinfo::descendantPids(me).contains(it));
+        QCOMPARE(qtmux::procinfo::below(me), qtmux::procinfo::Below::Proven);
+        QVERIFY(!qtmux::procinfo::descendantPids(it).contains(me));
+#if !defined(Q_OS_WIN)   // dort kann eine Konsole als Kind dazukommen
+        QCOMPARE(qtmux::procinfo::below(it), qtmux::procinfo::Below::Nothing);
+#endif
+    }
+
+    // Windows, an echten Prozessen: Ein Prozess, dessen Elternprozess beendet ist. Dass ausgerechnet eine
+    // Shell dessen Nummer bekommt, lässt sich nicht herbeiführen; der Test setzt darum Nummer und Startzeit
+    // der „Shell“ selbst ein. Beendet wird hier nur, was der Test gestartet hat.
+    void orphanBelongsToNobodyWhoStartedLater() {
+#if !defined(Q_OS_WIN)
+        QSKIP("nur Windows: anderswo hängt das System Waisen selbst um");
+#else
+        ChildProcess parent(spawn("QTMUX_PROCOWNER_ORPHAN", "1"));
+        QVERIFY(parent->waitForStarted(5000));
+        const qint64 number = parent->processId();
+        QVERIFY(parent->waitForFinished(10000));
+        const qint64 orphan = parent->readAllStandardOutput().trimmed().toLongLong();
+        QVERIFY(orphan > 0);
+        const qtmux::procinfo::ProcessHandle h(OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, DWORD(orphan)));
+        QVERIFY(h);
+        const auto endIt = qScopeGuard([&] { TerminateProcess(h.get(), 0); });
+        FILETIME created {}, exited {}, kernel {}, user {};
+        QVERIFY(GetProcessTimes(h.get(), &created, &exited, &kernel, &user));
+        const quint64 started = (quint64(created.dwHighDateTime) << 32) | created.dwLowDateTime;
+        const auto has = [&](quint64 shellStarted, bool *unclear = nullptr) {
+            const auto tree = qtmux::procinfo::detail::holdDescendantsOf(number, shellStarted);
+            if (unclear) *unclear = tree.unclear;
+            return std::any_of(tree.proven.begin(), tree.proven.end(), [&](const auto &p) { return p.first == orphan; });
+        };
+        QVERIFY(has(started - 1));    // der echte Elternprozess: Die Angabe wird wirklich gelesen
+        QVERIFY(!has(started + 1));   // eine Shell mit seiner Nummer, die später startete
+        bool unclear = false;
+        QVERIFY(!has(0, &unclear) && unclear);
+#endif
+    }
+
     // Unter Linux sucht QTmux den Socket über die Einträge in /proc/<pid>/fd. Deren Ziel
     // („socket:[4711]“) ist kein Pfad: Es zählt das wörtliche Linkziel, und ein Eintrag ohne
     // existierendes Ziel muss mitgezählt werden. Prüfbar auf jedem Unix an einem
@@ -247,6 +339,23 @@ int main(int argc, char **argv) {
     if (qEnvironmentVariableIsSet("QTMUX_PROCOWNER_CONNECT") || qEnvironmentVariableIsSet("QTMUX_PROCOWNER_IDLE")) {
         QCoreApplication app(argc, argv);
         return helperMain();
+    }
+    if (qEnvironmentVariableIsSet("QTMUX_PROCOWNER_ORPHAN")) {
+        QCoreApplication app(argc, argv);
+        QProcess idle;
+        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        env.remove(QStringLiteral("QTMUX_PROCOWNER_ORPHAN"));
+        env.insert(QStringLiteral("QTMUX_PROCOWNER_IDLE"), QStringLiteral("1"));
+        idle.setProcessEnvironment(env);
+        idle.setProgram(QCoreApplication::applicationFilePath());
+        // Nicht unsere Ausgabe vererben, sonst wartet der Test auf ihr Ende.
+        idle.setStandardOutputFile(QProcess::nullDevice());
+        idle.setStandardErrorFile(QProcess::nullDevice());
+        qint64 pid = 0;
+        if (!idle.startDetached(&pid)) return 2;
+        std::printf("%lld\n", static_cast<long long>(pid));
+        std::fflush(stdout);
+        return 0;
     }
     QCoreApplication app(argc, argv);
     TestProcOwner t;

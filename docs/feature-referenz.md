@@ -1518,7 +1518,8 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Session-Shell liegt. Socket-Namen tragen die PID, PIDs werden wiederverwendet.
   🔑 **Kein Rückfall in die nackte Shell:** Scheitert der Eingang und hat die
   Session-Shell keinen Kindprozess, wird nicht eingereiht — die Nachricht liefe dort als
-  Befehl. (Bei der Probe am lebenden Objekt aufgefallen, nicht am Schreibtisch.)
+  Befehl. Eingereiht wird nur, wenn ein Nachfahre der Shell belegt ist; Unklares (nur Windows,
+  `procinfo::Below`) wird abgelehnt, mit eigenem Text. (Bei der Probe am lebenden Objekt aufgefallen, nicht am Schreibtisch.)
   ⚠️ Gemessen: Ohne den ausdrücklichen Zusatz „nicht per SendMessage antworten“ suchte der
   Empfänger in seiner eigenen Sitzungsliste nach einem ähnlich benannten Ziel.
   Der Schreibvorgang läuft im GUI-Thread mit Zeitgrenze (1,5 s); ein halb geschriebener

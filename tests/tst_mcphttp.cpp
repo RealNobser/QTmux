@@ -954,6 +954,34 @@ private slots:
         QVERIFY(toolText(r).contains(QStringLiteral("nur die Shell")));
     }
 
+    // Eingereiht wird nur, wenn unter der Shell ein Programm belegt ist. Lässt es sich nicht feststellen,
+    // lehnt send_message ab, ohne zu behaupten, dort laufe nur die Shell.
+    void unclearProgramIsNotTypedInto() {
+        using qtmux::procinfo::Below;
+        const auto normal = qScopeGuard([] { McpServer::s_below = &qtmux::procinfo::below; });
+        const int a = addSession(), b = addSession();
+        m_backends.value(a)->pid = QCoreApplication::applicationPid();
+        m_caller = b;
+        const auto send = [&] {
+            return legacy(QStringLiteral("tools/call"),
+                          QJsonObject{{"name", "send_message"}, {"arguments", QJsonObject{{"id", a}, {"text", "rm -r alles"}}}});
+        };
+        const auto refused = [](const HttpReply &r) { return r.json().value("result").toObject().value("isError").toBool(); };
+        McpServer::s_below = [](qint64) { return Below::Unclear; };
+        HttpReply r = send();
+        QVERIFY2(refused(r), toolText(r).toUtf8().constData());
+        QVERIFY(toolText(r).contains(QStringLiteral("ließ sich nicht feststellen")));
+        QVERIFY(!toolText(r).contains(QStringLiteral("läuft gerade kein Programm")));
+        QCOMPARE(m_sessions->sessionById(a)->queuedCount(), 0);
+        QVERIFY(!m_backends.value(a)->captured.contains("alles"));
+        McpServer::s_below = [](qint64) { return Below::Nothing; };
+        r = send();
+        QVERIFY(refused(r) && toolText(r).contains(QStringLiteral("läuft gerade kein Programm")));
+        McpServer::s_below = [](qint64) { return Below::Proven; };
+        r = send();
+        QVERIFY2(!refused(r), toolText(r).toUtf8().constData());
+    }
+
     // Ein beendeter, nicht abgeholter Posteingang, dessen Rückfall an der nackten Shell
     // scheitert, behält seine Nachricht: Ein späteres --resume holt sie noch ab.
     void unfetchedInboxKeepsMessageWhenFallbackIsImpossible() {

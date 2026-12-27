@@ -904,12 +904,13 @@ if(WIN32)
     #  1) GUI-Subsystem  -> keine automatisch allozierte Konsole.
     #  2) run_detached.ps1 -> Start losgelöst von ctest, damit auch dessen Konsole
     #     nicht geerbt wird. Exit-Code wird durchgereicht.
-    # Schließt QTmux unter Windows jedes Terminal? (QTMUX-200) Zwei Tests aus einem Programm.
+    # Schließt QTmux unter Windows jedes Terminal? (QTMUX-200) Je Funktion ein Test.
     qt_add_executable(test_ptyclose tst_ptyclose.cpp)
     target_link_libraries(test_ptyclose PRIVATE qtmux_core Qt6::Test)
     set_target_properties(test_pty test_session test_sessiongroups test_agentpresence test_ptyclose
                           PROPERTIES WIN32_EXECUTABLE TRUE)
-    foreach(case rounds:openAndCloseAgainAndAgain late:theReaderStartsAfterTheCancel)
+    foreach(case rounds:openAndCloseAgainAndAgain late:theReaderStartsAfterTheCancel
+            tree:whatTheShellStartedEndsToo)
         string(REPLACE ":" ";" case "${case}")
         list(GET case 0 _short)
         list(GET case 1 _function)

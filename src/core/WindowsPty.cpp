@@ -287,12 +287,11 @@ void Pty::terminate() {
     m_running = false;
     d->stopping = true;
 
-    const qint64 pid = m_pid;
-
     // Nachfahren erfassen, solange der Baum intakt ist (analog zum Unix-Pfad),
-    // damit auch Enkelprozesse mit beendet werden.
-    QList<qint64> tree;
-    if (pid > 0) tree = procinfo::descendantPids(pid);
+    // damit auch Enkelprozesse mit beendet werden. 🔑 Als offene Griffe, nicht als Nummern: Bis
+    // zum Beenden unten kann eine Nummer längst einem fremden Prozess gehören.
+    procinfo::HeldTree tree;
+    if (d->pi.hProcess) tree = procinfo::holdDescendants(d->pi.hProcess);
 
     // WICHTIG: Pseudo-Konsole ZUERST schließen. Das beendet die angehängten
     // Clients geordnet und lässt conhost die Ausgabe-Pipe schließen -> EOF, der
@@ -320,13 +319,7 @@ void Pty::terminate() {
     ptytrace::at(ptytrace::Step::Done);
 
     // Überlebende Nachfahren hart beenden.
-    for (const qint64 p : tree) {
-        if (p <= 0 || p == pid) continue;
-        if (HANDLE h = OpenProcess(PROCESS_TERMINATE, FALSE, static_cast<DWORD>(p))) {
-            TerminateProcess(h, 1);
-            CloseHandle(h);
-        }
-    }
+    for (const auto &p : tree.proven) TerminateProcess(p.second.get(), 1);
 
     DWORD exitCode = 0;
     if (d->pi.hProcess) GetExitCodeProcess(d->pi.hProcess, &exitCode);

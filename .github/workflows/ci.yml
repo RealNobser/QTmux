@@ -394,6 +394,7 @@ jobs:
         timeout-minutes: 5
         env:
           QT_QPA_PLATFORM: offscreen
+          QTMUX_PTYCLOSE_ROUNDS: 300   # höchstens 40 s; ohne diese Angabe 30 Runden
         shell: powershell
         run: |
           & ./tools/ci-windows-tests.ps1 -BuildDir build -Include '^test_ptyclose_' -LogDir "$env:RUNNER_TEMP/tests-ptyclose" -TotalSeconds 255

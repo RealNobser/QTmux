@@ -2,6 +2,7 @@
 
 #include "TestSpeaks.h"
 
+#include "ProcessInfo.h"
 #include "Pty.h"
 #include "WindowsPtyTrace.h"
 
@@ -17,7 +18,8 @@ using qtmux::ptytrace::Step;
 // MISST das nur. Bleibt ein Schließen länger als 15 s stehen, nennt es die Stelle, schreibt die Stapel aller Fäden und
 // endet mit 72; ein Faden, der ewig wartet, ließe sich nicht zurückholen.
 //
-// In ctest zwei Tests, damit ein Hänger im einen Fall den anderen nicht verdeckt.
+// Dazu die Gegenrichtung: Das Schließen beendet, was die Shell gestartet hat, und nichts daneben.
+// In ctest je Funktion ein Test, damit ein Hänger im einen Fall den anderen nicht verdeckt.
 namespace {
 
 constexpr int kStuckMs = 15000;
@@ -98,7 +100,58 @@ private slots:
         QCOMPARE(s_late.load(), 1);
     }
 
+    /// Kind und Enkel der Shell in eigener Konsole: Das Schließen der Pseudo-Konsole erreicht sie nicht, nur
+    /// das Beenden des Baums. Ein Prozess daneben (Kind des Tests) läuft weiter.
+    void whatTheShellStartedEndsToo()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString said = dir.filePath(QStringLiteral("pid"));
+        QProcess beside;
+        beside.start(QStringLiteral("ping.exe"), {QStringLiteral("-n"), QStringLiteral("40"), QStringLiteral("127.0.0.1")});
+        QVERIFY(beside.waitForStarted(5000));
+        const auto endBeside = qScopeGuard([&] { beside.kill(); beside.waitForFinished(5000); });
+
+        Pty pty;
+        QVERIFY2(pty.start(QStringLiteral("powershell.exe"),
+                           {QStringLiteral("-NoProfile"), QStringLiteral("-Command"),
+                            QStringLiteral("$p = Start-Process cmd.exe -ArgumentList '/c ping -n 40 127.0.0.1' -WindowStyle Hidden -PassThru; "
+                                           "[IO.File]::WriteAllText($env:QTMUX_PTYCLOSE_PID, [string]$p.Id + '.'); Start-Sleep 40")},
+                           80, 24, {QStringLiteral("QTMUX_PTYCLOSE_PID=") + QDir::toNativeSeparators(said)}),
+                 qPrintable(pty.lastError()));
+        const auto child = [&] {
+            QFile f(said);
+            const QByteArray text = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+            return text.endsWith('.') ? text.chopped(1).toLongLong() : 0;
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(child() > 0, 15000);
+        const auto open = [](qint64 pid) {
+            return qtmux::procinfo::ProcessHandle(OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, DWORD(pid)));
+        };
+        const auto isPing = [&](qint64 pid) {
+            wchar_t path[MAX_PATH] = {};
+            DWORD n = MAX_PATH;
+            const auto h = open(pid);
+            return h && QueryFullProcessImageNameW(h.get(), 0, path, &n)
+                   && QString::fromWCharArray(path).endsWith(QLatin1String("ping.exe"), Qt::CaseInsensitive);
+        };
+        qint64 grandchild = 0;
+        QTRY_VERIFY_WITH_TIMEOUT(([&] {
+            for (const qint64 p : qtmux::procinfo::descendantPids(child())) if (isPing(p)) grandchild = p;
+            return grandchild > 0;
+        }()), 10000);
+        const auto a = open(child()), b = open(grandchild);
+        QVERIFY(a && b);
+        QCOMPARE(WaitForSingleObject(a.get(), 0), DWORD(WAIT_TIMEOUT));
+        QCOMPARE(WaitForSingleObject(b.get(), 0), DWORD(WAIT_TIMEOUT));
+        pty.terminate();
+        QCOMPARE(WaitForSingleObject(a.get(), 5000), DWORD(WAIT_OBJECT_0));
+        QCOMPARE(WaitForSingleObject(b.get(), 5000), DWORD(WAIT_OBJECT_0));
+        QVERIFY(!beside.waitForFinished(500));
+    }
+
     /// Viele Runden: je drei Terminals öffnen und gleich wieder schließen, wie es test_sessiongroups tut.
+    /// Mehr Runden nur auf Verlangen (QTMUX_PTYCLOSE_ROUNDS, so in der CI), nie länger als 40 s.
     void openAndCloseAgainAndAgain()
     {
         const QStringList programs{QStringLiteral("powershell.exe"), QStringLiteral("cmd.exe")};
@@ -106,7 +159,10 @@ private slots:
         QElapsedTimer all;
         all.start();
         qint64 longest = 0;
-        for (; all.elapsed() < 40000; ++s_round) {
+        bool asked = false;
+        const int more = qEnvironmentVariableIntValue("QTMUX_PTYCLOSE_ROUNDS", &asked);
+        const int rounds = asked && more > 0 ? more : 30;
+        for (; s_round < rounds && all.elapsed() < 40000; ++s_round) {
             const int n = s_round;
             std::vector<std::unique_ptr<Pty>> open;
             for (int i = 0; i < 3; ++i) {

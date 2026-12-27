@@ -348,7 +348,8 @@ Ziel-Session kein Programm mehr (nur die Shell — der typische Fall „Agent be
 stellt `send_message` **gar nicht** zu und meldet einen Fehler: Über die Eingabezeile
 würde die Nachricht dort Zeile für Zeile als Befehl ausgeführt. Gemessen wird das am
 Prozessbaum der Session (lokale Shells; bei SSH, seriell und Plugin lässt es sich nicht
-messen, dort bleibt es beim Einreihen).
+messen, dort bleibt es beim Einreihen). Ist er unter Windows nicht ganz lesbar und kein
+Programm belegt, lehnt `send_message` ebenfalls ab und sagt das.
 
 ### Den Eingang melden (Claude Code)
 

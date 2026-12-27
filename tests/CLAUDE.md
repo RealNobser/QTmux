@@ -79,7 +79,7 @@ Test gibt der nächsten Sitzung den Platz jetzt selbst. **Kein Test wartet darau
 
 Daneben wartet `Pty::terminate` in `WindowsPty.cpp` nach dem Lesen des Codes an drei Stellen ohne Grenze. Was einen Hänger dort zeigt:
 
-- `test_ptyclose_rounds` öffnet und schließt 40 s lang echte Terminals, `test_ptyclose_late` lässt den Lesefaden erst nach
+- `test_ptyclose_rounds` öffnet und schließt echte Terminals (30 Runden, in der CI bis 300, höchstens 40 s), `test_ptyclose_late` lässt den Lesefaden erst nach
   `CancelSynchronousIo` lesen (Haken in [WindowsPtyTrace.h](../src/core/WindowsPtyTrace.h), im Programm nie gesetzt). Hängt
   ein Schließen 15 s, nennen sie die Stelle, schreiben die Stapel aller Fäden ([WinStacks.h](WinStacks.h)) und enden mit 72.
 - `TestSpeaks.h` schreibt bei jedem Abbruch die laufende Testfunktion samt Zeile und unter Windows die Stapel.
@@ -88,6 +88,11 @@ Daneben wartet `Pty::terminate` in `WindowsPty.cpp` nach dem Lesen des Codes an 
   `QTMUX_TEST_TOTAL_SECONDS` tut das kurz vor der Frist von ctest.
 - `run_detached.ps1` lässt die Programme ohne Konsole in Dateien schreiben und gibt sie immer aus.
 - `test_ptyclose_*` laufen in der CI in einem eigenen Schritt, dem letzten: Bleibt er stehen, sind die übrigen Berichte da.
+
+🔴 **Bis 1.13.0 beendete das Schließen eines Terminals unter Windows mitunter FREMDE Programme** (Regel in
+[src/core/CLAUDE.md](../src/core/CLAUDE.md), „ConPTY-Lektionen“). Eine Dauerlast mit Ständen davor nie auf einem genutzten
+Rechner fahren. `test_ptyclose_tree` belegt, dass Kind und Enkel der Shell enden und ein Prozess daneben weiterläuft;
+`test_procowner` prüft die Regel auf jeder Plattform und unter Windows an einem echten verwaisten Prozess.
 
 ⚠️ **„Test function timed out“ ist nicht immer ein Hänger.** Ein `QTRY_…_WITH_TIMEOUT`, das scheitert, wartet in Qt 6.10
 dreimal seine Frist, bevor es die FAIL-Zeile schreibt. Mit 20 s sind das 60 s, genau die Frist je Testfunktion: Das Programm

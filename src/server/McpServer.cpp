@@ -2321,14 +2321,17 @@ QJsonObject McpServer::toolsList(bool modern) const {
 
 // --- send_message: Direktweg und Antwort-Hinweis -------------------------------
 
-bool McpServer::isBareShell(Session *target) {
-    // (Nur auf Plattformen, deren Prozessliste QTmux lesen kann — anderswo liefert
-    // descendantPids immer leer, und „leer“ wäre dort keine Messung.)
+bool McpServer::isBareShell(Session *target, bool *unclear) {
+    // (Nur auf Plattformen, deren Prozessliste QTmux lesen kann — anderswo wäre „leer“
+    // keine Messung.)
 #if defined(Q_OS_MACOS) || defined(Q_OS_LINUX) || defined(Q_OS_WIN)
-    return target && target->type() == Session::Type::Shell && target->processId() > 0
-           && procinfo::descendantPids(target->processId()).isEmpty();
+    if (!target || target->type() != Session::Type::Shell || target->processId() <= 0) return false;
+    const procinfo::Below found = s_below(target->processId());
+    if (unclear) *unclear = found == procinfo::Below::Unclear;
+    return found != procinfo::Below::Proven;
 #else
     Q_UNUSED(target)
+    Q_UNUSED(unclear)
     return false;
 #endif
 }
@@ -2407,7 +2410,17 @@ McpServer::DirectDelivery McpServer::deliverDirect(Session *target, int targetId
     // Einreihen wie bei queue_text.
     // (Nur auf Plattformen, deren Prozessliste QTmux lesen kann — anderswo liefert
     // descendantPids immer leer, und „leer“ wäre dort keine Messung.)
-    if (isBareShell(target)) {
+    bool unclear = false;
+    if (isBareShell(target, &unclear)) {
+        if (unclear) {
+            out.error = QStringLiteral(
+                       "Nicht zugestellt. %1 Und ob in Session %2 ein Programm läuft, ließ sich nicht "
+                       "feststellen: Steht dort nur die Shell, würde die Nachricht über die Eingabezeile "
+                       "als Befehl ausgeführt. Der Agent dort kann seinen Eingang melden; für eine "
+                       "Shell-Eingabe nehmen Sie queue_text.")
+                       .arg(reason).arg(targetId);
+            return out;
+        }
         out.error = QStringLiteral(
                    "Nicht zugestellt. %1 Und in Session %2 läuft gerade kein Programm, "
                    "nur die Shell: Über die Eingabezeile würde die Nachricht dort als "
@@ -3749,8 +3762,8 @@ void McpServer::onTaskTimer() {
         Session *ts = m_sessions ? m_sessions->sessionById(target) : nullptr;
         if (ts && isBareShell(ts)) {
             m_taskStore.blockRelease(tid, QStringLiteral(
-                "Der Client holte den Posteingang nicht ab, und in der Ziel-Session läuft kein "
-                "Programm mehr. Die Nachricht wartet im Task (bis 1 h nach Abschluss) auf ein "
+                "Der Client holte den Posteingang nicht ab, und in der Ziel-Session ist kein "
+                "laufendes Programm zu erkennen. Die Nachricht wartet im Task (bis 1 h nach Abschluss) auf ein "
                 "--resume der Sitzung."));
             continue;
         }

@@ -13,6 +13,10 @@
   Konsole an die ConPTY-Kindshells → Terminal stumm.
 - conhost gibt **kein Pipe-EOF** beim Shell-Selbst-Exit → **Waiter-Thread**
   (`WaitForSingleObject` auf das Prozess-Handle) erkennt das Prozessende.
+- 🔴 **Unter Windows ist eine gemerkte Prozessnummer kein Prozess** (QTMUX-245, bis 1.13.0 falsch): Ein Prozess nennt die Nummer
+  seiner Eltern über deren Ende hinaus, und Windows vergibt Nummern neu. `terminate` hielt so fremde Prozesse für Kinder der
+  Shell und beendete sie samt allem darunter. Nachfahre ist nur, wer nicht vor seinem Elternprozess gestartet ist
+  (`detail::descendantsByStart`); beendet wird nur über Griffe, an denen Eltern und Startzeit gelesen sind (`holdDescendants`).
 - terminate-Reihenfolge: `ClosePseudoConsole` **vor** `TerminateProcess` (+ `CancelSynchronousIo`).
 - PTY-Tests sind `WIN32_EXECUTABLE` und laufen via `tests/run_detached.ps1` losgelöst
   (sonst erben sie die ctest-Konsole); ohne Qt-bin im PATH → Exit `0xc0000135`.

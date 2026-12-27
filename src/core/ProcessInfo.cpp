@@ -22,6 +22,7 @@
 #  include <windows.h>
 #  include <tlhelp32.h>
 #  include <iphlpapi.h>
+#  include <map>
 #endif
 #if defined(Q_OS_UNIX)
 #  include <dirent.h>
@@ -91,7 +92,30 @@ QList<qint64> ancestorsByStart(qint64 pid, const std::function<std::optional<Pro
     return chain;
 }
 
+Descendants descendantsByStart(qint64 root, const QHash<qint64, ProcessNode> &all) {
+    Descendants out;
+    QList<qint64> stack{root};
+    while (!stack.isEmpty()) {
+        const qint64 cur = stack.takeLast();
+        const quint64 since = all.value(cur).started;
+        for (auto it = all.constBegin(); it != all.constEnd(); ++it) {
+            if (it->parent != cur || it.key() == root || out.proven.contains(it.key())) continue;
+            if (since == 0 || it->started == 0) {
+                out.unclear.append(it.key());
+            } else if (it->started >= since) {
+                out.proven.append(it.key());
+                stack.append(it.key());
+            }
+        }
+    }
+    return out;
+}
+
 } // namespace detail
+
+#if !defined(Q_OS_WIN)
+Below below(qint64 root) { return descendantPids(root).isEmpty() ? Below::Nothing : Below::Proven; }
+#endif
 
 #if defined(Q_OS_MACOS)
 
@@ -327,15 +351,39 @@ qint64 pidOfTcpClient(quint16 clientPort, quint16 serverPort) {
     return -1;
 }
 
-// Startzeit in 100-ns-Schritten; 0 = Prozess fort oder nicht lesbar.
-static quint64 startOf(qint64 pid) {
-    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
-    if (!h) return 0;
+// Startzeit in 100-ns-Schritten; 0 = nicht lesbar.
+static quint64 startAt(HANDLE h) {
     FILETIME created {}, exited {}, kernel {}, user {};
-    const bool ok = GetProcessTimes(h, &created, &exited, &kernel, &user) != 0;
-    CloseHandle(h);
-    if (!ok) return 0;
+    if (!h || !GetProcessTimes(h, &created, &exited, &kernel, &user)) return 0;
     return (static_cast<quint64>(created.dwHighDateTime) << 32) | created.dwLowDateTime;
+}
+
+void HandleCloser::operator()(void *handle) const { CloseHandle(handle); }
+
+static ProcessHandle openProcess(qint64 pid, DWORD access) {
+    return ProcessHandle(OpenProcess(access, FALSE, static_cast<DWORD>(pid)));
+}
+
+// 0 = Prozess fort oder nicht lesbar.
+static quint64 startOf(qint64 pid) {
+    return startAt(openProcess(pid, PROCESS_QUERY_LIMITED_INFORMATION).get());
+}
+
+// Eltern-Nummer, wie sie der Prozess hinter diesem Griff nennt; -1 = nicht lesbar.
+static qint64 parentAt(HANDLE h) {
+    struct BasicInformation {   // PROCESS_BASIC_INFORMATION; winternl.h nennt das letzte Feld nicht überall
+        LONG exitStatus;
+        PVOID peb;
+        ULONG_PTR affinity;
+        LONG priority;
+        ULONG_PTR pid;
+        ULONG_PTR parentPid;
+    } info {};
+    using Query = LONG(NTAPI *)(HANDLE, int, PVOID, ULONG, PULONG);
+    static const Query query = reinterpret_cast<Query>(
+        reinterpret_cast<void *>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationProcess")));
+    if (!query || query(h, 0, &info, sizeof(info), nullptr) < 0) return -1;
+    return static_cast<qint64>(info.parentPid);
 }
 
 QList<qint64> ancestorPids(qint64 pid) {
@@ -354,20 +402,58 @@ bool tcpClientBelongsTo(qint64 rootPid, quint16 clientPort, quint16 serverPort) 
     return pid > 0 && ancestorPids(pid).contains(rootPid);
 }
 
-QList<qint64> descendantPids(qint64 root) {
+// 🔑 Unter Windows nennt ein Prozess die Nummer seiner Eltern über deren Ende hinaus, und Windows
+// vergibt Nummern neu. Bekam die Shell so eine Nummer, galten fremde Prozesse als ihre Kinder, und
+// das Schließen des Terminals beendete sie samt allem darunter (QTMUX-245). Die Prozessliste liefert
+// darum nur Kandidaten; was zählt, sagt der geöffnete Prozess selbst.
+HeldTree detail::holdDescendantsOf(qint64 root, quint64 rootStarted) {
+    HeldTree out;
     const QHash<qint64, qint64> parentOf = parentMap();
-    QList<qint64> out;
+    if (parentOf.isEmpty()) out.unclear = true;
+    QHash<qint64, ProcessNode> all{{root, {-1, rootStarted}}};
+    std::map<qint64, ProcessHandle> held;
     QList<qint64> stack{root};
     while (!stack.isEmpty()) {
         const qint64 cur = stack.takeLast();
         for (auto it = parentOf.constBegin(); it != parentOf.constEnd(); ++it) {
-            if (it.value() == cur && it.key() != root && !out.contains(it.key())) {
-                out.append(it.key());
-                stack.append(it.key());
+            const qint64 pid = it.key();
+            if (it.value() != cur || pid <= 0 || all.contains(pid)) continue;
+            ProcessNode node{cur, 0};
+            ProcessHandle h = openProcess(pid, PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION);
+            // Nicht zu beenden heißt nicht, dass seine Kinder es auch nicht sind.
+            if (!h) h = openProcess(pid, PROCESS_QUERY_LIMITED_INFORMATION);
+            if (h) {
+                const qint64 parent = parentAt(h.get());
+                if (parent >= 0) node = {parent, startAt(h.get())};
+                held[pid] = std::move(h);
             }
+            all.insert(pid, node);
+            stack.append(pid);
         }
     }
+    const Descendants found = descendantsByStart(root, all);
+    for (const qint64 pid : found.proven) out.proven.emplace_back(pid, std::move(held[pid]));
+    if (!found.unclear.isEmpty()) out.unclear = true;
     return out;
+}
+
+HeldTree holdDescendants(void *rootHandle) {
+    return detail::holdDescendantsOf(static_cast<qint64>(GetProcessId(rootHandle)), startAt(rootHandle));
+}
+
+QList<qint64> descendantPids(qint64 root) {
+    QList<qint64> out;
+    if (const ProcessHandle h = openProcess(root, PROCESS_QUERY_LIMITED_INFORMATION))
+        for (const auto &p : holdDescendants(h.get()).proven) out.append(p.first);
+    return out;
+}
+
+Below below(qint64 root) {
+    const ProcessHandle h = openProcess(root, PROCESS_QUERY_LIMITED_INFORMATION);
+    if (!h) return Below::Unclear;
+    const HeldTree tree = holdDescendants(h.get());
+    if (!tree.proven.empty()) return Below::Proven;
+    return tree.unclear ? Below::Unclear : Below::Nothing;
 }
 
 #else  // andere Plattformen: nicht implementiert

@@ -13,6 +13,7 @@
 
 #include "SessionModel.h"   // vollständiger Typ für Q_PROPERTY(SessionModel*)
 #include "WindowModel.h"    // vollständiger Typ für Q_PROPERTY(WindowModel*)
+#include "ProcessInfo.h"
 #include "TaskStore.h"
 #include "HierarchyStore.h"
 #include "TaskBookStore.h"
@@ -240,9 +241,12 @@ private:
     /// Der Weg von send_message ohne Posteingangs-Task (Verhalten bis 1.10.1).
     DirectDelivery deliverDirect(Session *target, int targetId, const QString &body,
                                  const QString &from, int senderId);
-    /// Läuft in der Session nur noch die Shell (kein Kindprozess)? Dann wartet dort kein
-    /// Agent, und eine Nachricht über die Eingabezeile würde als Befehl ausgeführt.
-    static bool isBareShell(Session *target);
+    /// Ist in der Session kein Programm unter der Shell BELEGT? Dann geht keine Nachricht über die
+    /// Eingabezeile: Steht dort nur die Shell, würde sie als Befehl ausgeführt. Das gilt auch, wenn es
+    /// sich nicht feststellen lässt (`unclear`); eine abgelehnte Nachricht ist das kleinere Übel.
+    static bool isBareShell(Session *target, bool *unclear = nullptr);
+    /// Die Messung dazu; ein Test setzt hier das Unklare ein, das nur Windows kennt.
+    static inline procinfo::Below (*s_below)(qint64) = &procinfo::below;
     // --- Rollen und Hierarchie (QTMUX-167, Stufe 2) ---
     /// Der Bestand: die Instanz der Anwendung (`HierarchyStore::instance()`), im Test die
     /// eigene (`m_storeForTest`). nullptr = keine Hierarchie bekannt.
