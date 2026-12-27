@@ -187,6 +187,10 @@ fehlen weiter. Welche Tests in einem Teil liegen, folgt allein aus ihrem Namen u
 `python3 tools/ci/windows_test_parts.py plan 6 <Bauordner>` oder `… part 6 <Test>`. Die Zahl der Teile steht in `ci.yml` an jedem
 Schritt und an der Prüfung danach; wer sie ändert, rechnet die Grenze des Jobs neu. „Jeder Test in genau einem Teil?“ zählt
 die wirklich gestarteten Tests gegen die Testliste und wird rot, wenn einer fehlt oder doppelt lief.
+`test_ptyclose_*` gehören zu keinem Teil: Sie laufen danach im eigenen Schritt „Terminals schließen“, damit der Name des Schritts den
+Test nennt und alle anderen Berichte schon gesichert sind. Anlass war Lauf 52061000886: Teil 5 stand nach 16 Minuten noch, weder
+seine Grenze von 5 Minuten noch der Abbruch von Hand beendeten ihn, kein Bericht folgte, und das Run-ZIP enthält kein Windows-Log.
+Gemessen ist nur das; dass der ganze Runner nicht mehr antwortete, ist der Schluss daraus, der Auslöser unbekannt.
 
 ## Ein Testprogramm startet nicht (`0xc0000142`)
 
