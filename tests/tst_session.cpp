@@ -659,8 +659,9 @@ void TestSession::queuedTextIsDispatchedOnceQuiet() {
     sess.attachBackend(pty, Session::Type::Shell, 80, 24);
     sess.start(80, 24);
 
-    QTest::qWait(800);                       // Prompt abwarten -> Uhr laeuft, dann Ruhe
-    QVERIFY2(sess.msSinceLastOutput() >= 0, "Shell hat nichts ausgegeben");
+    // Auf die erste Ausgabe warten, nicht auf eine feste Zeit (800 ms reichten unter Last nicht immer), dann auf Ruhe.
+    QTRY_VERIFY2_WITH_TIMEOUT(sess.msSinceLastOutput() >= 0, "Shell hat nichts ausgegeben", 15000);
+    QTRY_VERIFY_WITH_TIMEOUT(sess.msSinceLastOutput() >= 500, 15000);
 
     QVERIFY(sess.queueText(QStringLiteral("echo QUEUED_OK")));
     // Kein write() durch den Test — die Abgabe muss von allein kommen.

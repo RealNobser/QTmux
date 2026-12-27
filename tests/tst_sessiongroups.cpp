@@ -7,7 +7,33 @@
 #include "Session.h"
 #include "ITerminalBackend.h"
 
+#include <cstddef>
+#include <cstdlib>
+#include <new>
+
 using namespace qtmux;
+
+// Für closedSessionNeverTakesTheNextOneAlong: Solange `s_reuse` gilt, bekommt jede Sitzung denselben Platz. Ob der Speicher eine
+// Adresse von allein wieder vergibt, ist Zufall (unter Windows gemessen: 0 mal in 23 Runden zu je 32 Sitzungen).
+namespace {
+alignas(std::max_align_t) unsigned char s_place[sizeof(Session)];
+bool s_reuse = false, s_taken = false;
+}
+void *operator new(std::size_t size)
+{
+    if (s_reuse && !s_taken && size == sizeof(Session)) {
+        s_taken = true;
+        return s_place;
+    }
+    if (void *p = std::malloc(size ? size : 1)) return p;
+    throw std::bad_alloc();
+}
+void operator delete(void *p) noexcept
+{
+    if (p == s_place) s_taken = false;
+    else std::free(p);
+}
+void operator delete(void *p, std::size_t) noexcept { operator delete(p); }
 
 // Sitzungsgruppen (QTMUX-42): Die Sidebar zeigt Gruppen über ListView-Sections,
 // und die setzen zusammenhängende Blöcke voraus. Diese Blockbildung ist deshalb
@@ -16,6 +42,7 @@ using namespace qtmux;
 class TestSessionGroups : public QObject {
     Q_OBJECT
 private slots:
+    void closedSessionNeverTakesTheNextOneAlong_data();
     void closedSessionNeverTakesTheNextOneAlong();
     void initTestCase();
     void init();
@@ -476,7 +503,13 @@ void TestSessionGroups::restoreReportCountsAgentsAndFollowsTheSessions() {
 
 // Eine geschlossene Sitzung meldet noch aus ihrem Destruktor „Closed“. Der verzögerte Aufruf
 // daraus darf nie die nächste Sitzung treffen, auch wenn sie dieselbe Speicheradresse bekommt.
+void TestSessionGroups::closedSessionNeverTakesTheNextOneAlong_data() {
+    QTest::addColumn<bool>("endsByItself");
+    QTest::addRow("geschlossen, meldet aus dem Destruktor") << false;
+    QTest::addRow("endet selbst, geschlossen, bevor der Aufruf dran ist") << true;
+}
 void TestSessionGroups::closedSessionNeverTakesTheNextOneAlong() {
+    QFETCH(bool, endsByItself);
     class NullBackend final : public ITerminalBackend {
     public:
         bool start(int, int) override { setState(BackendState::Running); return true; }
@@ -487,41 +520,28 @@ void TestSessionGroups::closedSessionNeverTakesTheNextOneAlong() {
         qint64 processId() const override { return -1; }
     };
     SessionModel m;
-    auto add = [&m] {
+    NullBackend *backend = nullptr;
+    auto add = [&] {
         auto *s = static_cast<Session *>(m.sessionAt(m.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600)));
-        s->attachBackend(new NullBackend, Session::Type::Shell, 80, 24);
+        s->attachBackend(backend = new NullBackend, Session::Type::Shell, 80, 24);
         s->start(80, 24);
         return s;
     };
     add();
-    // Die Adresse soll wiederkehren: Je Runde kommen neue Sitzungen dazu, bis eine den alten Platz
-    // bekommt (höchstens 32), ohne dass dazwischen ein Ereignis läuft. Kehrt keine wieder, sind das 6600 Sitzungen
-    // (gemessen 10 s unter macOS): darum auch eine Grenze an Zeit.
-    int sameAddress = 0, rounds = 0;
-    QElapsedTimer spent;
-    spent.start();
-    for (; rounds < 200 && sameAddress < 20 && spent.elapsed() < 20000; ++rounds) {
-        const quintptr old = quintptr(add());
-        QCOMPARE(m.count(), 2);
-        m.closeSession(1);
-        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-        QList<int> ids;
-        bool again = false;
-        for (int k = 0; k < 32 && !again; ++k) {
-            const Session *next = add();
-            ids << next->id();
-            again = quintptr(next) == old;
-        }
-        sameAddress += again;
-        QCoreApplication::processEvents();
-        QCOMPARE(m.count(), 1 + int(ids.size()));
-        for (int k = 0; k < ids.size(); ++k) QCOMPARE(m.sessions().at(1 + k)->id(), ids.at(k));
-        while (m.count() > 1) m.closeSession(m.count() - 1);
-        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-        QCoreApplication::processEvents();
-    }
-    qInfo() << "gleiche Adresse" << sameAddress << "mal in" << rounds << "Runden";
-    QVERIFY2(sameAddress > 0, "Der Speicher vergab in 200 Runden oder 20 s keine Adresse zweimal; der Fall kam nicht vor");
+    // Beide Sitzungen kommen auf denselben Platz (operator new oben); dazwischen läuft kein Ereignis.
+    const auto normal = qScopeGuard([] { s_reuse = false; });
+    s_reuse = true;
+    const quintptr old = quintptr(add());
+    QCOMPARE(old, quintptr(s_place));
+    if (endsByItself) backend->terminate();
+    m.closeSession(1);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    const Session *next = add();
+    QCOMPARE(quintptr(next), old);
+    const int id = next->id();
+    QCoreApplication::processEvents();
+    QCOMPARE(m.count(), 2);
+    QCOMPARE(m.sessions().at(1)->id(), id);
 }
 
 QTEST_MAIN(TestSessionGroups)

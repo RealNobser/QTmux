@@ -568,7 +568,8 @@ private slots:
         QCOMPARE(writes, 0);
         QTRY_COMPARE(writes, 1);
         // J2: Der zweite Lauf schreibt, dass die Notizen hinaus sind (geschrieben waren sie vorgemerkt).
-        QTest::qWait(250);
+        QTRY_COMPARE(writes, 2);
+        QTest::qWait(250);                          // und kein dritter
         QCOMPARE(writes, 2);
         QVERIFY(!st.dirty());
         QVERIFY(st.saveNow());   // nichts zu tun

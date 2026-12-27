@@ -72,10 +72,12 @@ gemessen; beides nicht wieder einbauen.
 
 ## Windows: Hängt das Schließen? (QTMUX-200)
 
-`test_sessiongroups` endete in der CI mehrmals nach 90 s mit 0xc0000409, das ist der Zeitwächter von QtTest. Die Ursache ist
-nicht gemessen. Zwei Stellen kommen nach dem Lesen des Codes in Frage: `Pty::terminate` in `WindowsPty.cpp` wartet an drei
-Stellen ohne Grenze, und `closedSessionNeverTakesTheNextOneAlong` legte bis zu 6600 Sitzungen an, wenn keine Adresse
-wiederkehrt (seither höchstens 20 s). Womit der nächste Lauf sie unterscheidet:
+`test_sessiongroups` endete in der CI mehrmals nach 90 s mit 0xc0000409, das ist der Zeitwächter von QtTest. Das war kein
+Hänger: `closedSessionNeverTakesTheNextOneAlong` legte so lange Sitzungen an, bis der Speicher eine Adresse wieder vergab, und
+Windows tat das manchmal nie (gemessen 2026-12-27 auf dem Windows-Bau-Rechner: 3 von 6 Läufen, 0 mal in 23 Runden und 20 s). Der
+Test gibt der nächsten Sitzung den Platz jetzt selbst. **Kein Test wartet darauf, dass der Speicher oder der Zeitplan etwas zufällig tut.**
+
+Daneben wartet `Pty::terminate` in `WindowsPty.cpp` nach dem Lesen des Codes an drei Stellen ohne Grenze. Was einen Hänger dort zeigt:
 
 - `test_ptyclose_rounds` öffnet und schließt 40 s lang echte Terminals, `test_ptyclose_late` lässt den Lesefaden erst nach
   `CancelSynchronousIo` lesen (Haken in [WindowsPtyTrace.h](../src/core/WindowsPtyTrace.h), im Programm nie gesetzt). Hängt
