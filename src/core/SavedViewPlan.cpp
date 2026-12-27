@@ -1,7 +1,7 @@
 #include "SavedViewPlan.h"
 
 #include "AgentRegistry.h"
-#include "LinkDetector.h"
+#include "SavedViewPaths.h"
 
 #include <QHash>
 #include <QSet>
@@ -68,7 +68,7 @@ LineConversation::Kind leftInLines(const SessionEntry &s)
 }
 
 /// Was beim Anlegen der Sitzung einen Netzpfad anspräche, außer dem Arbeitsverzeichnis.
-QString otherNetworkPath(const SessionEntry &s)
+QString otherNetworkPath(const SessionEntry &s, bool outside)
 {
     QString path;
     switch (s.kind) {
@@ -84,7 +84,7 @@ QString otherNetworkPath(const SessionEntry &s)
         if (device.startsWith(QLatin1String("//./")) && device.indexOf(QLatin1Char('/'), 4) < 0) return {};
     }
     if (path.startsWith(QLatin1Char('"')) || path.startsWith(QLatin1Char('\''))) path.remove(0, 1);
-    return LinkDetector::isNetworkPath(path) ? path : QString();
+    return reachesOut(path, outside) ? path : QString();
 }
 
 void removeAgent(SessionEntry *s)
@@ -179,7 +179,7 @@ private:
             return false;
         }
         if (saved.kind == SessionKind::Shell && !saved.workingDir.isEmpty()) {
-            if (LinkDetector::isNetworkPath(saved.workingDir)) {
+            if (reachesOut(saved.workingDir, m_in.outside)) {
                 note(saved, window, Reason::NetworkPath, saved.workingDir);
             } else if (m_in.directoryExists && !m_in.directoryExists(saved.workingDir)) {
                 note(saved, window, Reason::DirectoryMissing, saved.workingDir);
@@ -190,7 +190,7 @@ private:
         pane->session = saved;
         agent(&pane->session, window, &pane->startAgent);
         role(&pane->session, window);
-        if (const QString path = otherNetworkPath(pane->session); !path.isEmpty()) note(saved, window, Reason::NetworkPath, path);
+        if (const QString path = otherNetworkPath(pane->session, m_in.outside); !path.isEmpty()) note(saved, window, Reason::NetworkPath, path);
         effects(pane->session, window);
         return true;
     }
@@ -202,8 +202,8 @@ private:
         };
         if (s.kind == SessionKind::Shell) add(Effect::Kind::Program, s.program);
         add(Effect::Kind::StartLine, s.agentCommand);
-        if (s.kind == SessionKind::Shell && LinkDetector::isNetworkPath(s.workingDir)) add(Effect::Kind::NetworkPath, s.workingDir);
-        add(Effect::Kind::NetworkPath, otherNetworkPath(s));
+        if (s.kind == SessionKind::Shell && reachesOut(s.workingDir, m_in.outside)) add(Effect::Kind::NetworkPath, s.workingDir);
+        add(Effect::Kind::NetworkPath, otherNetworkPath(s, m_in.outside));
     }
 
     void agent(SessionEntry *s, int window, bool *start)

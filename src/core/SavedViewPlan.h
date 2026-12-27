@@ -22,7 +22,8 @@ struct PlanInput {
     /// Projekte, Familien und wer welche Rolle hat. Auch eine Sitzung, die gerade nicht läuft, besetzt ihre
     /// Rolle, solange sie im Aufbau steht.
     hierarchy::Hierarchy structure;
-    /// Gibt es dieses Verzeichnis? Nie für einen Netzpfad gefragt (`LinkDetector::isNetworkPath`): Schon die Frage
+    bool outside = false;           ///< Sicht von außen: Was unter `/net/` liegt, gilt als Netzpfad (`reachesOut`)
+    /// Gibt es dieses Verzeichnis? Nie für einen Netzpfad gefragt (`reachesOut`): Schon die Frage
     /// spräche mit dem Server. Ohne Funktion wird nichts geprüft.
     std::function<bool(const QString &)> directoryExists;
     bool startAgents = true;        ///< Häkchen „Agenten starten“

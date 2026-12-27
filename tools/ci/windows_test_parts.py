@@ -33,7 +33,7 @@ SLOW = {
     "test_startlock": 14,           # estimated from macOS
     "test_historykept": 33,
     "test_viewsmain": 24,           # estimated from macOS
-    "test_viewstravel": 34,         # estimated from macOS
+    "test_viewstravel": 43,         # estimated from macOS
     "test_startlock_wide": 10,      # estimated from macOS
     # In four parts since run 52039393189; its three parts took 59, 59 and 84 s in the run before and were spread
     # over the four by their times on macOS.

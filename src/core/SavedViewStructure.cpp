@@ -64,21 +64,36 @@ bool sameDemand(const Project &a, const Gate &ga, const Project &b, const Gate &
     return ga.kind == GateKind::Review && gb.kind == GateKind::Review && !ga.profile.isEmpty() && missing && ga.profile == gb.profile;
 }
 
+/// Schlüssel → erster Eintrag; für viele Nachschläge in derselben Liste.
+template <typename T, typename Key>
+QHash<QString, const T *> indexOf(const QList<T> &list, Key key)
+{
+    QHash<QString, const T *> out;
+    for (const T &x : list)
+        if (!out.contains(key(x))) out.insert(key(x), &x);
+    return out;
+}
+
 /// Unterschiede zweier Listen über einen Schlüssel: nur hier, nur dort, Reihenfolge der gemeinsamen.
 template <typename T, typename Key, typename Show, typename Text>
 void compareLists(const QList<T> &here, const QList<T> &there, Key key, Show show, Text text, What onlyHere, What onlyThere, What order,
                   QList<Difference> *out)
 {
-    const auto in = [&](const QList<T> &list, const QString &k) { return find(list, [&](const T &x) { return key(x) == k; }) != nullptr; };
+    const auto keys = [&](const QList<T> &list) {
+        QSet<QString> all;
+        for (const T &x : list) all.insert(key(x));
+        return all;
+    };
+    const QSet<QString> keysHere = keys(here), keysThere = keys(there);
     QStringList commonHere, commonThere, allHere, allThere;
     for (const T &x : here) {
         allHere << show(x);
-        if (in(there, key(x))) commonHere << key(x);
+        if (keysThere.contains(key(x))) commonHere << key(x);
         else out->append({onlyHere, key(x), show(x), text(x), {}});
     }
     for (const T &x : there) {
         allThere << show(x);
-        if (in(here, key(x))) commonThere << key(x);
+        if (keysHere.contains(key(x))) commonThere << key(x);
         else out->append({onlyThere, key(x), show(x), {}, text(x)});
     }
     if (commonHere != commonThere) out->append({order, {}, {}, allHere.join(u'\n'), allThere.join(u'\n')});
@@ -106,15 +121,17 @@ QList<Difference> differences(const Hierarchy &hereAll, const Project &here, con
 
     const auto path = [](const ProjectDir &d) { return d.path; };
     compareLists(here.dirs, there.dirs, path, path, path, What::DirectoryOnlyHere, What::DirectoryOnlyThere, What::DirectoryOrder, &out);
+    const auto dirsHere = indexOf(here.dirs, path);
     for (const ProjectDir &d : there.dirs)
-        if (const ProjectDir *old = find(here.dirs, [&](const ProjectDir &x) { return x.path == d.path; }))
+        if (const ProjectDir *old = dirsHere.value(d.path))
             field(What::DirectoryKind, kindText(old->kind), kindText(d.kind), d.path, d.path);
 
     const auto stepId = [](const Gate &g) { return g.id; };
     compareLists(here.gates, there.gates, stepId, [](const Gate &g) { return g.name; }, [](const Gate &g) { return g.instructions; },
                  What::StepOnlyHere, What::StepOnlyThere, What::StepOrder, &out);
+    const auto gatesHere = indexOf(here.gates, stepId);
     for (const Gate &g : there.gates)
-        if (const Gate *old = find(here.gates, [&](const Gate &x) { return x.id == g.id; })) {
+        if (const Gate *old = gatesHere.value(g.id)) {
             field(What::StepName, old->name, g.name, g.id, old->name);
             if (g.kind == GateKind::Review && old->kind == g.kind) field(What::StepProfile, old->profile, g.profile, g.id, old->name);
             field(What::StepInstructions, old->instructions, g.instructions, g.id, old->name);
@@ -123,8 +140,9 @@ QList<Difference> differences(const Hierarchy &hereAll, const Project &here, con
     const QList<Profile> ph = profilesOf(here), pt = profilesOf(there);
     compareLists(ph, pt, [](const Profile &p) { return p.id; }, [](const Profile &p) { return p.name; },
                  [](const Profile &p) { return p.description; }, What::ProfileOnlyHere, What::ProfileOnlyThere, What::ProfileOrder, &out);
+    const auto profilesHere = indexOf(ph, [](const Profile &p) { return p.id; });
     for (const Profile &p : pt)
-        if (const Profile *old = find(ph, [&](const Profile &x) { return x.id == p.id; })) {
+        if (const Profile *old = profilesHere.value(p.id)) {
             field(What::ProfileName, old->name, p.name, p.id, old->name);
             field(What::ProfileDescription, old->description, p.description, p.id, old->name);
         }

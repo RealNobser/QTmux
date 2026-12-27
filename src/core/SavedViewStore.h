@@ -65,8 +65,8 @@ public:
     QString folder() const { return m_folder; }
 
     ViewList list() const;
-    /// Bei einem Fehler bleibt `*out` unverändert.
-    StoreResult load(const QString &id, SavedView *out) const;
+    /// Bei einem Fehler bleibt `*out` unverändert. `stamp` bekommt den Abdruck der Datei wie `ViewInfo::stamp`.
+    StoreResult load(const QString &id, SavedView *out, QString *stamp = nullptr) const;
     /// Legt an oder ersetzt die lesbare Sicht mit derselben Kennung. Atomar, nur für den Benutzer lesbar. Was dabei
     /// wegfiel, steht auch bei Erfolg in `view.omitted`.
     /// Mit `stamp` nur, wenn die Datei noch genau die ist, nach der gefragt wurde; geprüft unmittelbar vor dem Schreiben.

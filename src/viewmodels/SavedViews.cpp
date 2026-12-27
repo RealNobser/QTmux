@@ -272,7 +272,8 @@ SavedViews::Prepared SavedViews::prepare(const QString &id, bool startAgents, co
 {
     Prepared p;
     const InstallationId here = installationId(installationFile());
-    if (const StoreResult r = m_store.load(id, &p.view); !r.ok()) {
+    QString file;
+    if (const StoreResult r = m_store.load(id, &p.view, &file); !r.ok()) {
         p.message = r.message;
         return p;
     }
@@ -292,6 +293,7 @@ SavedViews::Prepared SavedViews::prepare(const QString &id, bool startAgents, co
     in.structure = p.adoption.structure;
     in.directoryExists = [&p](const QString &dir) { return p.folders.exists(dir); };
     in.startAgents = startAgents;
+    in.outside = p.outside;
     in.installation = here.id;
     p.plan = planRestore(p.view, in);
 
@@ -347,7 +349,7 @@ SavedViews::Prepared SavedViews::prepare(const QString &id, bool startAgents, co
     // Der Stempel deckt alles, was die Vorschau zeigt und was danach geschieht; die Nummern neuer Fenster zählen nicht.
     QCryptographicHash hash(QCryptographicHash::Sha256);
     const auto add = [&hash](const QByteArray &part) { hash.addData(QByteArray::number(part.size()) + ':' + part); };
-    add(p.view.id.toUtf8() + QByteArray::number(p.view.createdMs) + p.view.name.toUtf8());
+    add(file.toUtf8());      // die ganze Datei: auch, was hier niemand gewählt hat
     add(p.plan.kept.join(u',').toUtf8());
     for (const PlannedWindow &w : p.plan.windows) {
         add(QByteArray::number(w.source) + w.name.toUtf8() + '/' + w.group.toUtf8());
