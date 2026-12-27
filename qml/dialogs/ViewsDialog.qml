@@ -30,7 +30,7 @@ AppDialog {
 
     title: phase === "rename" ? qsTr("Sicht umbenennen") : phase === "remove" ? qsTr("Sicht löschen?") : phase === "export" ? qsTr("Sicht als Datei sichern")
            : phase === "clash" ? qsTr("Sicht gibt es schon") : qsTr("Sichten")
-    shownState: phase + chosen
+    shownState: phase + chosen + (clash ? clash.existsStamp : "")
 
     function start() {
         message = news = ""
@@ -103,10 +103,11 @@ AppDialog {
     // `target`: Diese Sicht darf ersetzt werden; `asNew`: zusätzlich in die Liste.
     function importFrom(url, target, asNew) {
         message = news = ""
-        const r = views.importFrom(url, target || "", asNew === true)
+        const r = views.importFrom(url, target || "", asNew === true, target ? clash.existsStamp : "")
         if (r.exists) {
             file = url
             clash = r
+            message = r.message
             restFocus()
             phase = "clash"
             cancelButton.forceActiveFocus(Qt.TabFocusReason)

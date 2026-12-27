@@ -119,6 +119,21 @@ private slots:
         QCOMPARE(store.remove(SavedViewStore::fileNameFor(uid(1))).error, SE::NotFound);
     }
 
+    /// Mit Abdruck wird nur ersetzt, wonach gefragt wurde. Geprüft wird beim Schreiben, nicht vorher.
+    void replacingNeedsTheSameFile()
+    {
+        const SavedViewStore store(folder());
+        QVERIFY(store.save(sample(1)).ok());
+        const QString stamp = store.list().views.constFirst().stamp;
+        QVERIFY(store.save(sample(1, "Anders"), stamp).ok());
+        const QByteArray now = readAll(file(1));
+        QCOMPARE(store.save(sample(1), stamp).error, SE::Changed);
+        QCOMPARE(readAll(file(1)), now);
+        QVERIFY(store.remove(SavedViewStore::fileNameFor(uid(1))).ok());
+        QCOMPARE(store.save(sample(1), stamp).error, SE::Changed);
+        QVERIFY(!QFile::exists(file(1)));
+    }
+
     /// Kurz gesperrt (Windows, gleich nach dem Schreiben) heißt nicht unlesbar; viele Sperren halten die Liste nicht lange auf.
     void aShortLockIsWaitedFor()
     {

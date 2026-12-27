@@ -54,6 +54,8 @@ hierarchy::Project project(const QString &id, const QString &name, const QString
 QVariantMap choiceOf(const QStringList &families, const QStringList &projects) { return {{"families", families}, {"projects", projects}}; }
 }  // namespace
 
+constexpr int kShellMs = 20000;   // so lange darf eine Shell auf einem ausgelasteten Rechner brauchen
+
 class TestViewsTravel : public QObject {
     Q_OBJECT
     std::unique_ptr<UnseenMain> m_main;
@@ -109,6 +111,11 @@ class TestViewsTravel : public QObject {
     }
     /// Schirm ohne Leerraum: Je nach Schrift bricht er eine Zeile woanders um.
     static QString flat(const Session *s) { return s->screen()->screenText().simplified().remove(u' '); }
+    QString stampOf(const QString &id) const
+    {
+        for (const ViewInfo &i : store().list().views) if (i.id == id) return i.stamp;
+        return {};
+    }
     qtmux::Window *window(int row) const { return qobject_cast<qtmux::Window *>(m_windows->windowAt(row)); }
     void find()
     {
@@ -309,7 +316,7 @@ private slots:
         if (QTest::currentTestFailed()) return;
         QCOMPARE(m_sessions->count(), 3);
         QCOMPARE(byUid(uids.at(0))->agentModel(), QStringLiteral("claude-opus-5-6"));
-        QTRY_VERIFY2(flat(byUid(uids.at(0))).contains(QStringLiteral("--verbose")), qPrintable(byUid(uids.at(0))->screen()->screenText()));
+        QTRY_VERIFY2_WITH_TIMEOUT(flat(byUid(uids.at(0))).contains(QStringLiteral("--verbose")), qPrintable(byUid(uids.at(0))->screen()->screenText()), kShellMs);
         QVERIFY(!flat(byUid(uids.at(0))).contains(QStringLiteral("resume")));   // das Gespräch liegt nicht hier
         js(QStringLiteral("viewRestoreDialog.close()"));
         QTRY_VERIFY(!shown(m_restore));
@@ -461,8 +468,8 @@ private slots:
         if (QTest::currentTestFailed()) return;
         QTRY_VERIFY(part(m_restore, "viewReportCounts"));
         QTRY_VERIFY(QFileInfo::exists(mark));                         // das Programm aus der Liste, bestätigt
-        QTRY_VERIFY(contents(log).contains("anna@rechner.invalid"));
-        QTRY_VERIFY(contents(log).contains("ProxyCommand"));
+        QTRY_VERIFY_WITH_TIMEOUT(contents(log).contains("anna@rechner.invalid"), kShellMs);
+        QTRY_VERIFY_WITH_TIMEOUT(contents(log).contains("ProxyCommand"), kShellMs);
         // Der Rechnername kommt hinter `--`: ssh liest ihn nie als Option.
         const QStringList calls = QString::fromUtf8(contents(log)).split(u'\n', Qt::SkipEmptyParts);
         QCOMPARE(calls.size(), 2);
@@ -548,8 +555,8 @@ private slots:
         QVERIFY(run(id, {}).value("done").toBool());
         Session *made = byUid(s.uid);
         QVERIFY(made);
-        QTRY_VERIFY(flat(made).contains(QStringLiteral("vorherrot")));
-        QTRY_VERIFY2(flat(made).contains(QStringLiteral("--x'<imgsrc=")), qPrintable(made->screen()->screenText()));
+        QTRY_VERIFY_WITH_TIMEOUT(flat(made).contains(QStringLiteral("vorherrot")), kShellMs);
+        QTRY_VERIFY2_WITH_TIMEOUT(flat(made).contains(QStringLiteral("--x'<imgsrc=")), qPrintable(made->screen()->screenText()), kShellMs);
         QTest::qWait(300);
         QVERIFY2(!flat(made).contains(QStringLiteral("[?")) && !flat(made).contains(QRegularExpression(QStringLiteral("\\d+;\\d+R"))),
                  qPrintable(made->screen()->screenText()));
@@ -837,7 +844,7 @@ private slots:
             for (const char *k : {"mcp/token", "updates/proxyUser", "updates/proxyHost", "vault/data", "profiles/list"}) s.setValue(QString::fromLatin1(k), QStringLiteral("KANARIE"));
         }
         m_sessions->sessions().constFirst()->setSshPassword(QStringLiteral("KANARIE"));
-        QTRY_VERIFY(m_sessions->sessions().constFirst()->screen()->screenText().contains(QStringLiteral("bereit>")));
+        QTRY_VERIFY_WITH_TIMEOUT(m_sessions->sessions().constFirst()->screen()->screenText().contains(QStringLiteral("bereit>")), kShellMs);
         const QString id = m_views->save(QStringLiteral("Meine"), true).value("id").toString();
         const QString file = path(QStringLiteral("gesichert.json"));
         QFile open(file);                                            // gibt es schon, für alle lesbar
@@ -893,8 +900,16 @@ private slots:
         QTRY_COMPARE(store().list().views.size(), 2);
         QCOMPARE(contents(m_folder + QStringLiteral("/views/") + SavedViewStore::fileNameFor(id)), stored);
         QMetaObject::invokeMethod(m_list, "importFrom", Q_ARG(QVariant, url(QStringLiteral("meine.json"))), Q_ARG(QVariant, QString()), Q_ARG(QVariant, false));
+        QVERIFY(store().rename(id, QStringLiteral("Wichtig")).ok());          // ein zweites QTmux, während die Frage offen ist
+        const QByteArray renamed = contents(m_folder + QStringLiteral("/views/") + SavedViewStore::fileNameFor(id));
         click(m_list, "viewImportReplace");
         if (QTest::currentTestFailed()) return;
+        QTRY_COMPARE(texts(m_list, "viewsMessage"), QStringList{QStringLiteral("Inzwischen hat sich etwas geändert. Es ist nichts überschrieben.")});
+        QCOMPARE(contents(m_folder + QStringLiteral("/views/") + SavedViewStore::fileNameFor(id)), renamed);
+        QVERIFY(part(m_list, "viewClashText"));
+        click(m_list, "viewImportReplace");
+        if (QTest::currentTestFailed()) return;
+        QTRY_VERIFY(!part(m_list, "viewClashText"));
         QCOMPARE(store().list().views.size(), 2);
         for (const ViewInfo &i : store().list().views) {
             const QVariantMap p = m_views->preview(i.id, true);
@@ -902,7 +917,7 @@ private slots:
             QVERIFY(run(i.id, {}, false).value("unconfirmed").toBool());
         }
         // Wer sie danach selbst neu speichert, hat wieder eine eigene.
-        QVERIFY(m_views->save(QStringLiteral("Meine"), false, id).value("ok").toBool());
+        QVERIFY(m_views->save(QStringLiteral("Meine"), false, id, false, stampOf(id)).value("ok").toBool());
         QVERIFY(!m_views->preview(id, true).value("outside").toBool());
     }
 

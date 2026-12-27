@@ -199,7 +199,7 @@ QString SavedViews::exportTo(const QString &id, const QUrl &file) const
     return f.commit() ? QString() : failed(f.errorString());
 }
 
-QVariantMap SavedViews::importFrom(const QUrl &file, const QString &replaceId, bool asNew)
+QVariantMap SavedViews::importFrom(const QUrl &file, const QString &replaceId, bool asNew, const QString &stamp)
 {
     const auto failed = [](const QString &why) { return QVariantMap{{"ok", false}, {"message", why}}; };
     if (!file.isLocalFile()) return failed(tr("Das ist keine Datei auf diesem Rechner."));
@@ -225,16 +225,17 @@ QVariantMap SavedViews::importFrom(const QUrl &file, const QString &replaceId, b
         if (m_store.load(v.id, &here).ok() && here == v)
             return {{"ok", true}, {"already", true}, {"id", v.id}, {"file", sameId->fileName}, {"omitted", omissionLines(r.omitted)}};
     }
-    if (clash && !asNew && replaceId != clash->id)
-        return {{"ok", false}, {"exists", clash->id}, {"name", clash->name}, {"sameView", clash == sameId},
+    if (clash && !asNew && (replaceId != clash->id || stamp != clash->stamp))
+        return {{"ok", false}, {"exists", clash->id}, {"name", clash->name}, {"sameView", clash == sameId}, {"existsStamp", clash->stamp},
+                {"message", replaceId.isEmpty() ? QString() : tr("Inzwischen hat sich etwas geändert. Es ist nichts überschrieben.")},
                 {"existsWhen", QDateTime::fromMSecsSinceEpoch(clash->createdMs)}};
-    if (clash && !asNew) v.id = clash->id;      // ersetzt genau diese, in einem Zug
+    if (clash && !asNew) v.id = clash->id;      // ersetzt genau diese in genau diesem Stand, in einem Zug
     else if (fileTaken) v.id = newId();         // auch wenn sich die vorhandene Datei nicht lesen lässt
 
     // Erst merken, dann ablegen: Nie steht eine Datei von außen ohne diese Marke in der Liste.
     const bool was = isFromFile(v.id);
     if (!markFromFile(v.id, true)) return failed(tr("Die Einstellung ließ sich nicht speichern."));
-    const StoreResult stored = m_store.save(v);
+    const StoreResult stored = m_store.save(v, clash && !asNew ? stamp : QString());
     if (!stored.ok()) {
         if (!was) markFromFile(v.id, false);
         return failed(stored.message);

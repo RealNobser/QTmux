@@ -406,12 +406,17 @@ private slots:
         m.saveHistoryFor(row, 960);
         QVERIFY(bytesOf(fileOf(960)).contains("NEUER TEXT"));
         {
-            // So heißt die Zwischendatei von Qt wirklich; danach sucht das Aufräumen.
+            // So heißt die Zwischendatei von Qt wirklich; danach sucht das Aufräumen. Unter Linux hat sie beim Schreiben keinen
+            // Namen, wenn das Dateisystem es erlaubt (O_TMPFILE); steht dort einer, gilt dieselbe Form.
             QSaveFile half(fileOf(960));
             QVERIFY(half.open(QIODevice::WriteOnly));
             const QStringList names = QDir(m_folder).entryList({QStringLiteral("960.ans.*")}, QDir::Files);
+#ifdef Q_OS_LINUX
+            QVERIFY2(names.size() <= 1, qPrintable(names.join(u' ')));
+#else
             QCOMPARE(names.size(), 1);
-            QVERIFY2(QRegularExpression(QStringLiteral("\\A960\\.ans\\.[A-Za-z]{6}\\z")).match(names.first()).hasMatch(), qPrintable(names.first()));
+#endif
+            for (const QString &n : names) QVERIFY2(QRegularExpression(QStringLiteral("\\A960\\.ans\\.[A-Za-z]{6}\\z")).match(n).hasMatch(), qPrintable(n));
         }
         // Der Rest eines Schreibens, das mittendrin endete, bleibt nicht für immer liegen; Fremdes schon.
         put(fileOf(960) + QStringLiteral(".aBcdEf"), kOld);

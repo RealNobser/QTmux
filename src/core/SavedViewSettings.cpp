@@ -104,6 +104,67 @@ bool isProtection(const QString &key)
            || key == QLatin1String("window/confirmClose");
 }
 
+namespace {
+
+struct MergedSchemes {
+    QJsonArray lines;                  ///< die heutigen, dahinter die neuen
+    QStringList added;
+    QHash<QString, QString> renamed;   ///< Name in der Sicht → Name hier
+};
+/// `taken` nennt alle Schemata, auch die mitgelieferten. Zweimal dasselbe legt nichts doppelt an.
+MergedSchemes mergeSchemes(const QJsonArray &here, const QJsonArray &there, const QStringList &taken)
+{
+    MergedSchemes out{here, {}, {}};
+    QHash<QString, QString> colors;    // je vergebenem Namen die Farben; mitgelieferte ohne
+    for (const QString &name : taken) colors.insert(name, {});
+    const auto split = [](const QJsonValue &v) {
+        const QString line = v.toString();
+        const qsizetype bar = line.indexOf(u'|');
+        return qMakePair(line.left(bar), line.mid(bar + 1));
+    };
+    for (const QJsonValue &v : here) colors.insert(split(v).first, split(v).second);
+    for (const QJsonValue &v : there) {
+        const auto [name, look] = split(v);
+        if (out.renamed.contains(name)) continue;   // wie beim Laden: der erste gilt
+        QString now = name;
+        for (int n = 2; colors.contains(now) && colors.value(now).compare(look, Qt::CaseInsensitive) != 0; ++n)
+            now = name + QStringLiteral(" (%1)").arg(n);
+        out.renamed.insert(name, now);
+        if (colors.contains(now)) continue;
+        colors.insert(now, look);
+        out.lines.append(QString(now + u'|' + look));
+        out.added << now;
+    }
+    return out;
+}
+
+/// Kürzel, die nach dem Übernehmen zwei Aktionen hätten: Das der Sicht fällt weg, bis keines mehr doppelt ist.
+void dropTakenKeys(SettingsComparison *c, const QHash<QString, QString> &now)
+{
+    QHash<QString, QString> after = now;
+    for (const SettingDifference &d : c->differences)
+        if (d.key.startsWith(kHotkeys)) after.insert(d.key.mid(kHotkeys.size()), d.there.toString());
+    for (bool again = true; again;) {
+        again = false;
+        for (qsizetype i = 0; i < c->differences.size() && !again; ++i) {
+            const QString key = c->differences.at(i).key;
+            if (!key.startsWith(kHotkeys)) continue;
+            const QString action = key.mid(kHotkeys.size());
+            QStringList others;
+            for (auto it = after.cbegin(); it != after.cend(); ++it)
+                if (it.key() != action && it->compare(after.value(action), Qt::CaseInsensitive) == 0) others << it.key();
+            if (others.isEmpty()) continue;
+            others.sort();
+            c->keysTaken.append({key, others.first()});
+            after.insert(action, now.value(action));
+            c->differences.removeAt(i);
+            again = true;
+        }
+    }
+}
+
+}  // namespace
+
 QString settingProblem(const QString &key, const QJsonValue &value, const SettingRules &rules)
 {
     const auto rule = ruleOf(key);
@@ -156,18 +217,27 @@ SettingsComparison compareSettings(const SavedView &view, const std::function<QV
 {
     SettingsComparison out;
     SettingRules rules = given;
-    // Ein Schema, das die Sicht selbst mitbringt, gibt es nach dem Übernehmen.
-    if (const QJsonValue own = view.settings.value(kImported); settingProblem(kImported, own, rules).isEmpty())
-        for (const QJsonValue &line : own.toArray()) rules.schemes << line.toString().section(u'|', 0, 0);
+    // Ein Schema, das die Sicht selbst mitbringt, gibt es nach dem Übernehmen, vielleicht unter anderem Namen.
+    MergedSchemes schemes;
+    if (const QJsonValue own = view.settings.value(kImported); settingProblem(kImported, own, rules).isEmpty()) {
+        schemes = mergeSchemes(storedSetting(kImported, current ? current(kImported) : QVariant()).toArray(), own.toArray(), given.schemes);
+        rules.schemes << schemes.renamed.keys();
+    }
 
     for (auto it = view.settings.constBegin(); it != view.settings.constEnd(); ++it) {
         const QString key = it.key();
-        const QJsonValue there = it.value();
+        QJsonValue there = it.value();
         if (const QString why = settingProblem(key, there, rules); !why.isEmpty()) {
             out.unusable.append({Omission::What::Setting, plaintext::oneLine(key, limits::kMaxName), {}, why});
             continue;
         }
         const Rule rule = *ruleOf(key);
+        if (rule.form == Form::SchemeList) {
+            if (!schemes.added.isEmpty())
+                out.differences.append({key, storedSetting(key, current ? current(key) : QVariant()), schemes.lines, false, schemes.added});
+            continue;
+        }
+        if (rule.form == Form::Scheme) there = schemes.renamed.value(there.toString(), there.toString());
         QJsonValue here = storedSetting(key, current ? current(key) : QVariant());
         if (here.isUndefined()) here = rule.preset;
         if (here == there) continue;
@@ -175,8 +245,9 @@ SettingsComparison compareSettings(const SavedView &view, const std::function<QV
         // schützt am meisten mit 0 (immer).
         const bool lowers = key == QLatin1String("window/confirmClose") ? there.toInt() > here.toInt()
                                                                         : there.toBool() == (key == QLatin1String("window/appClipboardWrite"));
-        out.differences.append({key, here, there, isProtection(key) && (foreign || lowers)});
+        out.differences.append({key, here, there, isProtection(key) && (foreign || lowers), {}});
     }
+    dropTakenKeys(&out, rules.keys);
     return out;
 }
 

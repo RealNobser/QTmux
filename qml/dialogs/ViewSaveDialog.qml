@@ -19,7 +19,7 @@ AppDialog {
     property var omitted: []
 
     title: done ? qsTr("Sicht gespeichert") : same ? qsTr("Diese Sicht gibt es schon") : qsTr("Sicht speichern")
-    shownState: (done ? "done" : same ? "ask" + same.exists : "name")
+    shownState: (done ? "done" : same ? "ask" + same.exists + same.existsStamp : "name")
 
     function start() {
         same = null
@@ -35,7 +35,7 @@ AppDialog {
     }
     function save(replaceId, asNew) {
         if (done || (replaceId.length > 0 && settling)) return
-        const r = views.save(nameField.text, withHistory.checked, replaceId, asNew)
+        const r = views.save(nameField.text, withHistory.checked, replaceId, asNew, replaceId.length > 0 ? same.existsStamp : "")
         restFocus()
         message = r.message || ""
         same = r.exists ? r : null
