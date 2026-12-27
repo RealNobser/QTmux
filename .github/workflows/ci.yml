@@ -251,7 +251,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         shell: powershell
         run: |
-          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty$' -Part 1 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-1" -TotalSeconds 255
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 1 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-1" -TotalSeconds 255
           exit $LASTEXITCODE
 
       - name: Testberichte sichern (Windows, Teil 1)
@@ -272,7 +272,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         shell: powershell
         run: |
-          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty$' -Part 2 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-2" -TotalSeconds 255
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 2 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-2" -TotalSeconds 255
           exit $LASTEXITCODE
 
       - name: Testberichte sichern (Windows, Teil 2)
@@ -293,7 +293,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         shell: powershell
         run: |
-          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty$' -Part 3 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-3" -TotalSeconds 255
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 3 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-3" -TotalSeconds 255
           exit $LASTEXITCODE
 
       - name: Testberichte sichern (Windows, Teil 3)
@@ -314,7 +314,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         shell: powershell
         run: |
-          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty$' -Part 4 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-4" -TotalSeconds 255
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 4 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-4" -TotalSeconds 255
           exit $LASTEXITCODE
 
       - name: Testberichte sichern (Windows, Teil 4)
@@ -335,7 +335,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         shell: powershell
         run: |
-          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty$' -Part 5 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-5" -TotalSeconds 255
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 5 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-5" -TotalSeconds 255
           exit $LASTEXITCODE
 
       - name: Testberichte sichern (Windows, Teil 5)
@@ -356,7 +356,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         shell: powershell
         run: |
-          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty$' -Part 6 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-6" -TotalSeconds 255
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 6 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-6" -TotalSeconds 255
           exit $LASTEXITCODE
 
       - name: Testberichte sichern (Windows, Teil 6)
@@ -377,7 +377,7 @@ jobs:
         shell: bash
         run: |
           python tools/ci/windows_test_parts.py selftest .github/workflows/ci.yml
-          python tools/ci/windows_test_parts.py check 6 build '^test_pty$' "$RUNNER_TEMP/tests-teil-*/_summary.txt"
+          python tools/ci/windows_test_parts.py check 6 build '^test_pty(close_.*)?$' "$RUNNER_TEMP/tests-teil-*/_summary.txt"
 
       # Wie unter macOS/Linux. Dass ein Fenster hier nicht aktiv wird, kam vor: Dann eine Warnung statt rot.
       - name: Tastatur-Fälle gelaufen? (Windows)
@@ -385,6 +385,29 @@ jobs:
         timeout-minutes: 1
         shell: bash
         run: PYTHONUTF8=1 python tools/ci/keyboard_cases.py --allow-skipped "$RUNNER_TEMP/tests-teil-*/*.txt"
+
+      # Echte Terminals öffnen und schließen (QTMUX-200). Eigener Schritt, und der letzte: Bleibt er stehen und nimmt den Runner
+      # mit (Lauf 52061000886, Teil 5: kein Bericht, kein Ende), sind die übrigen Berichte da, und der Name des Schritts sagt, was lief.
+      - name: Terminals schließen (Windows, test_ptyclose)
+        id: ptyclose
+        if: ${{ !cancelled() && matrix.host == 'windows' && (steps.role_tests.outcome == 'success' || steps.role_tests.outcome == 'failure') }}
+        timeout-minutes: 5
+        env:
+          QT_QPA_PLATFORM: offscreen
+        shell: powershell
+        run: |
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Include '^test_ptyclose_' -LogDir "$env:RUNNER_TEMP/tests-ptyclose" -TotalSeconds 255
+          exit $LASTEXITCODE
+
+      - name: Testberichte sichern (Windows, test_ptyclose)
+        if: ${{ always() && matrix.host == 'windows' && steps.ptyclose.outcome != 'skipped' }}
+        timeout-minutes: 1
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-testberichte-ptyclose-versuch-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tests-ptyclose/*.txt
+          retention-days: 3
+          if-no-files-found: warn
 
       # Linux-Installer: AppImage packen (QTMUX-10). Nutzt das bereits gebaute build/
       # (QTMUX_BUILD_DIR) statt neu zu bauen; linuxdeploy + Qt-Plugin holt das Skript.
