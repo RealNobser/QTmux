@@ -97,7 +97,8 @@ QStringList omissionLines(const QList<Omission> &omitted)
 {
     QStringList out;
     for (const Omission &o : omitted) {
-        const QString what = o.what == Omission::What::Setting ? SavedViews::tr("Die Einstellung „%1“ fehlt.").arg(shown(o.key))
+        const QString what = o.what == Omission::What::Project ? SavedViews::tr("Das Projekt „%1“ fehlt.").arg(shown(o.key))
+                           : o.what == Omission::What::Setting ? SavedViews::tr("Die Einstellung „%1“ fehlt.").arg(shown(o.key))
                            : o.what == Omission::What::History ? SavedViews::tr("Fenster „%1“: Der Verlauf eines Bereichs fehlt.").arg(shown(o.window))
                                                                : SavedViews::tr("Fenster „%1“: Eine Sitzung fehlt.").arg(shown(o.window));
         out << what + QLatin1Char(' ') + o.message;
@@ -251,6 +252,14 @@ using hierarchy::ReleaseRule;
 
 QString releaseText(ReleaseRule r) { return r == ReleaseRule::HumanOnly ? SavedViews::tr("nur Sie") : SavedViews::tr("ein Agent, die nächsthöhere Stelle"); }
 QString kindText(hierarchy::GateKind k) { return k == hierarchy::GateKind::Test ? SavedViews::tr("Test") : SavedViews::tr("Review"); }
+/// Ungekürzt, denn übernommen würde der ganze Pfad. Was in einer Sicht steht, ist geprüft; der Aufbau hier ist es nicht.
+QString pathText(const QString &path) { return plaintext::oneLine(path, hierarchy::limits::kMaxPathLength); }
+QString pathsText(const hierarchy::Project &p)
+{
+    QStringList out;
+    for (const hierarchy::ProjectDir &d : p.dirs) out << pathText(d.path);
+    return out.join(u'\n');
+}
 QString orNothing(const QString &t) { return t.isEmpty() ? SavedViews::tr("(leer)") : t; }
 
 QString stepText(const hierarchy::Gate &g)
@@ -271,7 +280,7 @@ QVariantList wholeProject(const hierarchy::Project &p, const QString &family)
     const bool weaker = p.release == ReleaseRule::NextHigher;
     out << line(SavedViews::tr("Auslieferung gibt frei"), releaseText(p.release) + (weaker ? QStringLiteral(" (") + SavedViews::tr("weniger Schutz") + u')' : QString()), weaker);
     if (p.maxSessions > 0) out << line(SavedViews::tr("Höchstzahl der Sitzungen"), QString::number(p.maxSessions));
-    for (const hierarchy::ProjectDir &d : p.dirs) out << line(SavedViews::tr("Verzeichnis"), d.path);
+    for (const hierarchy::ProjectDir &d : p.dirs) out << line(SavedViews::tr("Verzeichnis"), pathText(d.path));
     if (p.gates.isEmpty()) out << line(SavedViews::tr("Prüfkette"), SavedViews::tr("keine, es wird nichts geprüft"));
     for (const hierarchy::Gate &g : p.gates) out << line(stepText(g), g.instructions.isEmpty() ? SavedViews::tr("ohne Prüfanweisung") : g.instructions);
     for (const QString &name : p.reviewProfiles)
@@ -304,10 +313,16 @@ QVariantMap difference(const Difference &d, const hierarchy::Project *here, cons
         }
         break;
     case What::MaxSessions: label = SavedViews::tr("Höchstzahl der Sitzungen"); break;
-    case What::DirectoryOnlyHere: label = SavedViews::tr("Verzeichnis nur hier; es fällt weg"); a = d.here.isEmpty() ? d.id : d.here; break;
-    case What::DirectoryOnlyThere: label = SavedViews::tr("Verzeichnis nur in der Sicht"); b = d.there.isEmpty() ? d.id : d.there; break;
-    case What::DirectoryKind: label = SavedViews::tr("Art des Verzeichnisses %1").arg(d.id); break;
-    case What::DirectoryOrder: label = SavedViews::tr("Reihenfolge der Verzeichnisse"); break;
+    case What::DirectoryOnlyHere: label = SavedViews::tr("Verzeichnis nur hier; es fällt weg"); a = pathText(d.id); break;
+    case What::DirectoryOnlyThere: label = SavedViews::tr("Verzeichnis nur in der Sicht"); b = pathText(d.id); break;
+    case What::DirectoryKind: label = SavedViews::tr("Art des Verzeichnisses %1").arg(pathText(d.id)); break;
+    case What::DirectoryOrder:
+        label = SavedViews::tr("Reihenfolge der Verzeichnisse");
+        if (here && there) {
+            a = pathsText(*here);
+            b = pathsText(*there);
+        }
+        break;
     case What::StepOnlyHere: label = SavedViews::tr("Nur hier; fällt weg: %1").arg(step(here)); break;
     case What::StepOnlyThere: label = SavedViews::tr("Nur in der Sicht: %1").arg(step(there)); break;
     case What::StepName: label = SavedViews::tr("Name des Prüfschritts"); break;

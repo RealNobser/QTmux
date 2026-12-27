@@ -65,7 +65,11 @@ AppDialog {
         open()
         cancelButton.forceActiveFocus(Qt.TabFocusReason)
     }
-    function allow(key, on) { allowed = allowed.filter(k => k !== key).concat(on ? [key] : []) }
+    // Bestätigt ist, was beim Bestätigen gewählt war.
+    function allow(key, on) {
+        allowed = allowed.filter(k => k !== key).concat(on ? [key] : [])
+        confirmedStamp = ""
+    }
     function forget() { allowed = []; families = []; projects = []; takeRights = false; confirmedStamp = "" }
     function choice() { return { rules: rules, families: families, projects: projects, rights: takeRights, confirmed: confirmedStamp } }
     function renew() { info = views.preview(viewId, agentsCheck.checked, choice()) }
@@ -410,6 +414,7 @@ AppDialog {
                 Layout.fillWidth: true
                 wrap: true
                 text: qsTr("Aussehen und Bedienung übernehmen")
+                onToggled: dlg.confirmedStamp = ""
             }
             Repeater {
                 model: lookCheck.visible ? dlg.info.look : []

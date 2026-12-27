@@ -3,6 +3,7 @@
 #include "DialogSettled.h"
 #include "InstallationId.h"
 #include "SavedViews.h"
+#include "SavedViewsPrepared.h"
 #include "SceneStill.h"
 #include "Session.h"
 #include "Theme.h"
@@ -703,6 +704,66 @@ private slots:
         QVERIFY(!hs()->hierarchy().project(p.id));
     }
 
+    // Auch ohne schwächere Auslieferungsregel: Schwere Folgen wollen bestätigt sein.
+    void severeConsequencesNeedAConfirmation()
+    {
+        freshProfile();
+        if (QTest::currentTestFailed()) return;
+        hierarchy::Project p = project(QStringLiteral("a"), QStringLiteral("Eins"), m_dir.path());
+        const QList<hierarchy::Gate> gates = p.gates;
+        p.gates.clear();
+        QVERIFY(hs()->upsertProject(p));
+        const QString id = m_views->save(QStringLiteral("Meine"), false).value("id").toString();
+        p.gates = gates;
+        QVERIFY(hs()->upsertProject(p));
+        QVERIFY(!m_views->preview(id, true).value("mustConfirm").toBool());
+        const QVariantMap choice = choiceOf({}, {p.id});
+        const QVariantMap v = m_views->preview(id, true, choice);
+        QVERIFY(!v.value("outside").toBool() && !v.value("items").toList().constFirst().toMap().value("weaker").toBool());
+        QVERIFY(v.value("mustConfirm").toBool());
+        QVERIFY(run(id, choice, false).value("unconfirmed").toBool());
+        QCOMPARE(hs()->hierarchy().project(p.id)->gates, gates);
+        QVERIFY(run(id, choice).value("done").toBool());                // bestätigt geschieht es
+        QVERIFY(hs()->hierarchy().project(p.id)->gates.isEmpty());
+    }
+
+    // Bestätigen lässt sich erst, was ganz dasteht, und die Bestätigung gilt nur für die Wahl von da.
+    void onlyWhatWasShownCanBeConfirmed()
+    {
+        freshProfile();
+        if (QTest::currentTestFailed()) return;
+        SavedView v = foreignView({shell(m_dir.path())});
+        const bool warns = m_main->win->property("pasteWarnMultiline").toBool();
+        v.settings.insert(QStringLiteral("window/pasteWarnMultiline"), !warns);
+        v.settings.insert(QStringLiteral("window/terminalFontSize"), 30);
+        hierarchy::Project p = project(QStringLiteral("a"), QStringLiteral("Eins"), m_dir.path());
+        for (int i = 0; i < 60; ++i) p.dirs << hierarchy::ProjectDir{path(QStringLiteral("baum-%1").arg(i)), {}};
+        hierarchy::Hierarchy there;
+        QVERIFY(there.upsertProject(p));
+        v.structure = there;
+        openRestore(import(v));
+        if (QTest::currentTestFailed()) return;
+        click(m_restore, "viewSetupCheck");
+        if (QTest::currentTestFailed()) return;
+        QVERIFY(part(m_restore, "viewLinesMore"));
+        QVERIFY(!part(m_restore, "viewConfirm")->isEnabled());
+        click(m_restore, "viewLinesMore");
+        if (QTest::currentTestFailed()) return;
+        QVERIFY(texts(m_restore, "viewLineText").contains(p.dirs.constLast().path));
+        for (const char *after : {"viewProtection", "viewLook"}) {
+            click(m_restore, "viewConfirm");
+            if (QTest::currentTestFailed()) return;
+            QVERIFY(part(m_restore, "viewConfirm")->property("checked").toBool() && part(m_restore, "viewRestoreNow")->isEnabled());
+            click(m_restore, after);
+            if (QTest::currentTestFailed()) return;
+            QVERIFY2(!part(m_restore, "viewConfirm")->property("checked").toBool() && !part(m_restore, "viewRestoreNow")->isEnabled(), after);
+        }
+        js(QStringLiteral("viewRestoreDialog.run()"));
+        QVERIFY(!part(m_restore, "viewReportCounts"));
+        QCOMPARE(m_main->win->property("pasteWarnMultiline").toBool(), warns);
+        QVERIFY(!hs()->hierarchy().project(p.id));
+    }
+
     // Der erste Aufbau setzt durch, gleich was in der Datei steht (Owner, QTMUX-213).
     void theFirstSetupEnforces()
     {
@@ -832,6 +893,131 @@ private slots:
         QCOMPARE(r.value("adopted").toInt(), 0);
         QVERIFY(!hs()->hierarchy().project(QStringLiteral("a")));
         QVERIFY(hs()->structureUnknown());
+    }
+
+    // Prüfkriterium 7: Eine Wahl, die nicht geht, und ein Auftragsbuch, das nichts annimmt.
+    void anImpossibleChoiceChangesNothing_data()
+    {
+        QTest::addColumn<bool>("book");
+        QTest::addRow("Familie nicht gewählt") << false;
+        QTest::addRow("Auftragsbuch") << true;
+    }
+    void anImpossibleChoiceChangesNothing()
+    {
+        QFETCH(bool, book);
+        freshProfile();
+        if (QTest::currentTestFailed()) return;
+        hierarchy::Project p = project(QStringLiteral("a"), QStringLiteral("Eins"), m_dir.path());
+        hierarchy::Hierarchy there;
+        TaskBookStore *ts = TaskBookStore::instance();
+        const auto back = qScopeGuard([ts] { ts->setWriterForTest({}); });
+        if (book) {
+            QVERIFY(hs()->upsertProject(p));
+            QVERIFY(hs()->setMembership({QStringLiteral("chef"), {NodeKind::Project, p.id}, Role::Coordinator, {}}));
+            QVERIFY(hs()->setMembership({QStringLiteral("hand"), {NodeKind::Project, p.id}, Role::Worker, {}}));
+            ts->setWriterForTest([](const QString &, const QByteArray &, QString *why) { if (why) *why = QStringLiteral("Platte voll"); return false; });
+            QVERIFY(ts->assign(hs()->hierarchy(), roleaccess::Caller::session(QStringLiteral("chef")), QStringLiteral("hand"), QStringLiteral("Bau"), {}).ok);
+            QTRY_VERIFY(!ts->acceptsChanges());
+            p.gates[0].instructions = QStringLiteral("Anders");
+        } else {
+            hierarchy::Family f;
+            f.id = QStringLiteral("f");
+            f.name = QStringLiteral("Geschäfte");
+            QVERIFY(there.upsertFamily(f));
+            p.familyId = f.id;
+        }
+        QVERIFY(there.upsertProject(p));
+        SavedView v = foreignView({shell(m_dir.path())});
+        v.structure = there;
+        const QString id = import(v);
+        const hierarchy::Hierarchy before = hs()->hierarchy();
+        const QVariantMap seen = m_views->preview(id, true, choiceOf({}, {p.id}));
+        QVERIFY2(seen.value("problem").toString().contains(book ? QStringLiteral("Platte voll") : QStringLiteral("Geschäfte")), qPrintable(seen.value("problem").toString()));
+        QCOMPARE(seen.value("adopt").toInt(), 0);
+        QVERIFY(!run(id, choiceOf({}, {p.id})).contains("done"));
+        QCOMPARE(hs()->hierarchy(), before);
+        QCOMPARE(m_sessions->count(), 1);
+        openRestore(id);
+        if (QTest::currentTestFailed()) return;
+        m_restore->setProperty("projects", QStringList{p.id});
+        js(QStringLiteral("viewRestoreDialog.renew()"));
+        click(m_restore, "viewConfirm");
+        if (QTest::currentTestFailed()) return;
+        QVERIFY(part(m_restore, "viewConfirm")->property("checked").toBool() && !part(m_restore, "viewRestoreNow")->isEnabled());
+    }
+
+    // Prüfkriterium 4: Verzeichnisse stehen da, wie sie übernommen würden, und fremde Namen auch in den Hinweisen als Text.
+    void directoriesAndHintsStayPlain()
+    {
+        freshProfile();
+        if (QTest::currentTestFailed()) return;
+        const QString odd = m_dir.path() + QStringLiteral("/hier\nNeue Zeile\u202e"), far = path(QString(200, u'x')) + QStringLiteral("/ende");
+        hierarchy::Project mine = project(QStringLiteral("a"), QStringLiteral("Eins"), odd);
+        QVERIFY(hs()->upsertProject(mine));
+        QVERIFY(hs()->upsertProject(project(QStringLiteral("b"), QStringLiteral("<b>Hier</b>"), m_dir.path())));
+        SavedView v = foreignView({shell(m_dir.path())});
+        hierarchy::Hierarchy there;
+        mine.dirs[0].path = far;
+        QVERIFY(there.upsertProject(mine));
+        QVERIFY(there.upsertProject(project(QStringLiteral("c"), QStringLiteral("<i>Fremd</i>"), m_dir.path())));
+        QVERIFY(there.upsertProject(project(QStringLiteral("d"), QStringLiteral("Krumm"), odd)));
+        v.structure = there;
+        QByteArray json;
+        QVERIFY(toJson(v, &json).ok());
+        QJsonObject o = QJsonDocument::fromJson(json).object();
+        o.insert("structure", QJsonDocument::fromJson(there.toJson()).object());      // so schriebe es QTmux nicht
+        QFile f(path(QStringLiteral("krumm.json")));
+        QVERIFY(f.open(QIODevice::WriteOnly) && f.write(QJsonDocument(o).toJson()) > 0);
+        f.close();
+        const QVariantMap r = m_views->importFrom(QUrl::fromLocalFile(f.fileName()), {}, true);
+        QVERIFY(r.value("ok").toBool());
+        QCOMPARE(r.value("omitted").toStringList().size(), 1);
+        QVERIFY2(r.value("omitted").toStringList().constFirst().startsWith(QStringLiteral("Das Projekt „Krumm“ fehlt.")), qPrintable(r.value("omitted").toStringList().join('|')));
+        openRestore(r.value("id").toString());
+        if (QTest::currentTestFailed()) return;
+        QCOMPARE(parts(m_restore, "viewSetupItem").size(), 2);
+        click(m_restore, "viewSetupDetails");
+        if (QTest::currentTestFailed()) return;
+        const QStringList lines = texts(m_restore, "viewLineText");
+        QVERIFY2(lines.contains(far), qPrintable(lines.join('|')));                    // ungekürzt
+        QVERIFY2(lines.contains(m_dir.path() + QStringLiteral("/hier Neue Zeile")), qPrintable(lines.join('|')));
+        const QList<QQuickItem *> hints = parts(m_restore, "viewSetupConflict");
+        QCOMPARE(hints.size(), 1);
+        QVERIFY(hints[0]->property("text").toString().contains(QStringLiteral("<b>Hier</b>")));
+        QCOMPARE(hints[0]->property("textFormat").toInt(), int(Qt::PlainText));
+    }
+
+    // Einen Netzpfad spricht schon die Frage an, ob es ihn gibt. Unter Unix zeigt `//tmp` auf `/tmp`: Gefragt käme ein Ja.
+    void aNetworkPathIsNeverAskedFor()
+    {
+#ifdef Q_OS_WIN
+        QSKIP("Hier gibt es keinen Netzpfad, der ohne Netz ein Ja ergäbe.");
+#else
+        viewtravel::Folders folders;
+        QVERIFY(folders.exists(m_dir.path()));
+        QVERIFY(QFileInfo(u'/' + m_dir.path()).isDir());
+        QVERIFY(!folders.exists(u'/' + m_dir.path()));
+#endif
+    }
+
+    // Eine Startzeile, die ihr Gespräch selbst wählt oder es vielleicht tut: Die Vorschau sagt es.
+    void theStartLineMayOpenAConversation()
+    {
+        freshProfile();
+        if (QTest::currentTestFailed()) return;
+        const auto said = [&](const QString &agentId, const QString &line) {
+            SessionEntry s = shell(m_dir.path());
+            s.agentId = agentId;
+            s.agentCommand = line;
+            QStringList out;
+            for (const QVariant &n : m_views->preview(import(foreignView({s})), true).value("notes").toList()) out << n.toMap().value("text").toString();
+            return out.join(u'|');
+        };
+        const QString chosen = said(QStringLiteral("codex"), QStringLiteral("codex resume --last"));
+        QVERIFY2(chosen.contains(QStringLiteral("Die Startzeile kann ein früheres Gespräch öffnen.")), qPrintable(chosen));
+        const QString unknown = said(QStringLiteral("claude"), QStringLiteral("claude --neues-flag wert"));
+        QVERIFY2(unknown.contains(QStringLiteral("QTmux weiß nicht, ob diese Startzeile ein früheres Gespräch öffnet.")), qPrintable(unknown));
+        QCOMPARE(said(QStringLiteral("claude"), QStringLiteral("claude --verbose")), QString());
     }
 
     // Prüfkriterium 8: Was nicht in die Datei gehört, und wer sie lesen darf.
@@ -972,6 +1158,8 @@ private slots:
                 if (!i->isVisible()) continue;
                 open << i->childItems();
                 if (!i->inherits("QQuickText") && !i->inherits("QQuickAbstractButton")) continue;
+                // Der Haken steht mittig in seinem Kästchen und darf mit breiten Zeichen darüber hinausragen; das Kästchen nicht.
+                if (i->property("text").toString() == u"✓") i = i->parentItem();
                 const QRectF r(i->mapToScene(QPointF(0, 0)), i->size());
                 QVERIFY2(r.left() >= box.left() - 1 && r.right() <= box.right() + 1, qPrintable(QString::fromLatin1(name) + ": " + i->objectName() + " " + i->property("text").toString()));
             }
