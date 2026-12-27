@@ -12,6 +12,10 @@
 #endif
 #include <windows.h>
 
+// Damit gilt der Baustein unter Windows für jedes Testprogramm: Es sagt, woran es endet, mit den Stapeln aller Fäden. Er setzt
+// auch die Frist je Testfunktion.
+#include "TestSpeaks.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <initializer_list>
@@ -37,9 +41,6 @@ struct ChildrenEndWithTheTest {
             if (h && h != INVALID_HANDLE_VALUE) SetHandleInformation(h, HANDLE_FLAG_INHERIT, 0);
             SetStdHandle(which, nullptr);
         }
-
-        // Jede Testfunktion hat eine Frist unter der von ctest (120 s): QTest nennt dann ihren Namen.
-        if (!std::getenv("QTEST_FUNCTION_TIMEOUT")) _putenv_s("QTEST_FUNCTION_TIMEOUT", "90000");
     }
 };
 const ChildrenEndWithTheTest s_guard;

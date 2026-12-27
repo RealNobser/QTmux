@@ -1504,26 +1504,6 @@ foreach(t test_savedviewstructure test_savedviewpaths test_savedvieworigin test_
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
 
-# --- Windows: Kein Kindprozess überlebt seinen Test (QTMUX-171) --------------
-# Für JEDES Testprogramm, auch künftige; darum als Letztes in dieser Datei.
-if(WIN32)
-    get_property(_qtmux_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
-    foreach(t IN LISTS _qtmux_targets)
-        get_target_property(_qtmux_type ${t} TYPE)
-        get_target_property(_qtmux_libs ${t} LINK_LIBRARIES)
-        if(_qtmux_type STREQUAL "EXECUTABLE" AND "Qt6::Test" IN_LIST _qtmux_libs)
-            target_sources(${t} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/WinTestChildren.cpp")
-        endif()
-    endforeach()
-    # Funktionsnamen für die Stapel aus WinStacks.h, auch im Release-Bau. Nur der Linker, nur diese Testprogramme:
-    # qtmux_core bleibt, wie es ausgeliefert wird.
-    if(MSVC)
-        foreach(t test_ptyclose test_sessiongroups test_roleui)
-            target_link_options(${t} PRIVATE /DEBUG $<$<NOT:$<CONFIG:Debug>>:/OPT:REF> $<$<NOT:$<CONFIG:Debug>>:/OPT:ICF>)
-        endforeach()
-    endif()
-endif()
-
 # Menüeinträge, die Qt unter macOS am Text erkennt und ins Programm-Menü legt (QTMUX-225): der Wächter über die Texte beider
 # Sprachen, auf jeder Plattform.
 qt_add_executable(test_menuroles tst_menuroles.cpp UnseenMain.h)
@@ -1600,4 +1580,33 @@ if(APPLE)
     add_test(NAME test_nativemenu COMMAND test_nativemenu)
     set_tests_properties(test_nativemenu PROPERTIES TIMEOUT 120
         ENVIRONMENT "QT_QPA_PLATFORM=cocoa;QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM=1")
+endif()
+
+# --- Windows: Kein Kindprozess überlebt seinen Test (QTMUX-171) --------------
+# Für JEDES Testprogramm, auch künftige; darum als Letztes in dieser Datei: neue Testprogramme darüber. Was danach steht,
+# bekommt den Baustein nicht, und der Riegel unten hält den Bau an.
+if(WIN32)
+    get_property(_qtmux_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(t IN LISTS _qtmux_targets)
+        get_target_property(_qtmux_type ${t} TYPE)
+        get_target_property(_qtmux_libs ${t} LINK_LIBRARIES)
+        if(_qtmux_type STREQUAL "EXECUTABLE" AND "Qt6::Test" IN_LIST _qtmux_libs)
+            target_sources(${t} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/WinTestChildren.cpp")
+        endif()
+    endforeach()
+    # Funktionsnamen für die Stapel aus WinStacks.h, auch im Release-Bau. Nur der Linker, nur diese Testprogramme:
+    # qtmux_core bleibt, wie es ausgeliefert wird.
+    if(MSVC)
+        foreach(t test_ptyclose test_sessiongroups test_roleui test_viewsmain test_viewstravel)
+            target_link_options(${t} PRIVATE /DEBUG $<$<NOT:$<CONFIG:Debug>>:/OPT:REF> $<$<NOT:$<CONFIG:Debug>>:/OPT:ICF>)
+        endforeach()
+    endif()
+endif()
+
+# Der Riegel dazu, auf jeder Plattform: Ein Programm unter dem Block oben fiele sonst nur unter Windows auf, und dort erst, wenn
+# es hängt (bis 2026-12-27 fehlte der Baustein so bei sieben Programmen).
+file(STRINGS "${CMAKE_CURRENT_LIST_FILE}" _qtmux_lines REGEX "^(# --- Windows: Kein Kindprozess|qt_add_executable\\(|add_executable\\()")
+list(POP_BACK _qtmux_lines _qtmux_last)
+if(NOT _qtmux_last MATCHES "Kein Kindprozess")
+    message(FATAL_ERROR "tests/CMakeLists.txt: „${_qtmux_last}“ steht unter dem Windows-Block; er muss der letzte sein.")
 endif()

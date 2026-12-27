@@ -34,7 +34,11 @@
 //    sonst sofort und stumm beendet.
 // 5. Ein Hänger: `QTEST_FUNCTION_TIMEOUT=60000`, wenn nicht anders gesetzt. Der Wächter von
 //    QTest beendet eine Testfunktion nach 60 s mit ihrem Namen (`qFatal` → `abort()` → Satz),
-//    statt dass ctest den Prozess nach seiner Frist ohne Grund abbricht.
+//    statt dass ctest den Prozess nach seiner Frist ohne Grund abbricht. Unter Windows endet
+//    `qFatal` in Qt 6.10 mit `__fastfail` statt mit `abort()` (Lauf 52061000886: Name ja, Satz und
+//    Stapel nein). Dort beendet ein eigener Wächter die Testfunktion 5 s früher, mit den Stapeln.
+//    ⚠️ Nicht jeder Zeitablauf ist ein Hänger: Ein `QTRY_…`, das scheitert, wartet dreimal seine
+//    Frist, bevor es das sagt. Ab 20 s ist der Wächter schneller; im Stapel steht dann `qWait`.
 //
 // Im Abbruch- und Absturzzustand schreiben die Handler roh (`WriteFile` bzw. `write`), ohne
 // printf, Qt oder Heap, und enden sofort (`TerminateProcess` bzw. `_Exit`), ohne statische
@@ -56,7 +60,8 @@
 // `QTMUX_TEST_STDERR=<Datei>` (nur Windows, setzt run_detached.ps1): stderr in diese Datei. Ein losgelöst gestartetes
 // Programm hat sonst keins.
 //
-// Einbinden: `#include "TestSpeaks.h"` in die Testdatei, sonst nichts.
+// Einbinden: `#include "TestSpeaks.h"` in die Testdatei, sonst nichts. Unter Windows bekommt ihn jedes Testprogramm über
+// WinTestChildren.cpp.
 
 #include <QByteArray>
 #include <QtGlobal>
@@ -139,6 +144,41 @@ inline const DWORD s_mainThread = GetCurrentThreadId();   // statisch angelegt, 
     quitNow(70);
 }
 
+/// Endet, wenn eine Testfunktion (je Datenzeile) länger als `limit` läuft oder das Programm so lange nach der letzten noch da ist.
+/// Vor der ersten zählt nichts: Manche Testprogramme starten sich selbst als Shell. `row` sagt, welche Zeile läuft.
+inline void watchFunctions(std::chrono::milliseconds limit, const void *(*row)())
+{
+    const char *function = nullptr;
+    const void *line = nullptr;
+    bool seen = false;
+    auto since = std::chrono::steady_clock::now();
+    for (;;) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        const char *nowIn = QTest::currentTestFunction();
+        const void *nowAt = nowIn ? row() : nullptr;
+        if (nowIn != function || nowAt != line) {
+            function = nowIn;
+            line = nowAt;
+            since = std::chrono::steady_clock::now();
+        }
+        seen = seen || nowIn;
+        if (seen && std::chrono::steady_clock::now() - since >= limit)
+            sayAndQuit("Frist je Testfunktion abgelaufen (ein QTRY, das scheitert, wartet dreimal seine Zeit)");
+    }
+}
+
+#if defined(Q_OS_WIN)
+/// Verglichen wird nur die Adresse. QTest kann die Zeile gerade abbauen; dann gilt sie als keine.
+inline const void *currentRow()
+{
+    __try {
+        return QTest::currentDataTag();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+#endif
+
 struct Speaks {
     Speaks()
     {
@@ -160,6 +200,10 @@ struct Speaks {
         // („Test function timed out“, qFatal), lange bevor ctest den Prozess stumm abbricht.
         if (!qEnvironmentVariableIsSet("QTEST_FUNCTION_TIMEOUT"))
             qputenv("QTEST_FUNCTION_TIMEOUT", "60000");
+#if defined(Q_OS_WIN)
+        if (const int most = qEnvironmentVariableIntValue("QTEST_FUNCTION_TIMEOUT"); most > 10000 && !IsDebuggerPresent())
+            std::thread(watchFunctions, std::chrono::milliseconds(most - 5000), currentRow).detach();
+#endif
 #if defined(_MSC_VER)
         // Kein Dialog „abort() has been called“, keine Fehlerberichterstattung, die wartet.
         _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);

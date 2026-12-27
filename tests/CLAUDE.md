@@ -81,8 +81,18 @@ wiederkehrt (seither höchstens 20 s). Womit der nächste Lauf sie unterscheidet
   `CancelSynchronousIo` lesen (Haken in [WindowsPtyTrace.h](../src/core/WindowsPtyTrace.h), im Programm nie gesetzt). Hängt
   ein Schließen 15 s, nennen sie die Stelle, schreiben die Stapel aller Fäden ([WinStacks.h](WinStacks.h)) und enden mit 72.
 - `TestSpeaks.h` schreibt bei jedem Abbruch die laufende Testfunktion samt Zeile und unter Windows die Stapel.
+  Unter Windows gilt der Baustein für jedes Testprogramm (`WinTestChildren.cpp`), und ein eigener Wächter beendet eine
+  Testfunktion nach 55 s, vor dem von QTest: Dessen `qFatal` endet dort mit `__fastfail`, ohne Stapel.
   `QTMUX_TEST_TOTAL_SECONDS` tut das kurz vor der Frist von ctest.
 - `run_detached.ps1` lässt die Programme ohne Konsole in Dateien schreiben und gibt sie immer aus.
+- `test_ptyclose_*` laufen in der CI in einem eigenen Schritt, dem letzten: Bleibt er stehen, sind die übrigen Berichte da.
+
+⚠️ **„Test function timed out“ ist nicht immer ein Hänger.** Ein `QTRY_…_WITH_TIMEOUT`, das scheitert, wartet in Qt 6.10
+dreimal seine Frist, bevor es die FAIL-Zeile schreibt. Mit 20 s sind das 60 s, genau die Frist je Testfunktion: Das Programm
+endete dann ohne ein Wort dazu, was fehlte (`hostileTextStaysText`, Lauf 52061000886). Fristen darum höchstens 15 s.
+
+⚠️ **Ein wiederhergestellter Verlauf steht unter Windows nur im Scrollback:** Vor der ersten Ausgabe von ConPTY schiebt
+QTmux ihn aus dem Bild. `screenText()` allein findet ihn dort nie. Nachstellen: `Session::setConPtyHost(true)`.
 
 ## Sperrzeit der Dialoge in Tests
 
