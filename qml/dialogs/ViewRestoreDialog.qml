@@ -430,9 +430,13 @@ AppDialog {
                     objectName: "viewProtection"
                     Layout.fillWidth: true
                     wrap: true
-                    checked: false
+                    // Die Wahl steht in `allowed`, das Häkchen zeigt sie nur: Die Liste entsteht neu, sobald sich etwas ändert.
+                    checked: dlg.allowed.indexOf(modelData.key) >= 0
                     text: modelData.label + ": " + modelData.here + " → " + modelData.there + (modelData.weaker ? " (" + qsTr("weniger Schutz") + ")" : "")
-                    onToggled: dlg.allow(modelData.key, checked)
+                    onToggled: {
+                        dlg.allow(modelData.key, checked)
+                        checked = Qt.binding(() => dlg.allowed.indexOf(modelData.key) >= 0)
+                    }
                 }
             }
             Repeater {

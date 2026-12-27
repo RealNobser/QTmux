@@ -181,6 +181,7 @@ private slots:
 #endif
         m_sessions->seedAgentConfig(firstRow, QStringLiteral("claude"), QStringLiteral("claude --verbose"), kRef);
         m_sessions->setRestoredAgentModel(firstRow, QStringLiteral("claude-opus-5-6"));
+        m_main.win->setProperty("resumeAgentMode", 1);     // „das jüngste“ gilt nur für den Neustart: Die Sicht nimmt genau dieses Gespräch
         QVERIFY(HierarchyStore::instance()->setMembership({uids.at(1), {hierarchy::NodeKind::Project, QStringLiteral("p-1")}, hierarchy::Role::Tester, {}}));
         const QJsonObject before = tree(window(1));
         const int stays = window(0)->sessionIds().constFirst(), highest = m_sessions->sessions().constLast()->id(), highestWindow = window(1)->id();
@@ -513,6 +514,14 @@ private slots:
         QVERIFY(!byUid(uids.at(0))->screen()->serializeAnsi().contains(mark));
         closeWork();
         run(with);
+        // Noch nicht gezeigt, gleich wieder gespeichert: Der Verlauf ist auch in der neuen Sicht.
+        QVERIFY(byUid(uids.at(0))->hasPendingHistory());
+        const QString again = save(QStringLiteral("gleich danach"), true);
+        QVERIFY(store().load(again, &v).ok());
+        bool kept = false;
+        for (const SavedWindow &w : v.windows)
+            for (const SessionEntry &s : w.sessions) kept |= s.uid == uids.at(0) && s.history.contains(mark);
+        QVERIFY(kept);
         QTRY_VERIFY(!byUid(uids.at(0))->hasPendingHistory());
         QVERIFY(byUid(uids.at(0))->screen()->serializeAnsi().contains(mark));
     }
@@ -631,7 +640,7 @@ private slots:
         const auto warned = [&] { return texts(m_restore, "viewNote", "what").filter(QStringLiteral("kann dasselbe bekommen")).size(); };
         QCOMPARE(warned(), 2);
         click(m_restore, "viewRestoreNow");
-        for (const QString &u : uids) QTRY_VERIFY(byUid(u) && byUid(u)->screen()->screenText().contains(QStringLiteral("codex resume --last")));
+        for (const QString &u : uids) QTRY_VERIFY(byUid(u) && byUid(u)->screen()->screenText().simplified().remove(' ').contains(QStringLiteral("codexresume--last")));   // bricht je nach Schrift um
         QCOMPARE(warned(), 2);
         js(QStringLiteral("viewRestoreDialog.close()"));
         SavedView v;
@@ -641,6 +650,138 @@ private slots:
         QVERIFY(store().save(v).ok());
         closeWork();
         QCOMPARE(m_views->preview(id, true).value("notes").toList().size(), 0);
+        // Der zweite läuft schon hier, im selben Ordner: Auch dann der Hinweis.
+        QVERIFY(store().load(id, &v).ok());
+        const int row = m_sessions->rowForId(m_sessions->sessions().constFirst()->id());
+        v.windows[1].sessions[0].workingDir = m_sessions->sessionConfig(row).value("workingDir").toString();
+        QVERIFY(store().save(v).ok());
+        QCOMPARE(m_views->preview(id, true).value("notes").toList().size(), 0);
+        m_sessions->markRestoredAgent(row, QStringLiteral("codex"), QStringLiteral("codex"), {}, true);
+        const QVariantList notes = m_views->preview(id, true).value("notes").toList();
+        QCOMPARE(notes.size(), 1);
+        QVERIFY(notes.constFirst().toMap().value("text").toString().contains(QStringLiteral("kann dasselbe bekommen")));
+    }
+
+    // Was angekreuzt aussieht, geschieht, und nur das: auch wenn die Liste neu entsteht oder die Vorschau neu kommt.
+    void theCheckMarkSaysWhatHappens_data()
+    {
+        QTest::addColumn<bool>("renewed");
+        QTest::addRow("Liste neu gebaut") << false;
+        QTest::addRow("Vorschau neu gezeigt") << true;
+    }
+    void theCheckMarkSaysWhatHappens()
+    {
+        QFETCH(bool, renewed);
+        start();
+        if (QTest::currentTestFailed()) return;
+        workWindow();
+        QObject *win = m_main.win;
+        win->setProperty("confirmClose", 2);
+        const QString id = save(QStringLiteral("A"));
+        closeWork();
+        win->setProperty("confirmClose", 0);
+        js(QStringLiteral("viewRestoreDialog.openFor('%1')").arg(id));
+        QTRY_VERIFY(m_restore->property("opened").toBool());
+        QCOMPARE(parts(m_restore, "viewProtection").size(), 1);
+        click(m_restore, "viewProtection");
+        if (QTest::currentTestFailed()) return;
+        QVERIFY(part(m_restore, "viewProtection")->property("checked").toBool());
+        // Einmal entsteht die Liste der Schutzeinstellungen neu, einmal bleibt sie gleich.
+        if (renewed) win->setProperty("terminalFontSize", 21);
+        else win->setProperty("pasteWarnMultiline", !win->property("pasteWarnMultiline").toBool());
+        click(m_restore, renewed ? "viewRestoreNow" : "viewAgents");
+        if (QTest::currentTestFailed()) return;
+        QTRY_COMPARE(parts(m_restore, "viewProtection").size(), renewed ? 1 : 2);
+        QVERIFY(!part(m_restore, "viewReportCounts"));
+        QQuickItem *close = nullptr;
+        for (QQuickItem *i : parts(m_restore, "viewProtection"))
+            if (i->property("text").toString().contains(QStringLiteral("weniger Schutz"))) close = i;
+        QVERIFY(close);
+        const bool looksChosen = close->property("checked").toBool();
+        QCOMPARE(looksChosen, !renewed);                                 // nach einer neuen Vorschau entscheidet der Mensch neu
+        click(m_restore, "viewRestoreNow");
+        if (QTest::currentTestFailed()) return;
+        QTRY_VERIFY(part(m_restore, "viewReportCounts"));
+        QCOMPARE(win->property("confirmClose").toInt(), looksChosen ? 2 : 0);
+    }
+
+    // Ungleiche Größen, auch geschachtelt, stehen nach dem Wiederherstellen wieder so auf dem Schirm.
+    void splitSizesComeBack()
+    {
+        start();
+        if (QTest::currentTestFailed()) return;
+        workWindow();
+        js(QStringLiteral("splitPane(Qt.Vertical, true)"));
+        QTRY_COMPARE(m_sessions->count(), 4);
+        const QString id = save(QStringLiteral("A"));
+        SavedView v;
+        QVERIFY(store().load(id, &v).ok());
+        Layout &outer = v.windows[1].layout;
+        QCOMPARE(outer.children.size(), 2);
+        const int at = outer.children.at(0).children.isEmpty() ? 1 : 0;
+        QCOMPARE(outer.children.at(at).children.size(), 2);
+        outer.sizes = {0.3, 0.7};
+        outer.children[at].sizes = {0.65, 0.35};
+        QVERIFY(store().save(v).ok());
+        closeWork();
+        QCOMPARE(run(id).value("sessions").toInt(), 3);
+        js(QStringLiteral("openSessionById(%1)").arg(window(1)->sessionIds().constFirst()));
+        QVERIFY(sceneStill(m_main.win));
+        const QJsonObject now = QJsonDocument::fromJson(js(QStringLiteral("savedState().windows[1].layoutJson")).toString().toUtf8()).object();
+        const auto is = [](const QJsonObject &o, double first) {
+            const QJsonArray s = o.value("sizes").toArray();
+            return s.size() == 2 && std::abs(s.at(0).toDouble() - first) < 0.04;
+        };
+        QVERIFY2(is(now, 0.3) && is(now.value("children").toArray().at(at).toObject(), 0.65), QJsonDocument(now).toJson().constData());
+    }
+
+    // Seitenleiste, eingeklappte Gruppen und Fenstergröße kommen mit „Aussehen und Bedienung“, ohne das Häkchen nicht.
+    void theWindowLooksAsSaved()
+    {
+        start();
+        if (QTest::currentTestFailed()) return;
+        QObject *win = m_main.win;
+        workWindow();
+        win->setProperty("sidebarWidth", 300);
+        js(QStringLiteral("collapsedGroups = ['Kunde']"));
+        m_main.win->resize(780, 690);
+        const QString id = save(QStringLiteral("A"));
+        const auto look = [&] {
+            return QStringList{QString::number(win->property("sidebarWidth").toInt()), js(QStringLiteral("collapsedGroups.join()")).toString(),
+                               QString::number(m_main.win->width()), QString::number(m_main.win->height()), js(QStringLiteral("sidebarCollapsed")).toString()};
+        };
+        const QStringList saved = look();
+        win->setProperty("sidebarWidth", 220);
+        js(QStringLiteral("collapsedGroups = []"));
+        js(QStringLiteral("sidebarCollapsed = true"));
+        m_main.win->resize(740, 640);
+        const QStringList other = look();
+        for (int i = 0; i < saved.size(); ++i) QVERIFY2(saved.at(i) != other.at(i), qPrintable(saved.at(i)));
+        run(id, false);
+        js(QStringLiteral("viewRestoreDialog.openFor('%1')").arg(id));
+        QTRY_VERIFY(m_restore->property("opened").toBool());
+        QCOMPARE(look(), other);
+        click(m_restore, "viewRestoreNow");
+        if (QTest::currentTestFailed()) return;
+        QTRY_VERIFY(part(m_restore, "viewReportCounts"));
+        QTRY_COMPARE(look(), saved);
+    }
+
+    // Ersetzen darf nur eine eigene Sicht, auch wenn jemand die Kennung einer fremden nennt.
+    void aForeignViewIsNeverReplaced()
+    {
+        start();
+        if (QTest::currentTestFailed()) return;
+        const QString id = save(QStringLiteral("A"));
+        SavedView v;
+        QVERIFY(store().load(id, &v).ok());
+        v.installation = newId();
+        QVERIFY(store().save(v).ok());
+        const QVariantMap r = m_views->save(QStringLiteral("A"), false, id);
+        QVERIFY(!r.value("ok").toBool() && r.value("existsForeign").toBool());
+        SavedView still;
+        QVERIFY(store().load(id, &still).ok());
+        QCOMPARE(still.installation, v.installation);
     }
 
     // Ohne das Häkchen kommen die Agenten nicht; ihre Startzeile bleibt vorgemerkt.

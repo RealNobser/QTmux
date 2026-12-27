@@ -107,6 +107,8 @@ class TestViewsTravel : public QObject {
             if (s->uid() == uid) return s;
         return nullptr;
     }
+    /// Schirm ohne Leerraum: Je nach Schrift bricht er eine Zeile woanders um.
+    static QString flat(const Session *s) { return s->screen()->screenText().simplified().remove(u' '); }
     qtmux::Window *window(int row) const { return qobject_cast<qtmux::Window *>(m_windows->windowAt(row)); }
     void find()
     {
@@ -307,8 +309,8 @@ private slots:
         if (QTest::currentTestFailed()) return;
         QCOMPARE(m_sessions->count(), 3);
         QCOMPARE(byUid(uids.at(0))->agentModel(), QStringLiteral("claude-opus-5-6"));
-        QTRY_VERIFY2(byUid(uids.at(0))->screen()->screenText().remove(u'\n').contains(QStringLiteral("--verbose")), qPrintable(byUid(uids.at(0))->screen()->screenText()));
-        QVERIFY(!byUid(uids.at(0))->screen()->screenText().contains(QStringLiteral("resume")));   // das Gespräch liegt nicht hier
+        QTRY_VERIFY2(flat(byUid(uids.at(0))).contains(QStringLiteral("--verbose")), qPrintable(byUid(uids.at(0))->screen()->screenText()));
+        QVERIFY(!flat(byUid(uids.at(0))).contains(QStringLiteral("resume")));   // das Gespräch liegt nicht hier
         js(QStringLiteral("viewRestoreDialog.close()"));
         QTRY_VERIFY(!shown(m_restore));
 
@@ -546,10 +548,10 @@ private slots:
         QVERIFY(run(id, {}).value("done").toBool());
         Session *made = byUid(s.uid);
         QVERIFY(made);
-        QTRY_VERIFY(made->screen()->screenText().contains(QStringLiteral("vorherrot")));
-        QTRY_VERIFY2(made->screen()->screenText().contains(QStringLiteral("--x '<img src=")), qPrintable(made->screen()->screenText()));
+        QTRY_VERIFY(flat(made).contains(QStringLiteral("vorherrot")));
+        QTRY_VERIFY2(flat(made).contains(QStringLiteral("--x'<imgsrc=")), qPrintable(made->screen()->screenText()));
         QTest::qWait(300);
-        QVERIFY2(!made->screen()->screenText().contains(QStringLiteral("[?")) && !made->screen()->screenText().contains(QRegularExpression(QStringLiteral("\\d+;\\d+R"))),
+        QVERIFY2(!flat(made).contains(QStringLiteral("[?")) && !flat(made).contains(QRegularExpression(QStringLiteral("\\d+;\\d+R"))),
                  qPrintable(made->screen()->screenText()));
         QVERIFY(made->title() != u"Titel");
     }
@@ -727,6 +729,7 @@ private slots:
         QVERIFY(hs()->setMembership({QStringLiteral("chef"), {NodeKind::Project, p.id}, Role::Coordinator, {}}));
         QVERIFY(hs()->setMembership({QStringLiteral("hand"), {NodeKind::Project, p.id}, Role::Worker, {}}));
         SavedView v = foreignView({shell(m_dir.path())});
+        v.settings.insert(QStringLiteral("window/terminalFontSize"), 30);
         hierarchy::Project other = p;
         other.gates[0].id = QStringLiteral("anderes-tor");
         hierarchy::Hierarchy there;
@@ -736,6 +739,15 @@ private slots:
         openRestore(id);
         if (QTest::currentTestFailed()) return;
         click(m_restore, "viewSetupCheck");
+        click(m_restore, "viewConfirm");
+        // Neu gerechnet, ohne dass der Mensch hier etwas anderes gewählt hat: Das Projekt bleibt gewählt und sieht so aus,
+        // die Bestätigung galt dem alten Stand.
+        m_main->win->setProperty("terminalFontSize", 21);
+        click(m_restore, "viewAgents");
+        if (QTest::currentTestFailed()) return;
+        QVERIFY(part(m_restore, "viewSetupCheck")->property("checked").toBool());
+        QCOMPARE(m_restore->property("projects").toStringList(), QStringList{QStringLiteral("a")});
+        QVERIFY(!part(m_restore, "viewConfirm")->property("checked").toBool() && !part(m_restore, "viewRestoreNow")->isEnabled());
         click(m_restore, "viewConfirm");
         if (QTest::currentTestFailed()) return;
         QVERIFY(part(m_restore, "viewRestoreNow")->isEnabled());

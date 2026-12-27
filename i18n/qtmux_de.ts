@@ -8805,42 +8805,42 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
     </message>
     <message>
         <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="351"/>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="434"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="435"/>
         <source>weniger Schutz</source>
         <translation>weniger Schutz</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="450"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="454"/>
         <source>Bitte lassen Sie sich zuerst oben alle Zeilen zeigen.</source>
         <translation>Bitte lassen Sie sich zuerst oben alle Zeilen zeigen.</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="451"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="455"/>
         <source>Ich habe gelesen, was gestartet, verbunden und geändert wird</source>
         <translation>Ich habe gelesen, was gestartet, verbunden und geändert wird</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="451"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="455"/>
         <source>Ich habe die Folgen gelesen</source>
         <translation>Ich habe die Folgen gelesen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="470"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="474"/>
         <source>Wiederherstellen</source>
         <translation>Wiederherstellen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="477"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="481"/>
         <source>Schließen</source>
         <translation>Schließen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="477"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="481"/>
         <source>Abbrechen</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="484"/>
+        <location filename="../qml/dialogs/ViewRestoreDialog.qml" line="488"/>
         <source>Andere Sicht …</source>
         <translation>Andere Sicht …</translation>
     </message>
