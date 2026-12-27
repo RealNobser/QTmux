@@ -85,8 +85,8 @@ identisch, weil alles über `ITerminalBackend` läuft.
 | `qml/{bars,sidebar,overview}/` | Oberfläche von kleinem Fenster und Rollen: Kopf- und Statusleiste · Seitenleiste mit Kacheln, Köpfen und Flyout · Übersicht mit Projektkarten und Auftragsliste |
 | `src/core/{GitInfo,ProjectCommands,PromptQueue}.{h,cpp}` | Gui-freie Kerne (QTMUX-58/96/90): Branch aus `.git/HEAD` ohne git-Prozess · Scanner für `.claude/commands`, `.claude/skills`, `.gemini/commands`, `.junie/commands`, `.agents/skills` (+ `filterForAgent`) · FIFO-Warteschlange + `mayDispatchNext`. Alle drei sind angebunden (Kachel, Palette, Session/MCP) |
 | `src/core/{GitWorktrees,Hierarchy,ProjectProposal,HierarchyStore,RoleAccess,McpToolRoles,RoleAudit,RoleEnforce,RoleBrief,RoleSet,TaskBook,TaskBookStore,FamilyRules}.{h,cpp}` | Gui-frei, Rollen und Hierarchie (QTMUX-167…170): Familie/Projekt/Rolle, Projektvorschlag, Ablage je Profil, Rechte-Regel samt Protokollieren und Durchsetzen, Rollenbrief, Rollensatz, Auftragsbuch |
-| `src/core/{SavedView,SavedViewPlan,SavedViewStore}.{h,cpp}` | Gui-frei, gespeicherte Sicht (QTMUX-210): Format mit Grenzen, Rechnung beim Wiederherstellen, Ablage je Profil; noch ohne Oberfläche, Mechanik in der Feature-Referenz |
-| `tests/` | **151** ctest-Tests auf macOS (1.13.0: 148, dazu drei zu QTMUX-210, 2026-12-25). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
+| `src/core/SavedView*.{h,cpp}`, `src/viewmodels/SavedViews*`, `qml/dialogs/View*.qml` | Gespeicherte Sicht (QTMUX-210): Gui-freier Kern (Format mit Grenzen, Rechnung beim Wiederherstellen, Ablage je Profil, Aufbau, Pfade und Einstellungen einer fremden Sicht), Viewmodel und Dialoge; Mechanik in der Feature-Referenz |
+| `tests/` | **169** ctest-Tests auf macOS (1.14.0, 2026-12-27). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
 
 ## Build & Test (macOS)
 
@@ -394,8 +394,9 @@ Plattform-Eigenheiten und die teuer erkauften Fallen dazu stehen in den E2E-Fall
 > Git/Jira/Confluence; Feature-Mechanik in der Feature-Referenz; Abnahme-Rezepte in
 > [docs/owner-abnahmen.md](docs/owner-abnahmen.md).
 
-**Ausgeliefert: v1.13.0** (2026-12-24: Rollen und Projekte, Übersicht, Auftragsbuch, kleines Fenster, Handbuch;
-QTMUX-167…170, 172, 187, 204), davor v1.12.1 (Grenzen des Terminal-Kerns) und v1.12.0 (exakte Wiederherstellung, QTMUX-166).
+**Ausgeliefert: v1.14.0** (2026-12-27: Sicht speichern und mitnehmen, Rückfrage vor dem Schließen; QTMUX-210, 221, 245, 246),
+davor v1.13.0 (Rollen, Projekte, Auftragsbuch, Handbuch), v1.12.1 (Grenzen des Terminal-Kerns) und v1.12.0 (exakte
+Wiederherstellung, QTMUX-166).
 Artefakte mit Größen und SHA256, CI-Läufe, Abnahme am Live-Manifest und die Release-Kette bis
 v1.9.0 stehen in [docs/HISTORY.md](docs/HISTORY.md). Den Stand nicht von hier ablesen, sondern
 messen (die Windows-Session pusht ebenfalls):
@@ -412,8 +413,8 @@ ctest --test-dir <build> -N | tail -1                 # Testzahl
 Jira: die höchste Nummer in **beiden** Systemen live holen (Abschnitt „Jira-Statuskonvention“
 unten); der zuletzt aufgeschriebene Zählstand steht in docs/HISTORY.md.
 
-**Teststände (1.13.0, am Release-Commit `4d5fdf3` gemessen):** macOS **148**, CI-Windows **142** (ohne `test_pty`), CI-Linux
-**141**; welche fehlen: [tests/CLAUDE.md](tests/CLAUDE.md). Der
+**Teststände (1.14.0, am Release-Commit `66e8823` gemessen):** macOS **169**, CI-Linux **161**, CI-Windows **162** in sechs
+Teilen und dazu **3** im Schritt „Terminals schließen“ (ohne `test_pty`); welche fehlen: [tests/CLAUDE.md](tests/CLAUDE.md). Der
 Verlauf der Zahlen und der Grün-Messungen steht in [docs/HISTORY.md](docs/HISTORY.md),
 Fallzahlen einzelner Programme ebenso. Je Plattform: macOS
 lässt `test_pty` mitlaufen; Linux (Container des Bau-Servers) und Windows nehmen ihn per `-E` aus
@@ -443,16 +444,15 @@ Meta-Coordinator der Familie (`send_message`, `MELDUNG QTMUX [FERTIG|FRAGE|ABBRU
 Umsetzung machen Worker über das Auftragsbuch; danach prüfen Tester und Reviewer. Sitzungsnummern
 nie notieren, sondern mit `list_team` lesen.
 
-**Nächster Punkt: 1.14.0 „Aktuelle Sicht speichern und wiederherstellen“ (QTMUX-210).** Vom Owner
-beauftragt; Entscheide, Teile, Reihenfolge und Beobachtungen stehen im Plan (Ort in
-`CLAUDE.local.md`). Ein Worker zur Zeit: Kern der Sicht → QTMUX-214 (Modellanzeige) → QTMUX-213
-(Worker gleich mit Rolle, „durchsetzen“ als Vorgabe für neue Aufbauten) → Kern „Aufbau und anderer
-Rechner“ → Oberfläche → Mitnehmen → Handbuch und Release. Zweig `sicht-kern`, eigener Worktree.
-- Einstieg: `list_tasks` (Stand des Auftrags), dann der Plan. Vorhanden im Code: Projekt- und
-  Rollenaufbau `hierarchy::Hierarchy::toJson`/`fromJson`, Sitzungen `SessionModel::sessionConfig`,
-  Erlaubnisliste der Einstellungen in `SettingsIo.cpp`.
+**Nächster Punkt: die kleinen Reste nach 1.14.0 (QTMUX-222 mit 219, 227, 229 bis 235, 240 bis 244 und 247).** Umfang je
+Ticket in Jira; die Reihenfolge gibt der Meta-Coordinator vor. Ein Worker zur Zeit, eigener Worktree. Dazu ohne
+Ticket: `ci.yml` nennt bei den Grenzen der Windows-Teile eine alte Summe; der Riegel für Testprogramme in
+`tests/CMakeLists.txt` sieht eingerückte Programme nicht.
+- Einstieg: `list_tasks`, dann das Ticket, dann der Plan zu 1.14.0 (Ort in `CLAUDE.local.md`, dort alle Beobachtungen).
 - 🔑 Kennungen im Auftragsbuch zählen je Knoten: Familien- und Projektauftrag heißen beide „A-1“;
   darum `node` mitgeben.
+- ⚠️ **Ein neuer Schlüssel in einem QML-`Settings`-Block kostete bis 1.13.0 alle folgenden ihren Wert** (Umstieg auf
+  1.14.0, QTMUX-246). Jeder Block schreibt darum beim Start seine Werte zurück; Wächter `test_settingsupgrade`.
 
 **Vorhaben „Rollen und Hierarchie“ (Owner 2026-12-19): Stufen 1 bis 5 sind ausgeliefert.** Stufe 1 (exakte
 Wiederherstellung, QTMUX-166) mit 1.12.0; die Stufen 2 bis 5 (QTMUX-167…170, Rollensatz QTMUX-172), die

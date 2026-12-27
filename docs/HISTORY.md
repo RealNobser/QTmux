@@ -5,6 +5,49 @@
 > nachgeführt. Die Absätze sind wörtlich übernommen. Wo eine Zeile fehlt, steht sie als Lehre an
 > anderer Stelle; der Hinweis steht dann in Klammern dabei.
 
+## Release v1.14.0 (2026-12-27, Sichten)
+
+**Inhalt:** Die aktuelle Sicht mit Fenstern, Agenten und Projekten speichern, wiederherstellen und auf einen anderen Rechner mitnehmen
+(QTMUX-210). Rückfrage vor dem Schließen (QTMUX-221). Was ein Coordinator anlegt, ist sofort Worker, und ein neuer Aufbau beginnt mit
+„Rechte durchsetzen“ (QTMUX-213). Herkunft der Modellangabe (QTMUX-214). Übersicht mit Knopf und fester Stelle beim Rollen
+(QTMUX-220, 225, 226, 228). Startzeilen Wort für Wort (QTMUX-224). Gesperrte oder nicht lesbare Dateien kosten beim Start nichts mehr
+(QTMUX-236 bis 239). Unter Windows beendet das Schließen eines Terminals nur noch, was seine Shell gestartet hat (QTMUX-245), und ein
+neuer Schlüssel in den Einstellungen lässt die folgenden nicht mehr auf die Vorgabe fallen (QTMUX-246). Die Windows-Tests laufen
+seither in sechs benannten Teilen (QTMUX-223) und einem eigenen Schritt „Terminals schließen“ (QTMUX-200).
+
+**Commits:** Versions-Commit `66e8823`, Tag `v1.14.0` (annotiert) auf diesem Commit, Build-ID `1.14.0+66e8823`. Zwei Funde hielten das
+Release an, beide erst nach der ersten bestandenen Kette: QTMUX-245 (Windows-Lauf, der beim Schließen hing) und QTMUX-246 (ein roter
+Testfall unter macOS). Beide waren Fehler im Programm, keine Testschwächen.
+
+**CI am Versions-Commit** (je Job gelesen: macOS 169, Linux 161, Windows 162 in sechs Teilen und 3 im eigenen Schritt):
+- Zweiglauf 52110183359 grün; dem macOS-Job war im ersten Versuch kein Runner zugeteilt.
+- main-Lauf 52121200688 grün im ersten Versuch.
+- Tag-Lauf 52127976865 grün im zweiten Versuch: Windows und Linux im ersten, dem macOS-Job war dort kein Runner zugeteilt (0 Schritte).
+
+**Artefakte** (alle Build-ID `1.14.0+66e8823`; Größen und Prüfsummen gegen das GitHub-Release gehalten):
+
+| Artefakt | Bytes | SHA256 |
+|---|---|---|
+| `QTmux-1.14.0-macos.dmg` | 64 285 696 | `5eacc991af09eeb6ad9cc052cf54fee7bf4f61456ca8d97da6af75be21061672` |
+| `QTmux-1.14.0-win64.msi` | 36 970 096 | `2c1f92191a1f896e42d04e0554136706f93d46732c898ba235eaceaa2e6713a5` |
+| `QTmux-1.14.0-win64-portable.zip` | 45 278 716 | `a21d141941255fbd3a15cf4b179953d478de8a80e22573c9d890fea060769b21` |
+| `QTmux-1.14.0-x86_64.AppImage` | 51 612 152 | `b96730601aa8c16f81997c2efb3132989fd58a8eb85c293612c1fd63a25f38d6` |
+
+**Abnahmen am Paket (je gegen 1.13.0):** Die Zahl der Dateien ist gleich geblieben (DMG 1793, MSI 1428, ZIP 1427, AppImage 1675),
+geändert sind nur das Programm (rund 1,2 MB mehr) und die Plugins. DMG: 106 von 106 Mach-O mit der Familien-Signatur, Designated
+Requirement unverändert. Paket-Nachweis TLS 1.3 an DMG, MSI und entpacktem ZIP. MSI: 10 Laufzeit-DLLs wie bisher.
+AppImage: GLIBC höchstens 2.38, Start unter xcb mit Xvfb und Bild.
+
+**Publish und Abnahme am Server:** GitHub-Release veröffentlicht um 17:53, vier Assets ohne Anmeldung zurückgeladen und byte-gleich.
+Server: Serial 1798390472, live seit 17:55, Signatur mit zwei Gegentests, Pakete byte-gleich. Pflichtprobe „Vorgänger-Client findet und
+lädt“ mit dem Updater von `v1.13.0`: vor dem Upload „nicht neuer“ (Exit 20), danach 1.14.0 gefunden und das DMG byte-gleich geladen
+(Exit 0), Replay abgelehnt (Exit 11).
+
+**Nicht gemessen:** Sichten mit echten Gesprächen von Agenten; Windows und Linux zur Laufzeit an einem echten Fenster; installiertes
+MSI; das Selbst-Ersetzen 1.13.0 → 1.14.0 an einer echten Installation; die Darstellung der Hinweise im echten Dialog am Endstand.
+
+**Fürs nächste Mal:** Einstellungen vor jedem Release auch am Umstieg vom Vorgänger prüfen, nicht nur an einem frischen Profil.
+
 ## Release v1.13.0 (2026-12-24, Rollen)
 
 **Inhalt:** Rollen und Hierarchie, Stufen 2 bis 5 (QTMUX-167 bis QTMUX-170, QTMUX-172, QTMUX-187): Projekte und Familien, fünf
