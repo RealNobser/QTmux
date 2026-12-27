@@ -86,6 +86,8 @@ Daneben wartet `Pty::terminate` in `WindowsPty.cpp` nach dem Lesen des Codes an 
   Unter Windows gilt der Baustein für jedes Testprogramm (`WinTestChildren.cpp`), und ein eigener Wächter beendet eine
   Testfunktion nach 55 s, vor dem von QTest: Dessen `qFatal` endet dort mit `__fastfail`, ohne Stapel.
   `QTMUX_TEST_TOTAL_SECONDS` tut das kurz vor der Frist von ctest.
+- `WinTestChildren.cpp` beendet mit einem Testprogramm auch alle seine Kinder (Job-Objekt), ebenso bei Hilfsrollen desselben
+  Programms. Soll das Kind einer Hilfsrolle sie überleben, startet sie mit `QTMUX_TEST_NO_JOB=1`.
 - `run_detached.ps1` lässt die Programme ohne Konsole in Dateien schreiben und gibt sie immer aus.
 - `test_ptyclose_*` laufen in der CI in einem eigenen Schritt, dem letzten: Bleibt er stehen, sind die übrigen Berichte da.
 

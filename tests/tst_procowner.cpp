@@ -100,6 +100,8 @@ class TestProcOwner : public QObject {
         auto *p = new QProcess;
         QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
         env.insert(QString::fromLatin1(var), QString::fromLatin1(value));
+        // Sonst nähme das Ende dieses Helfers unter Windows den Verwaisten mit (WinTestChildren.cpp).
+        if (var == "QTMUX_PROCOWNER_ORPHAN") env.insert(QStringLiteral("QTMUX_TEST_NO_JOB"), QStringLiteral("1"));
         p->setProcessEnvironment(env);
         p->start(QCoreApplication::applicationFilePath(), {});
         return p;
@@ -272,7 +274,7 @@ private slots:
         const qint64 orphan = parent->readAllStandardOutput().trimmed().toLongLong();
         QVERIFY(orphan > 0);
         const qtmux::procinfo::ProcessHandle h(OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, DWORD(orphan)));
-        QVERIFY(h);
+        QVERIFY2(h, qPrintable(QStringLiteral("Der verwaiste Prozess ist schon fort (Fehler %1)").arg(GetLastError())));
         const auto endIt = qScopeGuard([&] { TerminateProcess(h.get(), 0); });
         FILETIME created {}, exited {}, kernel {}, user {};
         QVERIFY(GetProcessTimes(h.get(), &created, &exited, &kernel, &user));
@@ -345,6 +347,7 @@ int main(int argc, char **argv) {
         QProcess idle;
         QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
         env.remove(QStringLiteral("QTMUX_PROCOWNER_ORPHAN"));
+        env.remove(QStringLiteral("QTMUX_TEST_NO_JOB"));
         env.insert(QStringLiteral("QTMUX_PROCOWNER_IDLE"), QStringLiteral("1"));
         idle.setProcessEnvironment(env);
         idle.setProgram(QCoreApplication::applicationFilePath());

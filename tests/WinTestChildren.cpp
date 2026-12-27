@@ -26,11 +26,14 @@ struct ChildrenEndWithTheTest {
     {
         // Das Job-Objekt schließt mit dem Prozess, auch bei Absturz oder wenn ctest ihn beendet, und
         // nimmt Shells, Pseudo-Konsolen und Hilfsprogramme mit. Der Griff bleibt absichtlich offen.
-        HANDLE job = CreateJobObjectW(nullptr, nullptr);
+        // Ein Hilfsprogramm, dessen Kind es überleben soll, startet mit QTMUX_TEST_NO_JOB: Es und sein Kind
+        // stehen dann nur im Job des Tests, der es gestartet hat, und enden spätestens mit ihm.
+        const bool own = GetEnvironmentVariableW(L"QTMUX_TEST_NO_JOB", nullptr, 0) == 0;
+        HANDLE job = own ? CreateJobObjectW(nullptr, nullptr) : nullptr;
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION info {};
         info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        if (!job || !SetInformationJobObject(job, JobObjectExtendedLimitInformation, &info, sizeof info)
-            || !AssignProcessToJobObject(job, GetCurrentProcess()))
+        if (own && (!job || !SetInformationJobObject(job, JobObjectExtendedLimitInformation, &info, sizeof info)
+                    || !AssignProcessToJobObject(job, GetCurrentProcess())))
             std::fprintf(stderr, "Kein Job-Objekt (Fehler %lu): Kindprozesse könnten den Test überleben.\n", GetLastError());
 
         // Ausgabe und Fehlerausgabe gehen nicht an Kinder. Ohne Eintrag kopiert Windows sie auch nicht
