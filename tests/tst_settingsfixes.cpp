@@ -458,7 +458,9 @@ private slots:
         if (change != u"weg") profile(QStringLiteral("eins"), QStringLiteral("zwei.example.org"));
         QTRY_VERIFY(!asking());
         // Selbst ein Klick, der schon unterwegs war, löscht nichts mehr.
-        QVERIFY(dialogsSettled(question()) && QMetaObject::invokeMethod(question(), "confirm"));
+        // Die Sperrzeit läuft auch im geschlossenen Dialog weiter und hielte den Klick sonst an seiner Stelle auf.
+        QTRY_VERIFY(!question()->property("settling").toBool());
+        QVERIFY(QMetaObject::invokeMethod(question(), "confirm"));
         QCOMPARE(names(), change == u"weg" ? QStringList() : QStringList{QStringLiteral("eins")});
     }
     void deletingASecretAsks_data()
