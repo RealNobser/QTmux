@@ -36,10 +36,9 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    # Ein Hänger soll an seinem Schritt enden, dann bleibt dessen Log (QTMUX-168). Darum liegt die
-    # Summe der Schrittgrenzen unter der des Jobs. Windows: Bauen 30, zwei laute Schritte je 5, sechs Teile
-    # je 5, sieben Uploads je 1, zwei Prüfungen je 1 = 79; Einrichten ohne eigene Grenze (gemessen 1 Minute).
-    # Gemessen in Lauf 51936156422 (2026-12-26): Bauen 15, laute Schritte 0,7 und 2,5, alle Tests 12,3 Minuten.
+    # Ein Hänger soll an seinem Schritt enden, dann bleibt dessen Log (QTMUX-168). Windows: Bauen 45, neun Testschritte
+    # je 5, acht Uploads je 1, zwei Prüfungen je 1 = 100, mehr als der Job. Das trifft erst zu, wenn mehrere Schritte
+    # zugleich ihre Grenze ausschöpfen: Der ganze Job brauchte zuletzt 49 bis 54 Minuten (Läufe vom 2026-12-27).
     timeout-minutes: ${{ matrix.host == 'windows' && 90 || 70 }}
     strategy:
       fail-fast: false
@@ -144,7 +143,9 @@ jobs:
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="${{ env.QT_ROOT_DIR }}" -DPython3_EXECUTABLE="$PYTHON"
 
       - name: Bauen
-        timeout-minutes: 30
+        # Windows baute am 2026-12-27 in 23 bis 28 Minuten (drei grüne Läufe) und lief am 2026-12-30 in die Grenze von 30,
+        # mit 1085 von 1287 Schritten und ohne Fehler (Lauf 52796532488).
+        timeout-minutes: ${{ matrix.host == 'windows' && 45 || 30 }}
         run: cmake --build build --parallel
 
       - name: TMPDIR nach dem Bau (macOS)
