@@ -14,7 +14,7 @@ private slots:
     void initTestCase() {
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("QTmux"));
-        QCoreApplication::setApplicationName(QStringLiteral("QTmuxProfilesTest-%1").arg(QCoreApplication::applicationPid()));
+        QCoreApplication::setApplicationName(QStringLiteral("QTmuxProfilesTest"));
         QSettings().clear();
     }
     void cleanupTestCase() { QSettings().clear(); }
