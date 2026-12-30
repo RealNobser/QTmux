@@ -3944,7 +3944,9 @@ ApplicationWindow {
                 }
             }
             Text {
-                text: qsTr("Werden gesendet, sobald die Shell bereit ist (Shell-Integration: am ersten Prompt, sonst kurz nach Verbindungsaufbau). Geeignet für key-/agent-authentifizierte Verbindungen.")
+                objectName: "loginScriptRule"
+                text: profileEditDialog.onWindows ? qsTr("Werden nach der Anmeldung gesendet. Ohne Shell-Integration auf dem anderen Rechner klicken Sie dann im Terminal auf „Startzeilen jetzt senden“.")
+                                                  : qsTr("Werden nach der Anmeldung gesendet, sobald die Shell bereit ist.")
                 color: Theme.textDim
                 font.pixelSize: 11
                 Layout.fillWidth: true

@@ -109,7 +109,6 @@ private slots:
         QTest::newRow("Frage in zwei Zeilen, Sprungrechner") << jump << askFor(QStringLiteral("(me@gate) x\\nme@10.0.0.1's password: ")) + kShell << QStringList{"vomtor"} << QStringList{"vomtor"} << 2;
         QTest::newRow("Sprungrechner ohne Namen") << jump << askFor(QStringLiteral("Password: ")) + kShell << QStringList{"vomtor"} << QStringList{"vomtor"} << 2;
         QTest::newRow("Konfiguration nicht lesbar") << QString() << target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 3;
-        // ssh meint einen anderen Benutzer oder Rechner als das Profil (Alias, eigener Anmeldename)
         const QString added = QStringLiteral("echo \"Warning: Permanently added 'web' (ED25519) to the list of known hosts.\"; ");
         const QString asks = QStringLiteral("echo \"The authenticity of host 'web (10.0.0.1)' can't be established.\"; ");
         QTest::newRow("neuer Schlüssel, ohne Frage angenommen, nicht speicherbar") << me << "echo 'Failed to add the host to the list of known hosts (/k).'; " + asks + target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 4;
@@ -119,6 +118,7 @@ private slots:
         QTest::newRow("neue Schlüssel würden verschwiegen") << me + QStringLiteral("stricthostkeychecking accept-new\\nloglevel ERROR\\n") << target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 5;
         QTest::newRow("Schlüssel aus dem DNS") << me + QStringLiteral("verifyhostkeydns true\\n") << target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 5;
         QTest::newRow("bekannt, accept-new") << me + QStringLiteral("stricthostkeychecking accept-new\\nloglevel INFO\\n") << target + kShell << QStringList{} << QStringList{"tresor"} << 0;
+        // ssh meint einen anderen Benutzer oder Rechner als das Profil (Alias, eigener Anmeldename)
         QTest::newRow("anderer Benutzer") << me << askFor(QStringLiteral("root@10.0.0.1's password: ")) + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 3;
         QTest::newRow("anderer Rechner") << me << askFor(QStringLiteral("me@10.0.0.2's password: ")) + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 3;
     }
@@ -197,6 +197,33 @@ private slots:
         s.writeFromUser("selbst\r");
         QCOMPARE(s.passwordByHand(), Session::ByHand::No);
         QTRY_VERIFY(s.screenText().contains(QStringLiteral("GOT<selbst>")));
+        s.shutdown();
+    }
+    // Ohne Rechner in der Frage kann sie von einem Programm auf dem Server sein: kein Hinweis.
+    void aBareQuestionWhenUnreadable()
+    {
+        Session s;
+        s.setTerminalModeForTest(Pty::Mode::Unknown);
+        s.setSshPassword(QStringLiteral("tresor"));
+        s.attachBackend(ssh(QString(), QStringLiteral("printf 'Password: '; exec cat -v")), Session::Type::Ssh, 80, 24);
+        s.start(80, 24);
+        QTRY_VERIFY(s.screenText().contains(QStringLiteral("Password:")));
+        QTest::qWait(300);
+        QCOMPARE(s.passwordByHand(), Session::ByHand::No);
+        QVERIFY(!s.screenText().contains(QStringLiteral("tresor")));
+        s.shutdown();
+    }
+    // Schon die erste Ausgabe im Rohbetrieb gehört zur Sitzung auf dem Server.
+    void theFirstOutputAfterTheLogin()
+    {
+        Session s;
+        s.setSshPassword(QStringLiteral("tresor"));
+        s.attachBackend(program(QStringLiteral("stty raw -echo; printf \"me@10.0.0.1's password: \"; exec cat -v")), Session::Type::Ssh, 80, 24);
+        s.start(80, 24);
+        QTRY_VERIFY(s.screenText().contains(QStringLiteral("password:")));
+        QTest::qWait(300);
+        QVERIFY(!s.sshPasswordPending());
+        QVERIFY2(!s.screenText().contains(QStringLiteral("tresor")), qPrintable(s.screenText()));
         s.shutdown();
     }
     // Die Frage kommt in beliebigen Stücken an.
@@ -304,6 +331,9 @@ private slots:
         QTest::qWait(1500);
         s.writeFromUser("geheim\r");
         QTRY_VERIFY2(s.screenText().contains(QStringLiteral("GOT<geheim>")), qPrintable(s.screenText()));
+        QTRY_VERIFY(s.screenText().contains(QStringLiteral("SHELL")));
+        QTest::qWait(300);
+        QVERIFY2(!s.screenText().contains(QStringLiteral("make")), qPrintable(s.screenText()));   // die Frist beginnt neu
         QTRY_VERIFY(s.screenText().contains(QStringLiteral("make^M")));
         s.shutdown();
     }

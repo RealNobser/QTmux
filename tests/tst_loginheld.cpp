@@ -136,6 +136,10 @@ private slots:
             QVERIFY(rule);
             QCOMPARE(rule->property("text").toString().contains(QStringLiteral("Windows")), windows);
             QVERIFY(rule->property("contentHeight").toReal() <= rule->height() + 0.5);
+            QQuickItem *lines = itemNamed(dialog->property("contentItem").value<QQuickItem *>(), QStringLiteral("loginScriptRule"));
+            QVERIFY(lines);
+            QTRY_VERIFY2(lines->property("contentHeight").toReal() <= lines->height() + 0.5, qPrintable(QStringLiteral("%1 > %2").arg(lines->property("contentHeight").toReal()).arg(lines->height())));
+            QCOMPARE(lines->property("text").toString().contains(lang == u"de" ? u"Shell-Integration" : u"shell integration"), windows);
             shot(QStringLiteral("profil-passwort-%1-%2").arg(windows ? "windows" : "sonst", lang));
             QMetaObject::invokeMethod(dialog, "close");
             QTRY_VERIFY(!dialog->property("visible").toBool());

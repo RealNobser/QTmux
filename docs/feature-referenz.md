@@ -3026,7 +3026,7 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   **Vault-Verwaltung ist NIE über MCP exponiert** (Sicherheitsgrenze); Profile speichern
   nur den **Geheimnis-Namen** (`passwordSecret`), Auflösung intern.
 - SSH-Passwort-Auto-Fill (Regeln unter „Passwort aus dem Tresor“), **genau einmal** senden (kein
-  Lockout); Login-Scripts einmal am ersten OSC-133-Prompt bzw. Fallback-Timer 800 ms —
+  Lockout); Login-Scripts einmal am ersten OSC-133-Prompt bzw. 800 ms nach dem Start, bei ssh nach der Anmeldung —
   beides NICHT beim Restore.
 - 🔴 **Startzeilen nie in eine Frage von ssh (QTMUX-254, `Session::watchLogin`):** Die erste Ausgabe von ssh kann die Frage nach
   Hostschlüssel, Passwort oder Code sein, darum gehen Startzeilen erst nach der Anmeldung hinaus. Signal ist der Betrieb des lokalen Terminals (`Pty::mode`): zeilenweise, solange ssh fragt, roh ab der

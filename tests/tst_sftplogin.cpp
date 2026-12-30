@@ -121,6 +121,19 @@ private slots:
         QTest::qWait(800);
         QCOMPARE(got(), QByteArray());
     }
+    // Unbekannte Schlüssel anzunehmen, ist Sache der Konfiguration; gemeldet werden sie immer.
+    void theOptions()
+    {
+        const QString args = m_dir.filePath(QStringLiteral("args"));
+        script(QStringLiteral("sftp"), QStringLiteral("echo \"$*\" > '%1'\n").arg(args) + browser());
+        SftpClient c;
+        c.connectTo(QStringLiteral("web"), 22, QString(), QString(), QString());
+        QTRY_VERIFY(c.isConnected());
+        QFile f(args);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray line = f.readAll();
+        QVERIFY2(line.contains("-o LogLevel=INFO") && !line.contains("StrictHostKeyChecking"), line.constData());
+    }
     void withoutAPassword()
     {
         script(QStringLiteral("sftp"), ask(QStringLiteral("me@10.0.0.1's password: ")));
