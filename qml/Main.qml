@@ -3741,7 +3741,7 @@ ApplicationWindow {
     // --- Profil-Editor (anlegen/bearbeiten) ---------------------------------
     AppDialog {
         id: profileEditDialog
-        width: 460
+        width: Math.min(460, window.width)
         title: qsTr("Verbindungsprofil")
         standardButtons: Dialog.Ok | Dialog.Cancel
         // Enter bestätigt über den In-Dialog-Shortcut, solange kein Eingabefeld den Fokus
@@ -3797,160 +3797,165 @@ ApplicationWindow {
 
         ColumnLayout {
             anchors.fill: parent
-            spacing: 10
+            // Im niedrigen Fenster rollt der Inhalt, statt die Sätze unten abzuschneiden.
+            DialogBody {
+                objectName: "profileBody"
+                spacing: 10
+                pages: !pLogin.activeFocus
 
-            GridLayout {
-                columns: 2
-                columnSpacing: 10
-                rowSpacing: 8
-                Layout.fillWidth: true
-                Text { text: qsTr("Name"); color: Theme.textBright }
-                TextField { id: pName; Layout.fillWidth: true; placeholderText: qsTr("z. B. Prod-Server") }
-                Item { visible: profileEditDialog.nameTaken }
-                Text {
-                    visible: profileEditDialog.nameTaken
+                GridLayout {
+                    columns: 2
+                    columnSpacing: 10
+                    rowSpacing: 8
                     Layout.fillWidth: true
-                    text: qsTr("Ein Verbindungsprofil mit diesem Namen gibt es schon.")
-                    textFormat: Text.PlainText
-                    color: Theme.warn
+                    Text { text: qsTr("Name"); color: Theme.textBright }
+                    TextField { id: pName; Layout.fillWidth: true; placeholderText: qsTr("z. B. Prod-Server") }
+                    Item { visible: profileEditDialog.nameTaken }
+                    Text {
+                        visible: profileEditDialog.nameTaken
+                        Layout.fillWidth: true
+                        text: qsTr("Ein Verbindungsprofil mit diesem Namen gibt es schon.")
+                        textFormat: Text.PlainText
+                        color: Theme.warn
+                        font.pixelSize: 11
+                        wrapMode: Text.WordWrap
+                    }
+                    Text { text: qsTr("Typ"); color: Theme.textBright }
+                    AppComboBox {
+                        id: pType
+                        Layout.fillWidth: true
+                        model: [ qsTr("Shell"), qsTr("SSH"), qsTr("Seriell") ]
+                    }
+                }
+
+                // SSH-Felder.
+                GridLayout {
+                    visible: pType.currentIndex === 1
+                    columns: 2
+                    columnSpacing: 10
+                    rowSpacing: 8
+                    Layout.fillWidth: true
+                    Text { text: qsTr("Host"); color: Theme.textBright }
+                    TextField { id: pHost; Layout.fillWidth: true; placeholderText: "example.com" }
+                    Text { text: qsTr("Benutzer"); color: Theme.textBright }
+                    TextField { id: pUser; Layout.fillWidth: true }
+                    Text { text: qsTr("Port"); color: Theme.textBright }
+                    TextField { id: pPort; Layout.fillWidth: true; text: "22" }
+                    Text { text: qsTr("Identity-Datei"); color: Theme.textBright }
+                    TextField { id: pIdentity; Layout.fillWidth: true; placeholderText: "~/.ssh/id_ed25519 (optional)" }
+                    Text { text: qsTr("Passwort (Vault)"); color: Theme.textBright }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        // Auswahl eines Vault-Geheimnisses, dessen Wert bei der SSH-Passwort-
+                        // abfrage automatisch gesendet wird. Gespeichert wird nur der Name.
+                        AppComboBox {
+                            id: pPwSecret
+                            Layout.fillWidth: true
+                            property var opts: {
+                                var o = [ qsTr("(keines)") ]
+                                var names = Vault.names
+                                for (let i = 0; i < names.length; i++) o.push(names[i])
+                                // Bei gesperrtem Vault den gespeicherten Namen trotzdem zeigen.
+                                if (profileEditDialog.pwSecret && o.indexOf(profileEditDialog.pwSecret) < 0)
+                                    o.push(profileEditDialog.pwSecret)
+                                return o
+                            }
+                            model: opts
+                            currentIndex: Math.max(0, opts.indexOf(profileEditDialog.pwSecret))
+                            onActivated: (i) => profileEditDialog.pwSecret = (i > 0 ? opts[i] : "")
+                        }
+                        Text {
+                            objectName: "passwordRule"
+                            Layout.fillWidth: true
+                            text: profileEditDialog.onWindows
+                                  ? qsTr("Unter Windows trägt QTmux das Passwort nicht ein. Geben Sie es im Terminal selbst ein.")
+                                  : qsTr("Läuft die Verbindung über einen Zwischenrechner, geben Sie das Passwort im Terminal selbst ein.")
+                            color: Theme.textDim; font.pixelSize: 11; wrapMode: Text.WordWrap
+                        }
+                        Text {
+                            visible: !Vault.unlocked && !profileEditDialog.onWindows
+                            Layout.fillWidth: true
+                            text: qsTr("Vault gesperrt – beim Verbinden entsperren, sonst kein Auto-Fill.")
+                            color: Theme.textDim; font.pixelSize: 11; wrapMode: Text.WordWrap
+                        }
+                    }
+                }
+
+                // Shell-Felder.
+                GridLayout {
+                    visible: pType.currentIndex === 0
+                    columns: 2
+                    columnSpacing: 10
+                    rowSpacing: 8
+                    Layout.fillWidth: true
+                    Text { text: qsTr("Programm"); color: Theme.textBright }
+                    TextField { id: pProgram; Layout.fillWidth: true; placeholderText: qsTr("leer = Standard-Shell") }
+                    Text { text: qsTr("Arbeitsverzeichnis"); color: Theme.textBright }
+                    TextField { id: pWorkdir; Layout.fillWidth: true; placeholderText: qsTr("leer = Home") }
+                }
+
+                // Seriell-Felder.
+                GridLayout {
+                    visible: pType.currentIndex === 2
+                    columns: 2
+                    columnSpacing: 10
+                    rowSpacing: 8
+                    Layout.fillWidth: true
+                    Text { text: qsTr("Port"); color: Theme.textBright }
+                    TextField { id: pSerialPort; Layout.fillWidth: true; placeholderText: "/dev/tty… · COM3" }
+                    Text { text: qsTr("Baudrate"); color: Theme.textBright }
+                    AppComboBox {
+                        id: pBaud
+                        Layout.fillWidth: true
+                        editable: true
+                        model: ["9600", "19200", "38400", "57600", "115200", "230400", "460800", "921600"]
+                    }
+                }
+
+                Text {
+                    visible: pType.currentIndex === 1
+                    text: qsTr("Passwort/Schlüssel werden im Terminal abgefragt (System-ssh).")
+                    color: Theme.textDim
                     font.pixelSize: 11
+                    Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                 }
-                Text { text: qsTr("Typ"); color: Theme.textBright }
-                AppComboBox {
-                    id: pType
-                    Layout.fillWidth: true
-                    model: [ qsTr("Shell"), qsTr("SSH"), qsTr("Seriell") ]
-                }
-            }
 
-            // SSH-Felder.
-            GridLayout {
-                visible: pType.currentIndex === 1
-                columns: 2
-                columnSpacing: 10
-                rowSpacing: 8
-                Layout.fillWidth: true
-                Text { text: qsTr("Host"); color: Theme.textBright }
-                TextField { id: pHost; Layout.fillWidth: true; placeholderText: "example.com" }
-                Text { text: qsTr("Benutzer"); color: Theme.textBright }
-                TextField { id: pUser; Layout.fillWidth: true }
-                Text { text: qsTr("Port"); color: Theme.textBright }
-                TextField { id: pPort; Layout.fillWidth: true; text: "22" }
-                Text { text: qsTr("Identity-Datei"); color: Theme.textBright }
-                TextField { id: pIdentity; Layout.fillWidth: true; placeholderText: "~/.ssh/id_ed25519 (optional)" }
-                Text { text: qsTr("Passwort (Vault)"); color: Theme.textBright }
-                ColumnLayout {
+                // Login-Script: Auto-Befehle nach Verbindungsaufbau (QTMUX-23), eine pro Zeile.
+                Text { text: qsTr("Befehle nach Verbindung (eine pro Zeile)"); color: Theme.textBright }
+                Rectangle {
                     Layout.fillWidth: true
-                    spacing: 2
-                    // Auswahl eines Vault-Geheimnisses, dessen Wert bei der SSH-Passwort-
-                    // abfrage automatisch gesendet wird. Gespeichert wird nur der Name.
-                    AppComboBox {
-                        id: pPwSecret
-                        Layout.fillWidth: true
-                        property var opts: {
-                            var o = [ qsTr("(keines)") ]
-                            var names = Vault.names
-                            for (let i = 0; i < names.length; i++) o.push(names[i])
-                            // Bei gesperrtem Vault den gespeicherten Namen trotzdem zeigen.
-                            if (profileEditDialog.pwSecret && o.indexOf(profileEditDialog.pwSecret) < 0)
-                                o.push(profileEditDialog.pwSecret)
-                            return o
+                    Layout.preferredHeight: 84
+                    radius: 6
+                    color: Theme.bgElevated
+                    border.width: 1
+                    border.color: pLogin.activeFocus ? Theme.accent : Theme.border
+                    ScrollView {
+                        anchors.fill: parent
+                        anchors.margins: 6
+                        clip: true
+                        TextArea {
+                            id: pLogin
+                            wrapMode: TextArea.NoWrap
+                            color: Theme.textBright
+                            font.family: window.terminalFontFamily
+                            font.pixelSize: 13
+                            background: null
+                            placeholderText: qsTr("z. B. cd ~/projekt\\nsource .venv/bin/activate")
+                            placeholderTextColor: Theme.textDim
                         }
-                        model: opts
-                        currentIndex: Math.max(0, opts.indexOf(profileEditDialog.pwSecret))
-                        onActivated: (i) => profileEditDialog.pwSecret = (i > 0 ? opts[i] : "")
-                    }
-                    Text {
-                        objectName: "passwordRule"
-                        Layout.fillWidth: true
-                        text: profileEditDialog.onWindows
-                              ? qsTr("Unter Windows trägt QTmux das Passwort nicht ein. Geben Sie es im Terminal selbst ein.")
-                              : qsTr("Läuft die Verbindung über einen Zwischenrechner, geben Sie das Passwort im Terminal selbst ein.")
-                        color: Theme.textDim; font.pixelSize: 11; wrapMode: Text.WordWrap
-                    }
-                    Text {
-                        visible: !Vault.unlocked && !profileEditDialog.onWindows
-                        Layout.fillWidth: true
-                        text: qsTr("Vault gesperrt – beim Verbinden entsperren, sonst kein Auto-Fill.")
-                        color: Theme.textDim; font.pixelSize: 11; wrapMode: Text.WordWrap
                     }
                 }
-            }
-
-            // Shell-Felder.
-            GridLayout {
-                visible: pType.currentIndex === 0
-                columns: 2
-                columnSpacing: 10
-                rowSpacing: 8
-                Layout.fillWidth: true
-                Text { text: qsTr("Programm"); color: Theme.textBright }
-                TextField { id: pProgram; Layout.fillWidth: true; placeholderText: qsTr("leer = Standard-Shell") }
-                Text { text: qsTr("Arbeitsverzeichnis"); color: Theme.textBright }
-                TextField { id: pWorkdir; Layout.fillWidth: true; placeholderText: qsTr("leer = Home") }
-            }
-
-            // Seriell-Felder.
-            GridLayout {
-                visible: pType.currentIndex === 2
-                columns: 2
-                columnSpacing: 10
-                rowSpacing: 8
-                Layout.fillWidth: true
-                Text { text: qsTr("Port"); color: Theme.textBright }
-                TextField { id: pSerialPort; Layout.fillWidth: true; placeholderText: "/dev/tty… · COM3" }
-                Text { text: qsTr("Baudrate"); color: Theme.textBright }
-                AppComboBox {
-                    id: pBaud
+                Text {
+                    objectName: "loginScriptRule"
+                    text: profileEditDialog.onWindows ? qsTr("Werden nach der Anmeldung gesendet. Ohne Shell-Integration auf dem anderen Rechner klicken Sie dann im Terminal auf „Startzeilen jetzt senden“.")
+                                                      : qsTr("Werden nach der Anmeldung gesendet, sobald die Shell bereit ist.")
+                    color: Theme.textDim
+                    font.pixelSize: 11
                     Layout.fillWidth: true
-                    editable: true
-                    model: ["9600", "19200", "38400", "57600", "115200", "230400", "460800", "921600"]
+                    wrapMode: Text.WordWrap
                 }
-            }
-
-            Text {
-                visible: pType.currentIndex === 1
-                text: qsTr("Passwort/Schlüssel werden im Terminal abgefragt (System-ssh).")
-                color: Theme.textDim
-                font.pixelSize: 11
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-            }
-
-            // Login-Script: Auto-Befehle nach Verbindungsaufbau (QTMUX-23), eine pro Zeile.
-            Text { text: qsTr("Befehle nach Verbindung (eine pro Zeile)"); color: Theme.textBright }
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 84
-                radius: 6
-                color: Theme.bgElevated
-                border.width: 1
-                border.color: pLogin.activeFocus ? Theme.accent : Theme.border
-                ScrollView {
-                    anchors.fill: parent
-                    anchors.margins: 6
-                    clip: true
-                    TextArea {
-                        id: pLogin
-                        wrapMode: TextArea.NoWrap
-                        color: Theme.textBright
-                        font.family: window.terminalFontFamily
-                        font.pixelSize: 13
-                        background: null
-                        placeholderText: qsTr("z. B. cd ~/projekt\\nsource .venv/bin/activate")
-                        placeholderTextColor: Theme.textDim
-                    }
-                }
-            }
-            Text {
-                objectName: "loginScriptRule"
-                text: profileEditDialog.onWindows ? qsTr("Werden nach der Anmeldung gesendet. Ohne Shell-Integration auf dem anderen Rechner klicken Sie dann im Terminal auf „Startzeilen jetzt senden“.")
-                                                  : qsTr("Werden nach der Anmeldung gesendet, sobald die Shell bereit ist.")
-                color: Theme.textDim
-                font.pixelSize: 11
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
             }
         }
     }
@@ -3960,6 +3965,7 @@ ApplicationWindow {
         id: sftpClient
         onError: (m) => { sftpDialog.lastError = m }
         onTransferFinished: (ok, m) => { sftpDialog.lastError = ok ? "" : m }
+        onBusyChanged: if (busy) sftpDialog.lastError = ""   // die Meldung galt dem vorigen Versuch
     }
     FolderDialog {
         id: sftpDestDialog
@@ -3982,11 +3988,13 @@ ApplicationWindow {
         onClosed: sftpClient.close()
 
         ColumnLayout {
+            id: sftpColumn
             anchors.fill: parent
             spacing: 8
 
             // Navigationsleiste: hoch / Pfad / aktualisieren.
             RowLayout {
+                id: sftpNav
                 Layout.fillWidth: true
                 spacing: 6
                 IconToolButton {
@@ -4021,9 +4029,10 @@ ApplicationWindow {
             ListView {
                 id: sftpList
                 Layout.fillWidth: true
-                Layout.preferredHeight: 320
+                // Den Platz der Meldung gibt die Liste her: Der Dialog bleibt gleich hoch, kein Knopf wandert.
+                Layout.preferredHeight: Math.max(0, 320 - (sftpNote.visible ? sftpNote.implicitHeight + sftpColumn.spacing : 0))
                 Layout.fillHeight: true        // im niedrigen Fenster gibt die Liste nach, nicht die Knöpfe
-                Layout.minimumHeight: 60
+                Layout.minimumHeight: sftpNote.visible ? 0 : 60
                 clip: true
                 model: sftpClient.entries
                 currentIndex: -1
@@ -4078,11 +4087,32 @@ ApplicationWindow {
                 }
             }
 
+            // Was nicht ging und was hilft, als ganzer Satz (QTMUX-254). Reicht die Höhe nicht einmal dafür, rollt er.
+            DialogBody {
+                id: sftpNote
+                objectName: "sftpNote"
+                messageArea: true
+                visible: sftpDialog.lastError !== ""
+                Layout.fillHeight: false
+                Layout.preferredHeight: implicitHeight
+                Layout.maximumHeight: implicitHeight
+                Layout.minimumHeight: Math.min(implicitHeight, Math.max(40, sftpColumn.height - sftpNav.height - sftpActions.height
+                                                                            - 3 * sftpColumn.spacing))
+                NoticeBox {
+                    Layout.fillWidth: true
+                    color: Theme.bgMain
+                    level: sftpClient.keyAlarm ? "severe" : "warn"
+                    text: sftpDialog.lastError
+                }
+            }
+
             // Aktionen + Status.
             RowLayout {
+                id: sftpActions
                 Layout.fillWidth: true
                 spacing: 6
                 Button {
+                    objectName: "sftpDownload"
                     text: qsTr("Herunterladen")
                     enabled: sftpClient.connected && !sftpClient.busy
                              && sftpList.currentIndex >= 0
@@ -4101,8 +4131,9 @@ ApplicationWindow {
                 Item { Layout.fillWidth: true }
                 Label {
                     textFormat: Text.PlainText
-                    text: sftpDialog.lastError !== "" ? sftpDialog.lastError : sftpClient.status
-                    color: sftpDialog.lastError !== "" ? Theme.danger : Theme.textDim
+                    objectName: "sftpStatus"
+                    text: sftpDialog.lastError === "" ? sftpClient.status : ""   // kurze Zustände, Sätze stehen darüber
+                    color: Theme.textDim
                     font.pixelSize: 11
                     elide: Text.ElideRight
                     Layout.maximumWidth: 320

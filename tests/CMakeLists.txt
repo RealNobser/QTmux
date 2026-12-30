@@ -1605,6 +1605,7 @@ endif()
 # QTMUX-254: Startzeilen, die auf den Menschen warten.
 qt_add_executable(test_loginheld tst_loginheld.cpp UnseenMain.h)
 target_link_libraries(test_loginheld PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+target_compile_definitions(test_loginheld PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
 add_test(NAME test_loginheld COMMAND test_loginheld)
 set_tests_properties(test_loginheld PROPERTIES TIMEOUT 120 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 if(WIN32)

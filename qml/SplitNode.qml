@@ -399,73 +399,87 @@ Item {
                 }
             }
 
-            // QTmux trägt das Passwort des Profils hier nicht ein (QTMUX-254); ohne diesen Satz wartete man darauf.
-            Rectangle {
-                objectName: "passwordByHand"
-                readonly property int why: paneTerm.session ? paneTerm.session.passwordByHand : 0
-                visible: why > 0
-                z: 72
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: loginHeld.visible ? loginHeld.top : parent.bottom
-                anchors.bottomMargin: 8
-                radius: 6
-                color: Theme.bgElevated
-                border.color: Theme.border
-                border.width: 1
-                width: Math.min(420, pane.width - 16)
-                height: byHandText.implicitHeight + 16
-                Text {
-                    id: byHandText
-                    x: 10; y: 8
-                    width: parent.width - 20
-                    text: parent.why === 1 ? qsTr("Passwort bitte selbst eingeben. Unter Windows trägt QTmux es nicht ein.")
-                          : parent.why === 2 ? qsTr("Passwort bitte selbst eingeben, die Verbindung läuft über einen Zwischenrechner.")
-                          : parent.why === 4 ? qsTr("Passwort bitte selbst eingeben. Der Schlüssel dieses Rechners war vorher nicht bekannt, bitte vergleichen Sie ihn.")
-                          : parent.why === 5 ? qsTr("Passwort bitte selbst eingeben. Ihre ssh-Konfiguration nimmt neue Schlüssel an, ohne es zu melden.")
-                          : qsTr("Passwort bitte selbst eingeben. QTmux konnte die Frage dem Rechner aus dem Profil nicht zuordnen.")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: Theme.textBright
-                    font.pixelSize: 11
-                }
-            }
-
-            // Startzeilen warten, weil QTmux die Anmeldung nicht erkennen kann (Windows, QTMUX-254): Der Mensch schickt sie selbst.
-            Rectangle {
-                id: loginHeld
-                objectName: "loginHeld"
-                visible: !!paneTerm.session && paneTerm.session.loginScriptHeld
+            // Hinweise zur Anmeldung. In einem sehr kleinen Pane rollen sie, statt oben hinauszuragen.
+            Flickable {
+                id: loginHints
+                objectName: "loginHints"
                 z: 72
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 8
-                radius: 6
-                color: Theme.bgElevated
-                border.color: Theme.border
-                border.width: 1
                 width: Math.min(420, pane.width - 16)
-                height: loginHeldRow.implicitHeight + 16
-                ColumnLayout {
-                    id: loginHeldRow
-                    x: 10; y: 8
-                    width: parent.width - 20
-                    spacing: 6
-                    Text {
-                        Layout.fillWidth: true
-                        text: qsTr("Die Startzeilen warten, bis Sie angemeldet sind. Senden Sie sie erst, wenn der Rechner Befehle annimmt.")
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        color: Theme.textBright
-                        font.pixelSize: 11
+                height: Math.max(0, Math.min(contentHeight, paneTerm.height - 16))
+                contentWidth: width
+                contentHeight: loginHintColumn.implicitHeight
+                interactive: contentHeight > height + 0.5
+                clip: interactive
+                boundsBehavior: Flickable.StopAtBounds
+                onContentHeightChanged: contentY = 0
+                ScrollBar.vertical: ScrollBar { policy: loginHints.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+                Column {
+                    id: loginHintColumn
+                    width: loginHints.width
+                    spacing: 8
+                    // QTmux trägt das Passwort des Profils hier nicht ein (QTMUX-254); ohne diesen Satz wartete man darauf.
+                    Rectangle {
+                        objectName: "passwordByHand"
+                        property int why: paneTerm.session ? paneTerm.session.passwordByHand : 0
+                        visible: why > 0
+                        radius: 6
+                        color: Theme.bgElevated
+                        border.color: Theme.border
+                        border.width: 1
+                        width: parent.width
+                        height: byHandText.implicitHeight + 16
+                        Text {
+                            id: byHandText
+                            x: 10; y: 8
+                            width: parent.width - 20
+                            text: parent.why === 1 ? qsTr("Passwort bitte selbst eingeben. Unter Windows trägt QTmux es nicht ein.")
+                                  : parent.why === 2 ? qsTr("Passwort bitte selbst eingeben, die Verbindung läuft über einen Zwischenrechner.")
+                                  : parent.why === 4 ? qsTr("Passwort bitte selbst eingeben. Der Schlüssel dieses Rechners war vorher nicht bekannt, bitte vergleichen Sie ihn.")
+                                  : parent.why === 5 ? qsTr("Passwort bitte selbst eingeben. Ihre ssh-Konfiguration nimmt neue Schlüssel an, ohne es zu melden.")
+                                  : qsTr("Passwort bitte selbst eingeben. QTmux konnte die Frage dem Rechner aus dem Profil nicht zuordnen.")
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: Theme.textBright
+                            font.pixelSize: 11
+                        }
                     }
-                    UpdateButton {
-                        objectName: "loginHeldSend"
-                        Layout.maximumWidth: loginHeldRow.width
-                        text: qsTr("Startzeilen jetzt senden")
-                        singleHeight: 24
-                        wrapText: true
-                        focusPolicy: Qt.NoFocus   // die Tasten bleiben beim Terminal
-                        onClicked: paneTerm.session.sendLoginScriptNow()
+
+                    // Startzeilen warten, weil QTmux die Anmeldung nicht erkennen kann (Windows, QTMUX-254): Der Mensch schickt sie selbst.
+                    Rectangle {
+                        objectName: "loginHeld"
+                        visible: !!paneTerm.session && paneTerm.session.loginScriptHeld
+                        radius: 6
+                        color: Theme.bgElevated
+                        border.color: Theme.border
+                        border.width: 1
+                        width: parent.width
+                        height: loginHeldRow.implicitHeight + 16
+                        ColumnLayout {
+                            id: loginHeldRow
+                            x: 10; y: 8
+                            width: parent.width - 20
+                            spacing: 6
+                            Text {
+                                Layout.fillWidth: true
+                                text: qsTr("Die Startzeilen warten, bis Sie angemeldet sind. Senden Sie sie erst, wenn der Rechner Befehle annimmt.")
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: Theme.textBright
+                                font.pixelSize: 11
+                            }
+                            UpdateButton {
+                                objectName: "loginHeldSend"
+                                Layout.maximumWidth: loginHeldRow.width
+                                text: qsTr("Startzeilen jetzt senden")
+                                singleHeight: 24
+                                wrapText: true
+                                focusPolicy: Qt.NoFocus   // die Tasten bleiben beim Terminal
+                                onClicked: paneTerm.session.sendLoginScriptNow()
+                            }
+                        }
                     }
                 }
             }

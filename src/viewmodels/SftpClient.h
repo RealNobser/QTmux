@@ -27,6 +27,8 @@ class SftpClient : public QObject {
     Q_PROPERTY(QString currentPath READ currentPath NOTIFY currentPathChanged)
     Q_PROPERTY(QVariantList entries READ entries NOTIFY entriesChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    /// Die letzte Meldung ist die Warnung vor einem geänderten Hostschlüssel; die Oberfläche hebt sie hervor.
+    Q_PROPERTY(bool keyAlarm READ keyAlarm NOTIFY keyAlarmChanged)
 public:
     explicit SftpClient(QObject *parent = nullptr);
     ~SftpClient() override;
@@ -36,6 +38,7 @@ public:
     QString currentPath() const { return m_currentPath; }
     QVariantList entries() const { return m_entries; }
     QString status() const { return m_status; }
+    bool keyAlarm() const { return m_keyAlarm; }
 
     /// Baut die SFTP-Verbindung auf. `password` (optional) wird automatisch an die
     /// Passwortfrage des Ziels gesendet (leer = Key/Agent), nach denselben Regeln wie in einer SSH-Sitzung (`SshQuestion`): genau einmal, nur
@@ -60,6 +63,8 @@ public:
     /// übersprungen werden) in eine Liste von {name, size, isDir, isLink}-Maps.
     /// Gui-frei und statisch → in tst_sftp ohne Server testbar.
     static QVariantList parseListing(const QString &output);
+    /// Text aus fremder Ausgabe für eine Meldung: eine Zeile ohne Steuerzeichen, höchstens `most` Zeichen.
+    static QString foreign(const QString &text, int most);
 
     bool passwordPending() const { return m_passwordPending; }
     void setOptionsForTest(const QStringList &o) { m_options = o; }
@@ -71,6 +76,7 @@ signals:
     void currentPathChanged();
     void entriesChanged();
     void statusChanged();
+    void keyAlarmChanged();
     /// Verbindungs-/Befehlsfehler (Text für die UI).
     void error(const QString &message);
     /// Ergebnis eines Down-/Uploads.
@@ -86,6 +92,7 @@ private:
     QString keyHost() const;
     QString unknownKeyText() const;
     QString changedKeyText() const;
+    void setKeyAlarm(bool on);
     void watchForOtherQuestion();
     void dropPassword();
     void fail(const QString &message);                  // Verbindung aufgeben und sagen, warum
@@ -115,6 +122,7 @@ private:
     QString m_host;
     int m_attempt = 0;         // Antworten und Fristen eines früheren Versuchs zählen nicht
     bool m_closing = false;
+    bool m_keyAlarm = false;
     bool m_connected = false;
     bool m_busy = false;
 };

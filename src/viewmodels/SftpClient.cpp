@@ -26,6 +26,24 @@ void SftpClient::setStatus(const QString &s) {
     emit statusChanged();
 }
 
+void SftpClient::setKeyAlarm(bool on) {
+    if (on == m_keyAlarm) return;
+    m_keyAlarm = on;
+    emit keyAlarmChanged();
+}
+
+QString SftpClient::foreign(const QString &text, int most) {
+    QString s;
+    for (const QChar c : text.left(most + 1)) {
+        const auto k = c.category();   // Format: auch die Zeichen, die die Schreibrichtung umkehren
+        s += k == QChar::Other_Control || k == QChar::Other_Format || k == QChar::Separator_Line || k == QChar::Separator_Paragraph ? QChar(u' ') : c;
+    }
+    if (s.size() <= most) return s;
+    s.truncate(most - 1);
+    if (s.back().isHighSurrogate()) s.chop(1);
+    return s + QChar(0x2026);
+}
+
 QString SftpClient::remoteJoin(const QString &base, const QString &name) {
     if (name.startsWith(QLatin1Char('/'))) return name;
     QString b = base.isEmpty() ? QStringLiteral(".") : base;
@@ -35,6 +53,7 @@ QString SftpClient::remoteJoin(const QString &base, const QString &name) {
 
 void SftpClient::connectTo(const QString &host, int port, const QString &user,
                            const QString &identity, const QString &password) {
+    setKeyAlarm(false);
     if (host.isEmpty()) { emit error(tr("Kein Host angegeben.")); return; }
     if (m_pty.isRunning()) close();
     m_host = host;
@@ -144,7 +163,7 @@ void SftpClient::onLoginQuestion() {
         fail(tr("Der Rechner fragt nach einem Passwort. Im Profil steht keins, oder der Vault ist gesperrt."));
         return;
     }
-    if (m_hostKeys.changed) { fail(changedKeyText()); return; }
+    if (m_hostKeys.changed) { setKeyAlarm(true); fail(changedKeyText()); return; }
     if (m_hostKeys.unknown) { fail(unknownKeyText()); return; }
     if (m_targetState == TargetState::Known && !m_target.proxied && m_target.silentKeys) {
         fail(tr("Ihre ssh-Konfiguration nimmt neue Schlüssel an, ohne es zu melden. QTmux sendet das Passwort dann nicht. Melden Sie sich mit einem Schlüssel an."));
@@ -195,7 +214,7 @@ void SftpClient::watchForOtherQuestion() {
     });
 }
 
-QString SftpClient::keyHost() const { return m_hostKeys.host.isEmpty() ? m_host : m_hostKeys.host; }
+QString SftpClient::keyHost() const { return foreign(m_hostKeys.host.isEmpty() ? m_host : m_hostKeys.host, 100); }
 
 QString SftpClient::unknownKeyText() const {
     return tr("Der Schlüssel von „%1“ ist noch nicht bestätigt. Verbinden Sie sich zuerst einmal per SSH und vergleichen Sie ihn dort.").arg(keyHost());
@@ -256,7 +275,7 @@ void SftpClient::handlePrompt() {
         break;
     case Cmd::Cd:
         if (hasError()) {
-            emit error(tr("Verzeichniswechsel fehlgeschlagen: %1").arg(m_pendingPath));
+            emit error(tr("Verzeichniswechsel fehlgeschlagen: %1").arg(foreign(m_pendingPath, 200)));
         } else {
             m_currentPath = m_pendingPath;
             emit currentPathChanged();
@@ -291,12 +310,12 @@ void SftpClient::onFinished(int) {
     if (m_closing) { m_closing = false; return; }   // selbst beendet, der Grund steht schon da
     if (!wasConnected) {
         // Vor dem ersten Prompt beendet → Authentifizierung/Verbindung scheiterte.
-        if (m_hostKeys.changed) { emit error(changedKeyText()); return; }
+        if (m_hostKeys.changed) { setKeyAlarm(true); emit error(changedKeyText()); return; }
         if (m_hostKeys.unknown) { emit error(unknownKeyText()); return; }
         QString detail = QString::fromUtf8(m_buf).trimmed();
         const int nl = detail.lastIndexOf(QLatin1Char('\n'));
         if (nl >= 0) detail = detail.mid(nl + 1).trimmed();
-        emit error(detail.isEmpty() ? tr("Verbindung fehlgeschlagen.") : detail);
+        emit error(detail.isEmpty() ? tr("Verbindung fehlgeschlagen.") : foreign(detail, 300));
     } else {
         setStatus(tr("Verbindung geschlossen."));
     }

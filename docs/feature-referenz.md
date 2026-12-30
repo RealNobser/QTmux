@@ -3048,7 +3048,10 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   endet jeder andere Fall mit einem Satz im Dialog, eine unbekannte Frage nach einer Sekunde. Unbekannte
   Hostschlüssel nimmt der SFTP-Browser nicht selbst an: Es gilt die Konfiguration des Menschen, mit derselben `known_hosts` wie in der SSH-Sitzung. Das
   Passwort geht nur an einen Schlüssel, der vor der Verbindung bekannt war, auch bei `StrictHostKeyChecking no` oder `accept-new` (`hostKeys`,
-  gelesen aus den Meldungen von ssh, darum `LogLevel=INFO`). Tests `test_loginscript`, `test_sftplogin`, `test_loginheld`.
+  gelesen aus den Meldungen von ssh, darum `LogLevel=INFO`). Der Satz steht umbrochen in einem Kasten über den Knöpfen (`sftpNote`), die
+  Warnung vor einem geänderten Schlüssel rot (`keyAlarm`); den Platz gibt die Dateiliste her, damit kein Knopf wandert. Im Statusfeld stehen nur kurze Zustände.
+  Text aus fremder Ausgabe geht vorher durch `SftpClient::foreign` (eine Zeile, ohne Steuerzeichen, begrenzt). Im niedrigen Fenster rollen der Profil-Dialog und im winzigen
+  Pane die Hinweise zur Anmeldung. Tests `test_loginscript`, `test_sftplogin`, `test_loginheld`.
 - Profile: `ConnectionProfileRegistry` (QSettings, Upsert über Name); Registry kennt
   keine Sessions — Starten macht QML (`window.connectProfile`).
 - Hotkeys: `HotkeyRegistry` (Gui-frei, nur Overrides persistiert, Multi-Chord);

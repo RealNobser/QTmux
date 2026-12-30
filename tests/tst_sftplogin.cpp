@@ -109,6 +109,43 @@ private slots:
         QCOMPARE(before, read);
         QVERIFY(!errors.join(u' ').contains(QStringLiteral("tresor")) && !c.status().contains(QStringLiteral("tresor")));
     }
+    // Die Warnung vor einem geänderten Schlüssel ist als solche zu erkennen, bis zum nächsten Versuch.
+    void theKeyAlarm()
+    {
+        const QString changed = QStringLiteral("echo '@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @'; ");
+        script(QStringLiteral("ssh"), QStringLiteral("printf 'user me\\nhostname 10.0.0.1\\n'"));
+        SftpClient c;
+        QStringList errors;
+        QList<bool> alarm;
+        connect(&c, &SftpClient::error, this, [&](const QString &m) { errors << m; alarm << c.keyAlarm(); });
+        const auto attempt = [&](const QString &sftp) {
+            script(QStringLiteral("sftp"), sftp);
+            const auto n = errors.size();
+            c.connectTo(QStringLiteral("web"), 22, QString(), QString(), QStringLiteral("tresor"));
+            QTRY_COMPARE(errors.size(), n + 1);
+        };
+        attempt(changed + QStringLiteral("exit 255"));
+        attempt(QStringLiteral("echo 'Connection refused'; exit 255"));
+        attempt(changed + ask(QStringLiteral("me@10.0.0.1's password: ")));
+        QCOMPARE(alarm, (QList<bool>{true, false, true}));
+        QCOMPARE(got(), QByteArray());
+    }
+    // Was der andere Rechner schreibt, steht in der Meldung als eine kurze Zeile ohne Steuerzeichen.
+    void foreignText()
+    {
+        QCOMPARE(SftpClient::foreign(QStringLiteral("a\x1b[31mb\u202Ec\u2028d"), 100), QStringLiteral("a [31mb c d"));
+        QCOMPARE(SftpClient::foreign(QString(300, u'x'), 300), QString(300, u'x'));
+        QCOMPARE(SftpClient::foreign(QString(301, u'x'), 300), QString(299, u'x') + QChar(0x2026));
+        QCOMPARE(SftpClient::foreign(QStringLiteral("a\U0001F600\U0001F600"), 3), QStringLiteral("a") + QChar(0x2026));
+        script(QStringLiteral("sftp"), QStringLiteral("printf '\\033[31m<b>'; head -c 5000 /dev/zero | tr '\\0' 'x'; echo; exit 255"));
+        SftpClient c;
+        QStringList errors;
+        connect(&c, &SftpClient::error, this, [&](const QString &m) { errors << m; });
+        c.connectTo(QStringLiteral("web"), 22, QString(), QString(), QString());
+        QTRY_COMPARE(errors.size(), 1);
+        QCOMPARE(errors.first().size(), 300);
+        QVERIFY2(errors.first().contains(QStringLiteral("[31m<b>x")) && !errors.first().contains(QChar(0x1b)), qPrintable(errors.first()));
+    }
     // Nach der Anmeldung bekommt eine Ausgabe, die wie die Frage aussieht, nichts.
     void nothingAfterTheLogin()
     {
