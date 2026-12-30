@@ -1,4 +1,5 @@
 #include "SftpClient.h"
+#include "SshBackend.h"
 
 #include <QFileInfo>
 #include <QUrl>
@@ -36,20 +37,39 @@ void SftpClient::connectTo(const QString &host, int port, const QString &user,
                            const QString &identity, const QString &password) {
     if (host.isEmpty()) { emit error(tr("Kein Host angegeben.")); return; }
     if (m_pty.isRunning()) close();
+    m_host = host;
 
-    m_password = password;
+    dropPassword();
     // Passwort nur „pending", wenn kein Schlüssel angegeben ist (sonst Key/Agent-Auth).
     m_passwordPending = !password.isEmpty() && identity.isEmpty();
+    if (m_passwordPending) m_password = password;
+    m_passwordSent = false;
+    m_closing = false;
+    m_targetState = TargetState::NotAsked;
+    m_hostKeys = {};
+    const int attempt = ++m_attempt;
+    SshBackend ssh;
+    ssh.setHost(host);
+    ssh.setPort(port);
+    ssh.setUser(user);
+    ssh.setIdentityFile(identity);
+    ssh.setOptionsForTest(m_options);
+    // Mit denselben Angaben, mit denen sftp ssh ruft: Die Konfiguration kann nach der Art der Sitzung unterscheiden (`Match sessiontype`).
+    m_targetArgs = QStringList{QStringLiteral("-oPermitLocalCommand=no"), QStringLiteral("-oClearAllForwardings=yes"), QStringLiteral("-s")}
+                   + ssh.targetArguments() + QStringList{QStringLiteral("sftp")};
     m_connected = false;
     m_entries.clear();
     emit entriesChanged();
 
-    QStringList args;
+    QStringList args = m_options;
+#ifndef Q_OS_WIN
+    args << QStringLiteral("-S") << QStringLiteral("ssh");   // dasselbe ssh, das nach dem Ziel gefragt wird
+#endif
     if (port > 0 && port != 22) args << QStringLiteral("-P") << QString::number(port);
     if (!identity.isEmpty()) args << QStringLiteral("-i") << identity;
-    // Nicht-interaktiv: Host-Key bei Erstkontakt automatisch akzeptieren (TOFU) —
-    // ein interaktiver yes/no-Prompt würde den Browser sonst hängen lassen.
-    args << QStringLiteral("-o") << QStringLiteral("StrictHostKeyChecking=accept-new");
+    // Ob ssh einen unbekannten Hostschlüssel annimmt, entscheidet die Konfiguration des Menschen, wie in einer SSH-Sitzung. Was ssh dazu
+    // meldet, braucht QTmux in jedem Fall: Das Passwort geht nur an einen Schlüssel, der schon vorher bekannt war.
+    args << QStringLiteral("-o") << QStringLiteral("LogLevel=INFO");
     args << (user.isEmpty() ? host : user + QLatin1Char('@') + host);
 
     m_cmd = Cmd::Connect;
@@ -62,8 +82,8 @@ void SftpClient::connectTo(const QString &host, int port, const QString &user,
         return;
     }
     // Sicherheitsnetz gegen hängende Verbindungen.
-    QTimer::singleShot(25000, this, [this]() {
-        if (!m_connected && m_pty.isRunning()) {
+    QTimer::singleShot(25000, this, [this, attempt]() {
+        if (attempt == m_attempt && !m_connected && m_pty.isRunning()) {
             close();
             emit error(tr("Zeitüberschreitung beim Verbindungsaufbau."));
         }
@@ -79,18 +99,100 @@ void SftpClient::startCommand(Cmd c, const QByteArray &line) {
 
 void SftpClient::onData(const QByteArray &data) {
     m_buf.append(data);
+    if (m_cmd == Cmd::Connect) {   // vor dem Kappen, und einmal gemeldet bleibt gemeldet
+        const auto k = sshquestion::hostKeys(m_buf);
+        m_hostKeys.unknown |= k.unknown;
+        m_hostKeys.changed |= k.changed;
+        if (!k.host.isEmpty()) m_hostKeys.host = k.host;
+    }
     if (m_buf.size() > 1 << 20) m_buf = m_buf.right(1 << 20);   // Wildwuchs kappen
 
-    // Passwortabfrage automatisch beantworten (einmalig).
-    if (m_passwordPending && m_buf.toLower().contains("password:")) {
-        m_passwordPending = false;
-        m_pty.write(m_password.toUtf8() + '\n');
-        m_password.clear();
-        m_buf.clear();
-        return;
+    if (m_cmd == Cmd::Connect) {
+        if (terminalMode() == Pty::Mode::Unknown) { m_password.fill(QChar(0)); m_password.clear(); }   // wird dort nie gesendet
+        onLoginQuestion();
     }
     // Ein Befehl gilt als fertig, sobald der nächste sftp>-Prompt erscheint.
     if (m_buf.contains("sftp> ")) handlePrompt();
+}
+
+void SftpClient::onLoginQuestion() {
+    const auto question = sshquestion::openQuestion(m_buf.right(512));
+    if (!question) {
+        // Eintippen kann hier niemand: sagen, was hilft, statt bis zur Frist zu warten.
+        const auto other = sshquestion::openOther(m_buf.right(512));
+        if (other == sshquestion::Other::HostKey)
+            fail(unknownKeyText());
+        else if (other == sshquestion::Other::Passphrase)
+            fail(tr("Ihr Schlüssel ist mit einer Passphrase geschützt. Laden Sie ihn zuerst in den ssh-agent."));
+        return;
+    }
+    // ssh verbirgt die Eingabe, wenn es nach einem Passwort fragt.
+    const Pty::Mode mode = terminalMode();
+    if (mode == Pty::Mode::Raw || (mode == Pty::Mode::Line && !m_pty.hidesInput())) return;
+    if (mode == Pty::Mode::Unknown) {
+        fail(tr("Der Rechner fragt nach einem Passwort. Unter Windows trägt QTmux es nicht ein. Melden Sie sich mit einem Schlüssel an."));
+        return;
+    }
+    if (m_passwordSent) { fail(tr("Der Rechner hat das Passwort abgelehnt.")); return; }
+    if (!m_passwordPending) {
+        fail(tr("Der Rechner fragt nach einem Passwort. Im Profil steht keins, oder der Vault ist gesperrt."));
+        return;
+    }
+    if (m_hostKeys.changed) { fail(changedKeyText()); return; }
+    if (m_hostKeys.unknown) { fail(unknownKeyText()); return; }
+    switch (m_targetState) {
+    case TargetState::NotAsked:
+        m_targetState = TargetState::Asking;
+        sshquestion::resolve(this, m_targetArgs, [this, attempt = m_attempt](std::optional<sshquestion::Target> t) {
+            if (attempt != m_attempt || m_cmd != Cmd::Connect) return;
+            m_targetState = t ? TargetState::Known : TargetState::Unknown;
+            if (t) m_target = *t;
+            onLoginQuestion();   // steht die Frage noch da?
+        });
+        return;
+    case TargetState::Asking:
+        return;
+    case TargetState::Known:
+        if (m_target.proxied) {
+            fail(tr("Die Verbindung läuft über einen Zwischenrechner, dort trägt QTmux kein Passwort ein. Melden Sie sich mit einem Schlüssel an."));
+            return;
+        }
+        if (sshquestion::meansTarget(*question, m_target)) break;
+        [[fallthrough]];
+    case TargetState::Unknown:
+        fail(tr("QTmux konnte nicht feststellen, ob die Frage vom richtigen Rechner kommt. Das Passwort wurde nicht gesendet."));
+        return;
+    }
+    // Genau einmal (kein zweiter Versuch von selbst, kein Lockout).
+    QByteArray pw = m_password.toUtf8() + '\n';
+    dropPassword();
+    m_passwordSent = true;
+    m_buf.clear();
+    m_pty.write(pw);
+    pw.fill(0);
+}
+
+Pty::Mode SftpClient::terminalMode() const { return m_modeForTest ? *m_modeForTest : m_pty.mode(); }
+
+QString SftpClient::keyHost() const { return m_hostKeys.host.isEmpty() ? m_host : m_hostKeys.host; }
+
+QString SftpClient::unknownKeyText() const {
+    return tr("Der Schlüssel von „%1“ ist noch nicht bestätigt. Verbinden Sie sich zuerst einmal per SSH und vergleichen Sie ihn dort.").arg(keyHost());
+}
+
+QString SftpClient::changedKeyText() const {
+    return tr("Warnung: „%1“ meldet sich mit einem anderen Schlüssel als bisher. Vielleicht wurde der Rechner neu eingerichtet, vielleicht lenkt jemand die Verbindung um. Fragen Sie nach, wer ihn betreut, bevor Sie etwas ändern.").arg(keyHost());
+}
+
+void SftpClient::dropPassword() {
+    m_passwordPending = false;
+    m_password.fill(QChar(0));
+    m_password.clear();
+}
+
+void SftpClient::fail(const QString &message) {
+    close();
+    emit error(message);
 }
 
 void SftpClient::handlePrompt() {
@@ -106,6 +208,7 @@ void SftpClient::handlePrompt() {
 
     switch (m_cmd) {
     case Cmd::Connect:
+        dropPassword();   // angemeldet, gebraucht oder nicht
         m_connected = true;
         emit connectedChanged();
         setStatus(tr("Verbunden."));
@@ -160,12 +263,15 @@ void SftpClient::handlePrompt() {
 void SftpClient::onFinished(int) {
     const bool wasConnected = m_connected;
     m_connected = false;
-    m_passwordPending = false;
+    dropPassword();
     m_cmd = Cmd::None;
     setBusy(false);
     emit connectedChanged();
+    if (m_closing) { m_closing = false; return; }   // selbst beendet, der Grund steht schon da
     if (!wasConnected) {
         // Vor dem ersten Prompt beendet → Authentifizierung/Verbindung scheiterte.
+        if (m_hostKeys.changed) { emit error(changedKeyText()); return; }
+        if (m_hostKeys.unknown) { emit error(unknownKeyText()); return; }
         QString detail = QString::fromUtf8(m_buf).trimmed();
         const int nl = detail.lastIndexOf(QLatin1Char('\n'));
         if (nl >= 0) detail = detail.mid(nl + 1).trimmed();
@@ -224,11 +330,12 @@ void SftpClient::upload(const QString &localPath) {
 
 void SftpClient::close() {
     if (m_pty.isRunning()) {
-        m_pty.write("bye\n");   // höflich beenden …
+        if (m_connected) m_pty.write("bye\n");   // höflich beenden, aber nie als Antwort auf eine Frage …
+        m_closing = true;
         m_pty.terminate();      // … und sicher aufräumen
     }
     m_cmd = Cmd::None;
-    m_passwordPending = false;
+    dropPassword();
     if (m_connected) { m_connected = false; emit connectedChanged(); }
     setBusy(false);
 }

@@ -554,6 +554,12 @@ target_include_directories(test_sftp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/
 target_link_libraries(test_sftp PRIVATE qtmux_core Qt6::Test Qt6::Qml)
 add_test(NAME test_sftp COMMAND test_sftp)
 
+qt_add_executable(test_sftplogin tst_sftplogin.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SftpClient.cpp)
+target_include_directories(test_sftplogin PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
+target_link_libraries(test_sftplogin PRIVATE qtmux_core Qt6::Test Qt6::Qml)
+add_test(NAME test_sftplogin COMMAND test_sftplogin)
+
 # Plugin-System (QTMUX-8): lädt das echte Echo-Demo-Plugin aus <build>/plugins —
 # der Pfad kommt per Test-Env QTMUX_PLUGIN_DIR, das Plugin muss vorher gebaut sein.
 qt_add_executable(test_plugins tst_plugins.cpp)

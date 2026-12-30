@@ -1,0 +1,160 @@
+#include <QtTest>
+
+#include "SftpClient.h"
+
+using namespace qtmux;
+
+// Das Passwort aus dem Tresor im SFTP-Browser (QTMUX-254): genau einmal, nur an die Frage des Ziels; sonst endet der Versuch mit einem Satz.
+// `ssh` (für `-G`) und `sftp` sind Skripte im Testordner, sie verbinden sich mit nichts. Was sie lesen, steht in der Datei `got`.
+class TestSftpLogin : public QObject {
+    Q_OBJECT
+    QTemporaryDir m_dir;
+
+    void script(const QString &name, const QString &body)
+    {
+        QFile f(m_dir.filePath(name));
+        QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        f.write("#!/bin/sh\n" + body.toUtf8() + '\n');
+        f.close();
+        QVERIFY(f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+    }
+    QByteArray got() const
+    {
+        QFile f(m_dir.filePath(QStringLiteral("got")));
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    }
+    QString ask(const QString &question) const
+    {
+        return QStringLiteral("stty -echo; printf \"%1\"; read a; stty echo; echo; echo \"<$a>\" >> '%2'\n").arg(question, m_dir.filePath(QStringLiteral("got")));
+    }
+    // Nach der Anmeldung: Prompt, Befehle beantworten und mitschreiben.
+    QString browser(const QString &pwd = QStringLiteral("/home/me")) const
+    {
+        return QStringLiteral("while printf 'sftp> '; read c; do echo \"[$c]\" >> '%1'; case \"$c\" in pwd) echo 'Remote working directory: %2';; esac; done\n")
+            .arg(m_dir.filePath(QStringLiteral("got")), pwd);
+    }
+
+private slots:
+    void initTestCase()
+    {
+#ifndef Q_OS_UNIX
+        QSKIP("sftp ist hier ein Shell-Skript.");
+#endif
+        QVERIFY(m_dir.isValid());
+        qputenv("PATH", QFile::encodeName(m_dir.path()) + ':' + qgetenv("PATH"));
+    }
+    void init() { QFile::remove(m_dir.filePath(QStringLiteral("got"))); }
+
+    void theLogin_data()
+    {
+        QTest::addColumn<QString>("config");
+        QTest::addColumn<QString>("login");
+        QTest::addColumn<QByteArray>("read");      // was vor dem Prompt gelesen wurde
+        QTest::addColumn<QString>("error");        // Teil des Satzes; leer: verbunden
+        const QString me = QStringLiteral("user me\\nhostname 10.0.0.1\\n"), target = ask(QStringLiteral("me@10.0.0.1's password: "));
+        const QByteArray once = "<tresor>\n";
+        QTest::newRow("Passwort") << me << target << once << QString();
+        QTest::newRow("Schlüssel") << me << QString() << QByteArray() << QString();
+        QTest::newRow("Banner") << me << QStringLiteral("printf \"me@10.0.0.1's password: \"; sleep 0.4; echo\n") + target << once << QString();
+        QTest::newRow("falsches Passwort") << me << target + QStringLiteral("echo 'Permission denied, please try again.'\n") + target << once << "abgelehnt";
+        QTest::newRow("Zwischenrechner") << me + QStringLiteral("proxyjump gate\\n") << ask(QStringLiteral("me@gate's password: ")) + target << QByteArray() << "Zwischenrechner";
+        QTest::newRow("ProxyCommand") << me + QStringLiteral("proxycommand nc x 22\\n") << target << QByteArray() << "Zwischenrechner";
+        // Die Konfiguration schickt nur sftp über einen Zwischenrechner (`Match sessiontype subsystem`).
+        QTest::newRow("Zwischenrechner nur für sftp") << me + QStringLiteral("'; case \"$* \" in *' -s '*' sftp ') printf 'proxyjump gate\\n';; esac; printf '")
+            << ask(QStringLiteral("(me@gate) x\nme@10.0.0.1's password: ")) << QByteArray() << "Zwischenrechner";
+        QTest::newRow("unbekannter Schlüssel") << me << QStringLiteral("echo \"The authenticity of host 'gate (10.0.0.9)' can't be established.\"; printf 'Are you sure you want to continue connecting (yes/no/[fingerprint])? '; read a; echo \"<$a>\" >> '%1'\n").arg(m_dir.filePath(QStringLiteral("got")))
+            << QByteArray() << "„gate“";
+        const QString added = QStringLiteral("echo \"Warning: Permanently added 'web' (ED25519) to the list of known hosts.\"\n");
+        QTest::newRow("neu, von der Konfiguration angenommen") << me << added + target << QByteArray() << "„web“";
+        QTest::newRow("neu, danach langes Banner") << me << added + QStringLiteral("head -c 1200000 /dev/zero | tr '\\0' 'x'; echo\n") + target << QByteArray() << "per SSH";
+        QTest::newRow("neu, nicht speicherbar") << me << QStringLiteral("echo 'Failed to add the host to the list of known hosts (/k).'\n") + target << QByteArray() << "per SSH";
+        QTest::newRow("neu, Anmeldung mit Schlüssel") << me << added << QByteArray() << QString();
+        QTest::newRow("bekannt, neue Adresse") << me << QStringLiteral("echo \"Warning: Permanently added the ED25519 host key for IP address '10.0.0.1' to the list of known hosts.\"\n") + target << once << QString();
+        QTest::newRow("neu, streng") << me << QStringLiteral("echo 'No ED25519 host key is known for web and you have requested strict checking.'; echo 'Host key verification failed.'; exit 255\n") << QByteArray() << "„web“";
+        QTest::newRow("geändert") << me << QStringLiteral("echo '@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @'; echo 'Host key verification failed.'; exit 255\n") << QByteArray() << "Warnung: „web“";
+        QTest::newRow("Passphrase") << me << ask(QStringLiteral("Enter passphrase for key '/k/id': ")) << QByteArray() << "ssh-agent";
+        QTest::newRow("anderer Rechner") << me << ask(QStringLiteral("me@10.0.0.2's password: ")) << QByteArray() << "nicht gesendet";
+        QTest::newRow("Konfiguration nicht lesbar") << QString() << target << QByteArray() << "nicht gesendet";
+    }
+    void theLogin()
+    {
+        QFETCH(QString, config);
+        QFETCH(QString, login);
+        QFETCH(QByteArray, read);
+        QFETCH(QString, error);
+        script(QStringLiteral("ssh"), QStringLiteral("printf '%1'").arg(config));
+        script(QStringLiteral("sftp"), login + browser());
+        SftpClient c;
+        QStringList errors;
+        connect(&c, &SftpClient::error, this, [&](const QString &m) { errors << m; });
+        c.connectTo(QStringLiteral("web"), 22, QString(), QString(), QStringLiteral("tresor"));
+        if (error.isEmpty()) {
+            QTRY_COMPARE(c.currentPath(), QStringLiteral("/home/me"));
+            QTRY_VERIFY(!c.isBusy());
+            QCOMPARE(errors, QStringList());
+        } else {
+            QTRY_COMPARE(errors.size(), 1);
+            QVERIFY2(errors.first().contains(error), qPrintable(errors.first()));
+            QTest::qWait(500);
+            QCOMPARE(errors.size(), 1);   // ein Grund, nicht noch einer vom Ende des Programms
+            QVERIFY(!c.isConnected() && !c.isBusy());
+        }
+        QVERIFY(!c.passwordPending());
+        QByteArray before = got();
+        if (const auto i = before.indexOf('['); i >= 0) before.truncate(i);
+        QCOMPARE(before, read);
+        QVERIFY(!errors.join(u' ').contains(QStringLiteral("tresor")) && !c.status().contains(QStringLiteral("tresor")));
+    }
+    // Nach der Anmeldung bekommt eine Ausgabe, die wie die Frage aussieht, nichts.
+    void nothingAfterTheLogin()
+    {
+        script(QStringLiteral("ssh"), QStringLiteral("printf 'user me\\nhostname 10.0.0.1\\n'"));
+        script(QStringLiteral("sftp"), QStringLiteral("printf 'sftp> '; read c; ") + ask(QStringLiteral("me@10.0.0.1's password: ")));
+        SftpClient c;
+        c.connectTo(QStringLiteral("web"), 22, QString(), QString(), QStringLiteral("tresor"));
+        QTRY_VERIFY(c.isConnected());
+        QVERIFY(!c.passwordPending());
+        QTest::qWait(800);
+        QCOMPARE(got(), QByteArray());
+    }
+    void withoutAPassword()
+    {
+        script(QStringLiteral("sftp"), ask(QStringLiteral("me@10.0.0.1's password: ")));
+        SftpClient c;
+        QSignalSpy errors(&c, &SftpClient::error);
+        c.connectTo(QStringLiteral("web"), 22, QString(), QString(), QString());
+        QTRY_COMPARE(errors.size(), 1);
+        QVERIFY(errors.first().first().toString().contains(QStringLiteral("Im Profil steht keins")));
+        QCOMPARE(got(), QByteArray());
+    }
+    void neverWhenUnreadable()
+    {
+        script(QStringLiteral("ssh"), QStringLiteral("printf 'user me\\nhostname 10.0.0.1\\n'"));
+        script(QStringLiteral("sftp"), ask(QStringLiteral("me@10.0.0.1's password: ")));
+        SftpClient c;
+        c.setTerminalModeForTest(Pty::Mode::Unknown);
+        QSignalSpy errors(&c, &SftpClient::error);
+        c.connectTo(QStringLiteral("web"), 22, QString(), QString(), QStringLiteral("tresor"));
+        QTRY_COMPARE(errors.size(), 1);
+        QVERIFY(errors.first().first().toString().contains(QStringLiteral("Windows")));
+        QCOMPARE(got(), QByteArray());
+    }
+    // Ein neuer Versuch, während der alte noch fragt: Die Antwort für den alten zählt nicht.
+    void aNewAttempt()
+    {
+        script(QStringLiteral("ssh"), QStringLiteral("sleep 0.6; printf 'user me\\nhostname 10.0.0.1\\n'"));
+        script(QStringLiteral("sftp"), ask(QStringLiteral("me@10.0.0.1's password: ")) + browser());
+        SftpClient c;
+        c.connectTo(QStringLiteral("web"), 22, QString(), QString(), QStringLiteral("eins"));
+        QTest::qWait(300);
+        c.close();
+        QTest::qWait(100);
+        c.connectTo(QStringLiteral("web"), 22, QString(), QString(), QStringLiteral("zwei"));
+        QTRY_VERIFY(c.isConnected());
+        QTRY_VERIFY(!c.isBusy());
+        QVERIFY(got().startsWith("<zwei>\n") && !got().contains("eins"));
+    }
+};
+
+QTEST_GUILESS_MAIN(TestSftpLogin)
+#include "tst_sftplogin.moc"

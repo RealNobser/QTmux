@@ -57,8 +57,9 @@ Double-click opens a folder, ↑ goes up one level. **Download** saves the selec
 The rules above also apply to the password here. You can't type it in the SFTP browser: on Windows and
 through a jump host, you therefore need to log in with a key.
 
-> When you connect to a computer for the very first time, the SFTP browser accepts its key without asking.
-> If you want to compare it, connect once by SSH first.
+> Confirm a computer you have never visited first: connect once by SSH and compare the key there. After that,
+> the SFTP browser opens it too. If it reports a different key than before, ask whoever looks after the computer
+> before you change anything.
 
 ## The Secrets Vault
 

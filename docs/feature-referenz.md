@@ -3020,7 +3020,7 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
 
 ### Verbindungen, Vault, Profile
 - **SSH/SFTP über System-Clients im PTY** (Auth/known_hosts „funktionieren einfach";
-  SFTP: interaktives `sftp` bis zum `sftp> `-Prompt getrieben, TOFU `accept-new`).
+  SFTP: interaktives `sftp` bis zum `sftp> `-Prompt getrieben).
 - **SecretsVault:** Pure-Qt-Krypto (PBKDF2-HMAC-SHA512, 210k Iterationen; HMAC-SHA256-
   CTR-Keystream, Encrypt-then-MAC) — bewusste dependency-free-Abwägung, kein AES.
   **Vault-Verwaltung ist NIE über MCP exponiert** (Sicherheitsgrenze); Profile speichern
@@ -3043,7 +3043,10 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   fragt; Hinweis am Pane über `passwordByHand`), bei `ssh -G` ohne Ergebnis und bei Fragen mit anderem Wortlaut (`LDAP Password:`). ⚠️ `ssh -G` führt `Match exec` aus der
   Konfiguration ein weiteres Mal aus. **Windows** (Betrieb nicht lesbar): Dort trägt QTmux das
   Passwort nicht ein, der Mensch tippt es (Hinweis am Pane und im Profil). **SFTP** (`SftpClient::onLoginQuestion`) folgt denselben Regeln; dort kann niemand tippen, darum
-  endet jeder andere Fall sofort mit einem Satz im Dialog statt nach 25 s. Tests `test_loginscript`, `test_sftplogin`, `test_loginheld`.
+  endet jeder andere Fall sofort mit einem Satz im Dialog statt nach 25 s. Unbekannte
+  Hostschlüssel nimmt der SFTP-Browser nicht selbst an: Es gilt die Konfiguration des Menschen, mit derselben `known_hosts` wie in der SSH-Sitzung. Das
+  Passwort geht nur an einen Schlüssel, der vor der Verbindung bekannt war, auch bei `StrictHostKeyChecking no` oder `accept-new` (`hostKeys`,
+  gelesen aus den Meldungen von ssh, darum `LogLevel=INFO`). Tests `test_loginscript`, `test_sftplogin`, `test_loginheld`.
 - Profile: `ConnectionProfileRegistry` (QSettings, Upsert über Name); Registry kennt
   keine Sessions — Starten macht QML (`window.connectProfile`).
 - Hotkeys: `HotkeyRegistry` (Gui-frei, nur Overrides persistiert, Multi-Chord);

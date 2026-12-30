@@ -26,16 +26,43 @@ QByteArray plain(const QByteArray &raw)
     }
     return out.left(text);
 }
+QString openLine(const QByteArray &raw)
+{
+    const QByteArray tail = plain(raw);
+    return QString::fromUtf8(tail.mid(qMax(tail.lastIndexOf('\n'), tail.lastIndexOf('\r')) + 1));
+}
 }  // namespace
+
+HostKeys hostKeys(const QByteArray &output)
+{
+    HostKeys k;
+    // „Permanently added the … host key for IP address“ meint einen bekannten Schlüssel, darum das Anführungszeichen.
+    k.unknown = output.contains("Permanently added '") || output.contains("Failed to add the host to the list of known hosts")
+                || output.contains(" host key is known for ");
+    k.changed = output.contains("REMOTE HOST IDENTIFICATION HAS CHANGED");
+    // Über einen Zwischenrechner kann es dessen Schlüssel sein, darum der Name aus der Meldung und nicht der aus dem Profil.
+    static const QRegularExpression name(QStringLiteral("The authenticity of host '([^' ]+)|Permanently added '([^']+)'|host key is known for (\\S+) and|Host key for (\\S+) has changed"));
+    for (auto it = name.globalMatch(QString::fromUtf8(output)); it.hasNext();) {
+        const auto m = it.next();
+        k.host = m.captured(m.lastCapturedIndex());
+    }
+    return k;
+}
+
+Other openOther(const QByteArray &raw)
+{
+    static const QRegularExpression hostKey(QStringLiteral("\\(yes/no(?:/\\[fingerprint\\])?\\)\\? ?$"));
+    static const QRegularExpression passphrase(QStringLiteral("^Enter passphrase for .+: ?$"));
+    const QString line = openLine(raw);
+    return hostKey.match(line).hasMatch() ? Other::HostKey : passphrase.match(line).hasMatch() ? Other::Passphrase : Other::None;
+}
 
 std::optional<Password> openQuestion(const QByteArray &raw)
 {
-    const QByteArray tail = plain(raw);
-    const QByteArray line = tail.mid(qMax(tail.lastIndexOf('\n'), tail.lastIndexOf('\r')) + 1);
     // OpenSSH: „user@host's password: “ und, wenn der Server die Frage stellt, „(user@host) Password: “ (ältere ohne die Klammer).
     static const QRegularExpression own(QStringLiteral("^(.+)@([^@]+)'s password: ?$"));
     static const QRegularExpression asked(QStringLiteral("^(?:\\((.+)@([^@()]+)\\) )?password: ?$"), QRegularExpression::CaseInsensitiveOption);
-    const QString text = QString::fromUtf8(line);
+    const QString text = openLine(raw);
     for (const QRegularExpression &re : {own, asked})
         if (const auto m = re.match(text); m.hasMatch()) return Password{m.captured(1), m.captured(2)};
     return std::nullopt;

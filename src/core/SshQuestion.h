@@ -18,6 +18,18 @@ struct Password {
 /// Die Passwortfrage am Ende der Ausgabe (Steuerfolgen darum herum, wie ConPTY sie schickt, zählen nicht). Nur die letzte, offene Zeile zählt: Was im Banner steht, ist keine Frage.
 std::optional<Password> openQuestion(const QByteArray &tail);
 
+/// Andere Fragen vor der Anmeldung, auf die im SFTP-Browser niemand antworten kann.
+enum class Other { None, HostKey, Passphrase };
+Other openOther(const QByteArray &tail);
+
+/// Was ssh über die Hostschlüssel gemeldet hat (braucht mindestens `LogLevel=INFO`).
+struct HostKeys {
+    bool unknown = false;   // war vor der Verbindung nicht bekannt, gleich ob ssh ihn angenommen hat
+    bool changed = false;   // anderer Schlüssel als der gespeicherte
+    QString host;           // wessen Schlüssel, wie ssh den Rechner nennt; leer, wenn noch nicht gemeldet
+};
+HostKeys hostKeys(const QByteArray &output);
+
 /// Was `ssh -G` über das Ziel sagt.
 struct Target {
     QString user, hostName, keyAlias;

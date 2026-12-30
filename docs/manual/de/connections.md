@@ -60,8 +60,9 @@ geht immer um einzelne Dateien, nicht um ganze Ordner.
 Für das Passwort gilt dasselbe wie oben. Eintippen lässt es sich im SFTP-Browser nicht: Unter Windows und
 über einen Zwischenrechner brauchen Sie darum eine Anmeldung mit Schlüssel.
 
-> Bei einem Rechner, den Sie noch nie besucht haben, übernimmt der SFTP-Browser dessen Schlüssel ohne
-> Rückfrage. Wollen Sie ihn vergleichen, verbinden Sie sich zuerst einmal per SSH.
+> Einen Rechner, den Sie noch nie besucht haben, bestätigen Sie zuerst: Verbinden Sie sich einmal per SSH und
+> vergleichen Sie dort den Schlüssel. Danach öffnet ihn auch der SFTP-Browser. Meldet er einen anderen Schlüssel
+> als bisher, fragen Sie nach, wer den Rechner betreut, bevor Sie etwas ändern.
 
 ## Der Secrets-Vault
 

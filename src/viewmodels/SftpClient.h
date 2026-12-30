@@ -6,6 +6,7 @@
 #include <qqmlintegration.h>
 
 #include "Pty.h"
+#include "SshQuestion.h"
 
 namespace qtmux {
 
@@ -37,7 +38,8 @@ public:
     QString status() const { return m_status; }
 
     /// Baut die SFTP-Verbindung auf. `password` (optional) wird automatisch an die
-    /// Passwortabfrage gesendet (leer = Key/Agent). Bei Erfolg folgt eine Auflistung
+    /// Passwortfrage des Ziels gesendet (leer = Key/Agent), nach denselben Regeln wie in einer SSH-Sitzung (`SshQuestion`): genau einmal, nur
+    /// während der Anmeldung, nie über einen Zwischenrechner, nie unter Windows. Eintippen kann es hier niemand, darum endet jeder andere Fall mit einem Satz. Bei Erfolg folgt eine Auflistung
     /// des Heimatverzeichnisses.
     Q_INVOKABLE void connectTo(const QString &host, int port, const QString &user,
                                const QString &identity, const QString &password);
@@ -59,6 +61,10 @@ public:
     /// Gui-frei und statisch → in tst_sftp ohne Server testbar.
     static QVariantList parseListing(const QString &output);
 
+    bool passwordPending() const { return m_passwordPending; }
+    void setOptionsForTest(const QStringList &o) { m_options = o; }
+    void setTerminalModeForTest(Pty::Mode m) { m_modeForTest = m; }
+
 signals:
     void connectedChanged();
     void busyChanged();
@@ -75,6 +81,13 @@ private:
 
     void onData(const QByteArray &data);
     void onFinished(int exitCode);
+    void onLoginQuestion();                             // fragt ssh nach einem Passwort?
+    Pty::Mode terminalMode() const;
+    QString keyHost() const;
+    QString unknownKeyText() const;
+    QString changedKeyText() const;
+    void dropPassword();
+    void fail(const QString &message);                  // Verbindung aufgeben und sagen, warum
     void startCommand(Cmd c, const QByteArray &line);   // Befehl senden (leer = nur warten)
     void handlePrompt();                                // sftp>-Prompt erreicht → auswerten
     void setBusy(bool b);
@@ -90,6 +103,17 @@ private:
     QString m_status;
     QString m_password;
     bool m_passwordPending = false;
+    bool m_passwordSent = false;
+    enum class TargetState { NotAsked, Asking, Known, Unknown };
+    TargetState m_targetState = TargetState::NotAsked;
+    sshquestion::Target m_target;
+    QStringList m_targetArgs;  // für `ssh -G`
+    QStringList m_options;
+    std::optional<Pty::Mode> m_modeForTest;
+    sshquestion::HostKeys m_hostKeys;
+    QString m_host;
+    int m_attempt = 0;         // Antworten und Fristen eines früheren Versuchs zählen nicht
+    bool m_closing = false;
     bool m_connected = false;
     bool m_busy = false;
 };
