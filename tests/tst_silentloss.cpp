@@ -211,6 +211,8 @@ private slots:
                                            {"hotkeys", "Eigene Tastenkürzel: 1"}, {"rollensatz", "Vorlage des Rollensatzes"}};
         for (auto it = says.cbegin(); it != says.cend(); ++it) QCOMPARE(questionText().contains(it.value()), it.key() == page);
         QVERIFY(!button("resetAskConfirm")->isEnabled());   // der zweite Klick eines Doppelklicks
+        QVERIFY(question()->property("settling").toBool() && QMetaObject::invokeMethod(question(), "confirm"));
+        QVERIFY(asking() && stillThere(page));
         NEEDS_ACTIVE_WINDOW(m_prefs);
         QVERIFY(dialogsSettled(question()) && button("resetAskCancel")->hasActiveFocus());
         QTest::keyClick(m_prefs, Qt::Key_Return);
@@ -295,7 +297,8 @@ private slots:
         else own(page);
         if (page == u"hotkeys") HotkeyRegistry::instance()->setBinding(QStringLiteral("actFind"), QStringLiteral("Ctrl+Alt+F8"));
         QTRY_VERIFY(!asking());
-        QVERIFY(dialogsSettled(question()) && QMetaObject::invokeMethod(question(), "confirm"));
+        QTRY_VERIFY(!question()->property("settling").toBool());   // sonst hielte schon die Sperrzeit den Klick auf
+        QVERIFY(QMetaObject::invokeMethod(question(), "confirm"));
         QVERIFY(stillThere(page));
     }
 
@@ -370,8 +373,12 @@ private slots:
         if (after.isEmpty()) {
             // Auch Enter speichert nicht, und das Getippte bleibt stehen.
             NEEDS_ACTIVE_WINDOW(m_main.win);
+            QTRY_VERIFY(js(QStringLiteral("profileEditDialog.opened")).toBool());
             js(QStringLiteral("pName.forceActiveFocus()"));
+            QSignalSpy accepted(js(QStringLiteral("profileEditDialog")).value<QObject *>(), SIGNAL(accepted()));
+            QVERIFY(accepted.isValid());
             QTest::keyClick(m_main.win, Qt::Key_Return);
+            QCOMPARE(accepted.size(), 0);
             QVERIFY(open("profileEditDialog"));
             js(QStringLiteral("profileEditDialog.accept()"));   // ein Klick, der schon unterwegs war
             QCOMPARE(names(), before);
@@ -471,7 +478,13 @@ private slots:
         }
         QCOMPARE(shown(), before);
         unblock();
-        QCOMPARE(stored(), before);          // auch mit dem alten Master-Passwort
+        if (what == u"Master-Passwort") {
+            // Auch die Schlüssel sind wieder die alten. Erst speichern, dann lesen: `stored` holt sie neu aus dem Passwort.
+            QVERIFY(vault()->setSecret(QStringLiteral("ssh/z"), QStringLiteral("danach")));
+            QCOMPARE(stored(), (QVariantMap{{"ssh/x", "alt"}, {"ssh/z", "danach"}}));
+            return;
+        }
+        QCOMPARE(stored(), before);
         if (what != u"neu") return;
         js(QStringLiteral("secretEditDialog.accept()"));   // jetzt geht es, ohne neu zu tippen
         QVERIFY(!open("secretEditDialog"));
