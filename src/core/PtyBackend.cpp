@@ -107,6 +107,9 @@ bool PtyBackend::start(int cols, int rows) {
                           return !a.startsWith(QLatin1Char('-')) || a.contains(a.startsWith(QLatin1String("--")) ? QLatin1Char('=') : QLatin1Char('c'));
                       });
 
+    const QString name = QFileInfo(program).fileName();
+    m_ssh = name == u"ssh" || name.compare(u"ssh.exe", Qt::CaseInsensitive) == 0;
+
     m_cols = cols;
     m_rows = rows;
     setState(BackendState::Starting);

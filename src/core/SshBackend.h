@@ -24,6 +24,9 @@ public:
     /// Anzeigeziel, z. B. "user@host".
     QString target() const { return m_user.isEmpty() ? m_host : m_user + QLatin1Char('@') + m_host; }
 
+    /// Ziel und Schalter, ohne `-t`; mit `-G` davor sagt ssh, was seine Konfiguration daraus macht.
+    QStringList targetArguments() const;
+
     bool start(int cols, int rows) override;
 
 private:

@@ -28,7 +28,10 @@ Save connections you need often as a profile: **File › Manage Connections …*
 ![Editing a profile](../images/connections/profile-en.png)
 
 - **Password (vault)** fills in a password from the Secrets Vault by itself. The vault has to be unlocked
-  for that. QTmux sends the password exactly once per connection, so a wrong one doesn't lock your account.
+  for that. QTmux sends the password exactly once per connection, so a wrong one doesn't lock your account,
+  and only during the login to the computer from the profile. If the connection goes through a
+  jump host, you enter all passwords yourself. On Windows, you also enter the password yourself if you typed something before, such as the answer
+  to the question about the host key.
 - **Commands after connect** are sent after the login, as soon as the shell is ready, one line after the
   other. They never go into a question from ssh about the host key, the password or a code. On Windows,
   QTmux can only detect the login if the other computer has the shell integration. Without it, click

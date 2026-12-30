@@ -1,6 +1,8 @@
 #include <QtTest>
 
 #include "PtyBackend.h"
+#include "SshBackend.h"
+#include "SshQuestion.h"
 #include "Session.h"
 #include "VtScreen.h"
 
@@ -19,6 +21,22 @@ class TestLoginScript : public QObject {
         return pty;
     }
     // Was die Sitzung nach der Anmeldung bekommt, zeigt `cat -v`; ein Wagenrücklauf steht darin als ^M.
+    // Ein `ssh` im Testordner: mit `-G` nennt es `config`, sonst läuft `script`. Es verbindet sich mit nichts.
+    QTemporaryDir m_dir;
+    QByteArray m_path;
+    SshBackend *ssh(const QString &config, const QString &script)
+    {
+        QFile f(m_dir.filePath(QStringLiteral("ssh")));
+        if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) qFatal("ssh");
+        f.write(QStringLiteral("#!/bin/sh\nif [ \"$1\" = -G ]; then printf '%1'; exit; fi\n%2\n").arg(config, script).toUtf8());
+        f.close();
+        f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        qputenv("PATH", QFile::encodeName(m_dir.path()) + ':' + m_path);
+        auto *b = new SshBackend;
+        b->setHost(QStringLiteral("web"));
+        return b;
+    }
+    static QString askFor(const QString &question) { return QStringLiteral("stty -echo; printf \"%1\"; read a; stty echo; printf '\\nGOT<%s>\\n' \"$a\"; ").arg(question); }
     static constexpr const char *kShell = "stty raw -echo; printf 'SHELL\\r\\n'; exec cat -v";
 
 private slots:
@@ -27,8 +45,173 @@ private slots:
 #ifndef Q_OS_UNIX
         QSKIP("Der Betrieb des Terminals ist nur unter Unix lesbar.");
 #endif
+        if (m_path.isEmpty()) m_path = qgetenv("PATH");
+        qputenv("PATH", m_path);
     }
 
+    // --- Passwort aus dem Tresor ---
+    void theQuestion_data()
+    {
+        QTest::addColumn<QByteArray>("tail");
+        QTest::addColumn<QString>("who");   // „-“: keine Frage
+        QTest::newRow("ssh") << QByteArray("\rme@10.0.0.1's password: ") << "me@10.0.0.1";
+        QTest::newRow("Server fragt") << QByteArray("\r\n\r(me@web) Password: ") << "me@web";
+        QTest::newRow("ohne Namen") << QByteArray("\r\nPassword:") << "@";
+        QTest::newRow("Domäne im Benutzer") << QByteArray("a@b@web's password: ") << "a@b@web";
+        // Bytes, wie ConPTY sie um eine Zeile legt (Muster aus conpty_captures.h)
+        QTest::newRow("ConPTY davor") << QByteArray("\x1b[2J\x1b[m\x1b[H\x1b]0;C:\\ssh.exe\x07\x1b[?25hme@web's password: ") << "me@web";
+        QTest::newRow("ConPTY danach") << QByteArray("Banner\x1b[3;1Hme@web's password: \x1b[K\x1b[?25h\x1b[3;19H") << "me@web";
+        QTest::newRow("ConPTY, danach eine Zeile") << QByteArray("me@web's password: \x1b[4;1HLast login") << "-";
+        QTest::newRow("Banner") << QByteArray("Reset your password: https://example.org\r\n") << "-";
+        QTest::newRow("Banner, Zeilenende") << QByteArray("me@web's password:\r\n") << "-";
+        QTest::newRow("sudo") << QByteArray("[sudo] password for me: ") << "-";
+        QTest::newRow("Passphrase") << QByteArray("Enter passphrase for key '/k/password: x': ") << "-";
+        QTest::newRow("Ablauf") << QByteArray("Enter me@web's old password: ") << "Enter me@web";
+    }
+    void theQuestion()
+    {
+        QFETCH(QByteArray, tail);
+        QFETCH(QString, who);
+        const auto q = sshquestion::openQuestion(tail);
+        QCOMPARE(q ? q->user + u'@' + q->host : QStringLiteral("-"), who == u"Enter me@web" ? QStringLiteral("-") : who);
+    }
+    void whoIsMeant()
+    {
+        using namespace sshquestion;
+        QVERIFY(!parseConfig("hostname x\n"));
+        const auto direct = parseConfig("host web\r\nuser me\r\nhostname 10.0.0.1\r\nproxyjump none\r\n");
+        QVERIFY(direct && !direct->proxied);
+        QVERIFY(meansTarget({"me", "10.0.0.1"}, *direct) && meansTarget({}, *direct));
+        QVERIFY(!meansTarget({"root", "10.0.0.1"}, *direct) && !meansTarget({"me", "gate"}, *direct));
+        const auto alias = parseConfig("user me\nhostname 10.0.0.1\nhostkeyalias WEB\nproxycommand none\n");
+        QVERIFY(alias && meansTarget({"me", "web"}, *alias) && !meansTarget({"me", "10.0.0.1"}, *alias));
+        // Vor dem Ziel steht ein anderer Rechner: Der Text der Frage belegt nicht, wer fragt.
+        for (const char *way : {"proxyjump gate", "proxyjump me@10.0.0.1:2222", "proxycommand nc %h %p"}) {
+            const auto via = parseConfig(QByteArray("user me\nhostname 10.0.0.1\n") + way + '\n');
+            QVERIFY2(via && !meansTarget({"me", "10.0.0.1"}, *via) && !meansTarget({}, *via), way);
+        }
+    }
+    void thePassword_data()
+    {
+        QTest::addColumn<QString>("config");
+        QTest::addColumn<QString>("script");
+        QTest::addColumn<QStringList>("human");
+        QTest::addColumn<QStringList>("got");
+        const QString me = QStringLiteral("user me\\nhostname 10.0.0.1\\n"), jump = me + QStringLiteral("proxyjump gate\\n");
+        const QString target = askFor(QStringLiteral("me@10.0.0.1's password: ")), gate = askFor(QStringLiteral("me@gate's password: "));
+        const QString later = QStringLiteral("stty raw -echo; printf 'SHELL\\r\\n'; sleep 0.3; printf \"me@10.0.0.1's password: \"; exec cat -v");
+        QTest::newRow("Passwort") << me << target + kShell << QStringList{} << QStringList{"tresor"};
+        QTest::newRow("Schlüssel, danach fragt ein Programm") << me << later << QStringList{} << QStringList{};
+        QTest::newRow("Banner") << me << QStringLiteral("printf \"me@10.0.0.1's password: \"; sleep 0.5; printf '\\n'; ") + target + kShell << QStringList{} << QStringList{"tresor"};
+        QTest::newRow("falsches Passwort") << me << target + target + kShell << QStringList{"selbst"} << QStringList{"tresor", "selbst"};
+        QTest::newRow("über einen Sprungrechner") << jump << gate + target + kShell << QStringList{"vomtor", "selbst"} << QStringList{"vomtor", "selbst"};
+        QTest::newRow("Frage in zwei Zeilen, Sprungrechner") << jump << askFor(QStringLiteral("(me@gate) x\\nme@10.0.0.1's password: ")) + kShell << QStringList{"vomtor"} << QStringList{"vomtor"};
+        QTest::newRow("Sprungrechner ohne Namen") << jump << askFor(QStringLiteral("Password: ")) + kShell << QStringList{"vomtor"} << QStringList{"vomtor"};
+        QTest::newRow("Konfiguration nicht lesbar") << QString() << target + kShell << QStringList{"selbst"} << QStringList{"selbst"};
+    }
+    void thePassword()
+    {
+        QFETCH(QString, config);
+        QFETCH(QString, script);
+        QFETCH(QStringList, human);
+        QFETCH(QStringList, got);
+        Session s;
+        s.setSshPassword(QStringLiteral("tresor"));
+        s.attachBackend(ssh(config, script), Session::Type::Ssh, 80, 24);
+        s.start(80, 24);
+        for (int i = 0; i < got.size(); ++i) {
+            if (human.contains(got.at(i))) {
+                QTRY_COMPARE(s.screenText().count(QStringLiteral("assword:")), i + 1);
+                QTest::qWait(500);   // von selbst kommt hier nichts
+                QCOMPARE(s.screenText().count(QStringLiteral("GOT<")), i);
+                s.writeFromUser(got.at(i).toUtf8() + '\r');
+            }
+            QTRY_VERIFY2(s.screenText().contains(QStringLiteral("GOT<%1>").arg(got.at(i))), qPrintable(s.screenText()));
+        }
+        QTRY_VERIFY(s.screenText().contains(QStringLiteral("SHELL")));
+        QTest::qWait(800);
+        QVERIFY2(s.screenText().count(QStringLiteral("tresor")) == got.count(QStringLiteral("tresor")), qPrintable(s.screenText()));
+        QVERIFY(!s.sshPasswordPending());
+        s.shutdown();
+    }
+    // Wer schon tippt, solange `ssh -G` noch läuft, beantwortet die Frage selbst.
+    void theHumanIsFaster()
+    {
+        Session s;
+        s.setSshPassword(QStringLiteral("tresor"));
+        s.attachBackend(ssh(QStringLiteral("user me\\nhostname 10.0.0.1\\n'; sleep 1; printf '"), askFor(QStringLiteral("me@10.0.0.1's password: ")) + kShell), Session::Type::Ssh, 80, 24);
+        s.start(80, 24);
+        QTRY_VERIFY(s.screenText().contains(QStringLiteral("password:")));
+        s.writeFromUser("sel");
+        QVERIFY(!s.sshPasswordPending());
+        QTest::qWait(1500);
+        s.writeFromUser("bst\r");
+        QTRY_VERIFY2(s.screenText().contains(QStringLiteral("GOT<selbst>")), qPrintable(s.screenText()));
+        s.shutdown();
+    }
+    // Endet die Sitzung, solange `ssh -G` läuft, passiert nichts mehr.
+    void theSessionEndsMeanwhile()
+    {
+        auto s = std::make_unique<Session>();
+        s->setSshPassword(QStringLiteral("tresor"));
+        s->attachBackend(ssh(QStringLiteral("user me\\nhostname 10.0.0.1\\n'; sleep 1; printf '"), askFor(QStringLiteral("me@10.0.0.1's password: ")) + kShell), Session::Type::Ssh, 80, 24);
+        s->start(80, 24);
+        QTRY_VERIFY(s->screenText().contains(QStringLiteral("password:")));
+        s->shutdown();
+        s.reset();
+        QTest::qWait(1300);
+    }
+    // Nicht lesbar (Windows): nur bis zur ersten Eingabe oder bis zum ersten Prompt, und nur, wenn die Frage den Rechner nennt.
+    void thePasswordWhenUnreadable_data()
+    {
+        QTest::addColumn<QString>("before");
+        QTest::addColumn<QByteArray>("typed");
+        QTest::addColumn<QString>("question");
+        QTest::addColumn<bool>("sent");
+        const QString named = QStringLiteral("me@10.0.0.1's password: ");
+        QTest::newRow("sofort") << QString() << QByteArray() << named << true;
+        QTest::newRow("nach einer Eingabe") << QString() << QByteArray("x") << named << false;
+        QTest::newRow("nach einem Prompt") << "printf '\\033]133;A\\007'; " << QByteArray() << named << false;
+        QTest::newRow("ohne Namen") << QString() << QByteArray() << "Password: " << false;
+    }
+    void thePasswordWhenUnreadable()
+    {
+        QFETCH(QString, before);
+        QFETCH(QByteArray, typed);
+        QFETCH(QString, question);
+        QFETCH(bool, sent);
+        Session s;
+        s.setTerminalModeForTest(Pty::Mode::Unknown);
+        s.setSshPassword(QStringLiteral("tresor"));
+        s.attachBackend(ssh(QStringLiteral("user me\\nhostname 10.0.0.1\\n"), before + QStringLiteral("printf 'DA\\n'; sleep 0.5; ") + askFor(question)), Session::Type::Ssh, 80, 24);
+        s.start(80, 24);
+        QTRY_VERIFY(s.screenText().contains(QStringLiteral("DA")));
+        if (!typed.isEmpty()) s.writeFromUser(typed);
+        QTRY_VERIFY(s.screenText().contains(QStringLiteral("assword:")));
+        QTest::qWait(600);
+        QCOMPARE(s.screenText().contains(QStringLiteral("GOT<tresor>")), sent);
+        s.shutdown();
+    }
+    // Eine Sitzung ohne die Art SSH, deren Programm ssh ist (über MCP gestartet), schützt ihre Startzeilen ebenso.
+    void sshAsTheProgram()
+    {
+        delete ssh(QString(), QStringLiteral("printf 'Continue?'; read a; printf 'GOT<%s>\\n' \"$a\"; ") + kShell);
+        Session s;
+        s.setLoginScript(QStringLiteral("make"));
+        auto *pty = new PtyBackend;
+        pty->setProgram(m_dir.filePath(QStringLiteral("ssh")) + QStringLiteral(" web"));
+        s.attachBackend(pty, Session::Type::Shell, 80, 24);
+        s.start(80, 24);
+        QTRY_VERIFY(s.screenText().contains(QStringLiteral("Continue?")));
+        QTest::qWait(1200);
+        QVERIFY2(!s.screenText().contains(QStringLiteral("make")), qPrintable(s.screenText()));
+        QVERIFY(s.loginScriptHeld());   // ohne Terminal (`ssh -T`) käme der Rohbetrieb nie
+        s.writeFromUser("yes\r");
+        QTRY_VERIFY(s.screenText().contains(QStringLiteral("make^M")));
+        s.shutdown();
+    }
+
+    // --- Startzeilen ---
     void nothingGoesIntoAQuestion_data()
     {
         QTest::addColumn<QString>("ask");

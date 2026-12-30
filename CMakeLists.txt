@@ -162,6 +162,7 @@ add_library(qtmux_core STATIC
     src/core/SerialBackend.cpp
     src/core/SshBackend.h
     src/core/SshBackend.cpp
+    src/core/SshQuestion.cpp
     src/plugins/QTmuxPlugin.h
     src/plugins/PluginHost.h
     src/plugins/PluginHost.cpp

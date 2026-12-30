@@ -43,6 +43,9 @@ public:
     /// Wurde eine Shell ohne eigene Aufgabe gestartet (`zsh`, `bash -l`, nicht `bash bauen.sh` oder `sh -c …`)?
     bool startedPlainShell() const { return m_plainShell; }
 
+    /// Ist das gestartete Programm ssh selbst? Dann gilt, was es vor der Anmeldung fragt, auch ohne `SshBackend`.
+    bool startedSsh() const { return m_ssh; }
+
     bool hidesInput() const { return m_pty->hidesInput(); }
     Pty::Mode terminalMode() const { return m_pty->mode(); }
 
@@ -71,6 +74,7 @@ private:
     QString m_workingDir;   // leer => Home (siehe start())
     bool m_loginShell = false;
     bool m_plainShell = false;
+    bool m_ssh = false;
 };
 
 } // namespace qtmux

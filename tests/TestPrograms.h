@@ -84,7 +84,7 @@ inline Cmd interactiveShell() {
 #endif
 }
 
-// Fragt "Password: " ab, liest eine Zeile und echot sie als "PWGOT:<wert>" —
+// Fragt wie ssh "x@y's password: " ab, liest eine Zeile und echot sie als "PWGOT:<wert>" —
 // simuliert die SSH-Passwort-Eingabeaufforderung für den Vault-Auto-Fill-Test.
 inline Cmd passwordPrompt() {
 #if defined(Q_OS_WIN)
@@ -93,11 +93,11 @@ inline Cmd passwordPrompt() {
     // !p! und /v:on wird der frisch gelesene Wert erst zur Ausführungszeit eingesetzt.
     return {QStringLiteral("cmd.exe"),
             {QStringLiteral("/v:on"), QStringLiteral("/c"),
-             QStringLiteral("set /p p=Password: & echo PWGOT:!p!")}};
+             QStringLiteral("set /p p=x@y's password: & echo PWGOT:!p!")}};
 #else
     return {QStringLiteral("/bin/sh"),
             {QStringLiteral("-c"),
-             QStringLiteral("printf 'Password: '; read p; echo PWGOT:$p")}};
+             QStringLiteral("stty -echo; printf \"x@y's password: \"; read p; stty echo; echo PWGOT:$p")}};
 #endif
 }
 

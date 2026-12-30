@@ -3025,7 +3025,7 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   CTR-Keystream, Encrypt-then-MAC) — bewusste dependency-free-Abwägung, kein AES.
   **Vault-Verwaltung ist NIE über MCP exponiert** (Sicherheitsgrenze); Profile speichern
   nur den **Geheimnis-Namen** (`passwordSecret`), Auflösung intern.
-- SSH-Passwort-Auto-Fill: Prompt-Scan auf `password:`, **genau einmal** senden (kein
+- SSH-Passwort-Auto-Fill (Regeln unter „Passwort aus dem Tresor“), **genau einmal** senden (kein
   Lockout); Login-Scripts einmal am ersten OSC-133-Prompt bzw. Fallback-Timer 800 ms —
   beides NICHT beim Restore.
 - 🔴 **Startzeilen nie in eine Frage von ssh (QTMUX-254, `Session::watchLogin`):** Die erste Ausgabe von ssh kann die Frage nach
@@ -3033,7 +3033,16 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   Anmeldung, auch bei `-J` und geteilter Verbindung (gemessen, OpenSSH 10.6p1 unter macOS). Es heißt „Anmeldung vorbei“, nicht
   „Shell bereit“. Fällt es zurück, beginnt die Frist neu. **Grenzen:** Fragen, die der Server erst in der Sitzung stellt (Menü,
   `sudo` im Profil), sind so nicht zu erkennen. Windows gibt den Betrieb nicht heraus: Dort schickt sie nur ein gemeldeter
-  Prompt oder der Mensch (Knopf am Pane, `loginScriptHeld`). Tests `test_loginscript`, `test_loginheld`.
+  Prompt oder der Mensch (Knopf am Pane, `loginScriptHeld`). Der Schutz gilt auch, wenn das Programm einer lokalen Sitzung `ssh` ist
+  (`PtyBackend::startedSsh`). Tests `test_loginscript`, `test_loginheld`.
+- 🔴 **Passwort aus dem Tresor nur vor dem Ende der Anmeldung (QTMUX-254, `Session::scanForPasswordPrompt`, Regeln in `SshQuestion`):** Es geht
+  nur hinaus, wenn die letzte, offene Zeile die Passwortfrage von ssh ist, das Terminal die Eingabe verbirgt und die Frage den Rechner aus
+  dem Profil meint. Wen ssh meint, sagt `ssh -G` (Benutzer, `HostName`, `HostKeyAlias`); gefragt wird es erst, wenn eine Passwortfrage offen
+  steht, höchstens fünf Sekunden lang. Mit dem Rohbetrieb verschwindet das Passwort aus der Sitzung, gesendet oder nicht, ebenso, sobald jemand in die
+  verdeckte Frage tippt. Im Zweifel antwortet der Mensch: immer bei Sprungrechner oder `ProxyCommand` (der Text der Frage belegt nicht, wer
+  fragt), bei `ssh -G` ohne Ergebnis und bei Fragen mit anderem Wortlaut (`LDAP Password:`). ⚠️ `ssh -G` führt `Match exec` aus der
+  Konfiguration ein weiteres Mal aus. **Windows** (Betrieb nicht lesbar): Die Frage muss den Rechner nennen, und die Zeit endet mit dem ersten
+  gemeldeten Prompt oder der ersten Eingabe, auch mit dem `yes` zum Hostschlüssel.
 - Profile: `ConnectionProfileRegistry` (QSettings, Upsert über Name); Registry kennt
   keine Sessions — Starten macht QML (`window.connectProfile`).
 - Hotkeys: `HotkeyRegistry` (Gui-frei, nur Overrides persistiert, Multi-Chord);

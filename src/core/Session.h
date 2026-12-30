@@ -10,6 +10,7 @@
 #include "OwnerDraft.h"
 #include "PromptQueue.h"
 #include "Pty.h"
+#include "SshQuestion.h"
 #include "StallDetector.h"
 #include "AgentPresence.h"
 #include "CloseRule.h"
@@ -385,6 +386,7 @@ public:
     /// Vor start() setzen. Gedacht für key-/agent-authentifizierte bzw. nicht-interaktive
     /// Verbindungen (bei einer Passwortabfrage könnte der Fallback-Timer zu früh senden).
     void setLoginScript(const QString &s);
+    bool sshPasswordPending() const { return m_sshPasswordPending; }
     bool loginScriptPending() const { return m_loginScriptPending; }
     bool loginScriptHeld() const { return m_loginHeld; }
     Q_INVOKABLE void sendLoginScriptNow() { runLoginScript(); }
@@ -569,7 +571,10 @@ private:
     void clearRestoreOutcome();   // der wiederhergestellte Agent ist fort oder ersetzt
     InputGate inputGate() const;
     Pty::Mode terminalMode() const;
+    bool runsSsh() const;
     void watchLogin();                          // SSH: Ist die Anmeldung vorbei?
+    void dropSshPassword();
+    void askSshForTarget();                     // `ssh -G`, einmal je Sitzung
     void setLoginHeld(bool held);
     void armLoginScript();                      // Fallback-Timer beim ersten Output starten
     void runLoginScript();                      // Login-Script einmalig senden
@@ -651,6 +656,9 @@ private:
     std::optional<Pty::Mode> m_modeForTest;
     QString m_sshPassword;              // SSH-Passwort-Auto-Fill (nur entsperrt, flüchtig)
     bool m_sshPasswordPending = false;  // Passwort noch zu senden?
+    enum class TargetState { NotAsked, Asking, Known, Unknown };
+    TargetState m_targetState = TargetState::NotAsked;
+    sshquestion::Target m_target;
     QByteArray m_promptScan;            // gleitender Output-Puffer für die Prompt-Erkennung
     bool m_titleFromAgent = false;
     QString m_titleBeforeAgent;         // Titel, den die Shell vor dem Agenten trug
