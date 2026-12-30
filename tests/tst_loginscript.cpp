@@ -127,6 +127,13 @@ private slots:
         for (const char *level : {"QUIET", "SILENT", "FATAL", "ERROR", "NEUES", ""})
             row(qPrintable(QStringLiteral("leise: „%1“").arg(QLatin1String(level))), "accept-new", level, "false", "no", true);
         row("LogLevel fehlt", "accept-new", nullptr, "false", "no", true);
+        // Beide Angaben müssen bekannt sein: Auch neben einem sicheren Wert zählt ein neues oder fehlendes Wort nicht.
+        row("LogLevel neu, fragt", "ask", "NEUES", "false", "no", true);
+        row("LogLevel fehlt, fragt", "ask", nullptr, "false", "no", true);
+        row("StrictHostKeyChecking neu, laut", "neues", "INFO", "false", "no", true);
+        row("StrictHostKeyChecking fehlt, laut", nullptr, "INFO", "false", "no", true);
+        for (const char *strict : {"accept-new", "false", "no", "off"}) row(qPrintable(QStringLiteral("nimmt an und meldet: %1").arg(QLatin1String(strict))), strict, "INFO", "false", "no", false);
+        for (const char *level : {"QUIET", "SILENT", "FATAL", "ERROR"}) row(qPrintable(QStringLiteral("fragt, leise: %1").arg(QLatin1String(level))), "ask", level, "false", "no", false);
         // Wer fragt oder ablehnt, nimmt nichts still an, wie leise er auch ist.
         for (const char *strict : {"ask", "true", "yes"}) row(qPrintable(QStringLiteral("fragt: %1").arg(QLatin1String(strict))), strict, "SILENT", "false", "no", false);
         for (const char *strict : {"accept-new", "false", "no", "off", "neues"}) row(qPrintable(QStringLiteral("nimmt an: %1").arg(QLatin1String(strict))), strict, "QUIET", "false", "no", true);
@@ -216,7 +223,7 @@ private slots:
     {
         Session s;
         s.setSshPassword(QStringLiteral("tresor"));
-        s.attachBackend(ssh(QStringLiteral("user me\\nhostname 10.0.0.1\\n'; sleep 1; printf '"), askFor(QStringLiteral("me@10.0.0.1's password: ")) + kShell), Session::Type::Ssh, 80, 24);
+        s.attachBackend(ssh(web() + QStringLiteral("'; sleep 1; printf '"), askFor(QStringLiteral("me@10.0.0.1's password: ")) + kShell), Session::Type::Ssh, 80, 24);
         s.start(80, 24);
         QTRY_VERIFY(s.screenText().contains(QStringLiteral("password:")));
         s.writeFromUser("sel");
@@ -231,7 +238,7 @@ private slots:
     {
         auto s = std::make_unique<Session>();
         s->setSshPassword(QStringLiteral("tresor"));
-        s->attachBackend(ssh(QStringLiteral("user me\\nhostname 10.0.0.1\\n'; sleep 1; printf '"), askFor(QStringLiteral("me@10.0.0.1's password: ")) + kShell), Session::Type::Ssh, 80, 24);
+        s->attachBackend(ssh(web() + QStringLiteral("'; sleep 1; printf '"), askFor(QStringLiteral("me@10.0.0.1's password: ")) + kShell), Session::Type::Ssh, 80, 24);
         s->start(80, 24);
         QTRY_VERIFY(s->screenText().contains(QStringLiteral("password:")));
         s->shutdown();

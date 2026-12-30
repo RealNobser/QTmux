@@ -83,7 +83,7 @@ std::optional<Target> parseConfig(const QByteArray &sshG)
     // Vorsicht zuerst: Als sicher gilt nur ein bekannter Wert. Was fehlt oder neu ist (die Wörter unterscheiden sich je Version von
     // ssh), zählt so, als nähme ssh Schlüssel still an.
     Target t;
-    bool asks = false, reports = false, notFromDns = false, checksLocalhost = false;
+    bool asks = false, accepts = false, reports = false, quiet = false, notFromDns = false, checksLocalhost = false;
     for (const QByteArray &raw : sshG.split('\n')) {
         const QByteArray line = raw.trimmed();
         const qsizetype gap = line.indexOf(' ');
@@ -95,12 +95,14 @@ std::optional<Target> parseConfig(const QByteArray &sshG)
         else if (key == "hostkeyalias") t.keyAlias = value;
         // Beide fehlen in der Ausgabe, wenn nichts dazwischen steht.
         else if (key == "proxyjump" || key == "proxycommand") t.proxied |= value != u"none";
-        else if (key == "stricthostkeychecking") asks = oneOf({u"ask", u"true", u"yes"});
-        else if (key == "loglevel") reports = oneOf({u"INFO", u"VERBOSE", u"DEBUG", u"DEBUG1", u"DEBUG2", u"DEBUG3"});
+        else if (key == "stricthostkeychecking") { asks = oneOf({u"ask", u"true", u"yes"}); accepts = oneOf({u"accept-new", u"false", u"no", u"off"}); }
+        else if (key == "loglevel") { reports = oneOf({u"INFO", u"VERBOSE", u"DEBUG", u"DEBUG1", u"DEBUG2", u"DEBUG3"}); quiet = oneOf({u"QUIET", u"SILENT", u"FATAL", u"ERROR"}); }
         else if (key == "verifyhostkeydns") notFromDns = oneOf({u"false", u"no", u"ask"});
         else if (key == "nohostauthenticationforlocalhost") checksLocalhost = oneOf({u"no", u"false"});
     }
-    t.silentKeys = !((asks || reports) && notFromDns && checksLocalhost);
+    // Wer fragt, darf leise sein, und wer annimmt, muss es melden; beide Angaben müssen bekannt sein.
+    const bool notSilent = (asks && (reports || quiet)) || (accepts && reports);
+    t.silentKeys = !(notSilent && notFromDns && checksLocalhost);
     if (t.user.isEmpty() || t.hostName.isEmpty()) return std::nullopt;
     return t;
 }
