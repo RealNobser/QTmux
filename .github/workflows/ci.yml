@@ -36,10 +36,11 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    # Ein Hänger soll an seinem Schritt enden, dann bleibt dessen Log (QTMUX-168). Windows: Bauen 45, neun Testschritte
-    # je 5, acht Uploads je 1, zwei Prüfungen je 1 = 100, mehr als der Job. Das trifft erst zu, wenn mehrere Schritte
-    # zugleich ihre Grenze ausschöpfen: Der ganze Job brauchte zuletzt 49 bis 54 Minuten (Läufe vom 2026-12-27).
-    timeout-minutes: ${{ matrix.host == 'windows' && 90 || 70 }}
+    # Ein Hänger soll an seinem Schritt enden, dann bleibt dessen Log (QTMUX-168). Windows: Bauen 45, sechs Testteile
+    # je 7, drei weitere Testschritte je 5, acht Uploads je 1, zwei Prüfungen je 1 = 112, etwas mehr als der Job. Das trifft
+    # erst zu, wenn alle Schritte zugleich ihre Grenze ausschöpfen: In Lauf 52803125469 (2026-12-30) brauchten Bauen
+    # 34 Minuten und alle Testschritte zusammen 28.
+    timeout-minutes: ${{ matrix.host == 'windows' && 110 || 70 }}
     strategy:
       fail-fast: false
       matrix:
@@ -239,20 +240,21 @@ jobs:
       # Alle übrigen Tests in sechs Teilen (QTMUX-223): Bleibt der Job stehen, ist sein Log nicht lesbar, Namen
       # und Zeiten der Schritte sind es. Welcher Test in welchem Teil liegt, rechnet überall gleich nach:
       #   python3 tools/ci/windows_test_parts.py part 6 test_session
-      # Budget: ein Teil braucht gerechnet rund 2 Minuten (alle zusammen 737 s in Lauf 51936156422). Hängt
-      # ein Test, nennt und beendet ihn das Skript spätestens nach 255 Sekunden, also vor der Grenze des Schritts. Der Teil
+      # Budget: In Lauf 52803125469 brauchten fünf Teile 225 bis 245 s; der dritte lief in die damalige Frist von 255 s, ohne
+      # dass ein Fall rot war. Hängt ein Test, nennt und beendet ihn das Skript spätestens nach 375 Sekunden, also 45 vor
+      # der Grenze des Schritts (7 Minuten). Der Teil
       # ist dann rot. Reicht die Zeit nicht für den Rest, steht er als „NOT RUN“ da: Ein Test darf sonst 135 Sekunden
       # brauchen, einzelne haben eigene Fristen von 180 oder 300.
       # Ein Teil läuft auch, wenn ein früherer oder der laute Schritt rot war; der Job bleibt dann rot.
       - name: Tests (Windows, Teil 1 von 6, ohne test_pty)
         id: teil_1
         if: ${{ !cancelled() && matrix.host == 'windows' && (steps.role_tests.outcome == 'success' || steps.role_tests.outcome == 'failure') }}
-        timeout-minutes: 5
+        timeout-minutes: 7
         env:
           QT_QPA_PLATFORM: offscreen
         shell: powershell
         run: |
-          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 1 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-1" -TotalSeconds 255
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 1 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-1" -TotalSeconds 375
           exit $LASTEXITCODE
 
       - name: Testberichte sichern (Windows, Teil 1)
@@ -268,12 +270,12 @@ jobs:
       - name: Tests (Windows, Teil 2 von 6, ohne test_pty)
         id: teil_2
         if: ${{ !cancelled() && matrix.host == 'windows' && (steps.role_tests.outcome == 'success' || steps.role_tests.outcome == 'failure') }}
-        timeout-minutes: 5
+        timeout-minutes: 7
         env:
           QT_QPA_PLATFORM: offscreen
         shell: powershell
         run: |
-          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 2 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-2" -TotalSeconds 255
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 2 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-2" -TotalSeconds 375
           exit $LASTEXITCODE
 
       - name: Testberichte sichern (Windows, Teil 2)
@@ -289,12 +291,12 @@ jobs:
       - name: Tests (Windows, Teil 3 von 6, ohne test_pty)
         id: teil_3
         if: ${{ !cancelled() && matrix.host == 'windows' && (steps.role_tests.outcome == 'success' || steps.role_tests.outcome == 'failure') }}
-        timeout-minutes: 5
+        timeout-minutes: 7
         env:
           QT_QPA_PLATFORM: offscreen
         shell: powershell
         run: |
-          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 3 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-3" -TotalSeconds 255
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 3 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-3" -TotalSeconds 375
           exit $LASTEXITCODE
 
       - name: Testberichte sichern (Windows, Teil 3)
@@ -310,12 +312,12 @@ jobs:
       - name: Tests (Windows, Teil 4 von 6, ohne test_pty)
         id: teil_4
         if: ${{ !cancelled() && matrix.host == 'windows' && (steps.role_tests.outcome == 'success' || steps.role_tests.outcome == 'failure') }}
-        timeout-minutes: 5
+        timeout-minutes: 7
         env:
           QT_QPA_PLATFORM: offscreen
         shell: powershell
         run: |
-          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 4 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-4" -TotalSeconds 255
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 4 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-4" -TotalSeconds 375
           exit $LASTEXITCODE
 
       - name: Testberichte sichern (Windows, Teil 4)
@@ -331,12 +333,12 @@ jobs:
       - name: Tests (Windows, Teil 5 von 6, ohne test_pty)
         id: teil_5
         if: ${{ !cancelled() && matrix.host == 'windows' && (steps.role_tests.outcome == 'success' || steps.role_tests.outcome == 'failure') }}
-        timeout-minutes: 5
+        timeout-minutes: 7
         env:
           QT_QPA_PLATFORM: offscreen
         shell: powershell
         run: |
-          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 5 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-5" -TotalSeconds 255
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 5 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-5" -TotalSeconds 375
           exit $LASTEXITCODE
 
       - name: Testberichte sichern (Windows, Teil 5)
@@ -352,12 +354,12 @@ jobs:
       - name: Tests (Windows, Teil 6 von 6, ohne test_pty)
         id: teil_6
         if: ${{ !cancelled() && matrix.host == 'windows' && (steps.role_tests.outcome == 'success' || steps.role_tests.outcome == 'failure') }}
-        timeout-minutes: 5
+        timeout-minutes: 7
         env:
           QT_QPA_PLATFORM: offscreen
         shell: powershell
         run: |
-          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 6 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-6" -TotalSeconds 255
+          & ./tools/ci-windows-tests.ps1 -BuildDir build -Exclude '^test_pty(close_.*)?$' -Part 6 -Parts 6 -OutputOnFailure -LogDir "$env:RUNNER_TEMP/tests-teil-6" -TotalSeconds 375
           exit $LASTEXITCODE
 
       - name: Testberichte sichern (Windows, Teil 6)
