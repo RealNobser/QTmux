@@ -127,7 +127,7 @@ Window {
 
     // Rail-Gliederung (Design 1a, Teil C2): drei Gruppen über denselben neun Kategorien.
     // `categories` bleibt bewusst die flache Liste der ECHTEN Kategorien — sie ist die
-    // Quelle für `selectDelta`, den Loader, die Suche und die Befehlspalette in Main.qml
+    // Quelle für den Loader, die Suche und die Befehlspalette in Main.qml
     // (`prefs.categories`). Die Überschriften leben nur in dieser Anzeige-Liste; damit
     // überspringt die Tastatur-Navigation sie automatisch, ohne Sonderfall.
     readonly property var railGroups: [
@@ -194,10 +194,9 @@ Window {
     // Vorher das Feld mit Fokus übernehmen: Der Wechsel baut die Seite ab, und das Getippte wäre fort.
     function selectCategory(id) { commitOnClose.commit(); category = id }
     function selectDelta(delta) {
-        let i = 0
-        for (let k = 0; k < categories.length; ++k) if (categories[k].id === category) i = k
-        i = Math.max(0, Math.min(categories.length - 1, i + delta))
-        selectCategory(categories[i].id)
+        const shown = railItems.filter(r => r.cat !== null).map(r => r.cat.id)
+        const i = Math.max(0, Math.min(shown.length - 1, Math.max(0, shown.indexOf(category)) + delta))
+        if (shown[i] !== category) selectCategory(shown[i])
     }
 
     // --- Suche (Schritt 7) --------------------------------------------------
@@ -465,6 +464,7 @@ Window {
                 Layout.preferredWidth: 236
                 Layout.fillHeight: true
                 color: Theme.bgSidebar
+                objectName: "prefsRail"
                 focus: true
                 Keys.onUpPressed: root.selectDelta(-1)
                 Keys.onDownPressed: root.selectDelta(1)
@@ -689,6 +689,9 @@ Window {
     property string ioStatus: ""
     onIoStatusChanged: if (ioStatus.length > 0) ioStatusTimer.restart()
     Timer { id: ioStatusTimer; interval: 4000; onTriggered: root.ioStatus = "" }
+
+    readonly property alias deleteEntryDialog: deleteEntry
+    DeleteEntryDialog { id: deleteEntry; objectName: "deleteEntryDialog" }
 
     AppDialog {
         id: resetAllDialog

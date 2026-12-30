@@ -485,7 +485,7 @@ int main(int argc, char *argv[])
     static qtmux::SettingsIo settingsIo;
     engine.rootContext()->setContextProperty(QStringLiteral("SettingsIo"), &settingsIo);
 
-    // Globaler Quake-Hotkey (Ctrl+`) als Context-Property; QML schaltet ihn je nach
+    // Globaler Quake-Hotkey (Taste: GlobalHotkey.h) als Context-Property; QML schaltet ihn je nach
     // Einstellung und reagiert auf `activated` (Fenster ein-/ausblenden).
     qtmux::GlobalHotkey quakeHotkey;
     engine.rootContext()->setContextProperty(QStringLiteral("QuakeHotkey"), &quakeHotkey);

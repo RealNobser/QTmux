@@ -164,6 +164,13 @@ QStringList SettingsIo::patternsFor(const QString &category) {
     return {};
 }
 
+QStringList SettingsIo::resetOnlyKeys(const QString &category) {
+    // „MCP-Server aktiv“: Eine weitergegebene Datei soll auf einem anderen Rechner weder einen Server einschalten noch die
+    // Verständigung der Sitzungen abstellen. Zurücksetzen schaltet ihn wieder ein.
+    if (category == QLatin1String("agenten")) return { QStringLiteral("window/mcpEnabled") };
+    return {};
+}
+
 bool SettingsIo::matchesCategory(const QString &key, const QString &category) {
     const QStringList pats = patternsFor(category);
     for (const QString &p : pats) {
@@ -200,6 +207,8 @@ QStringList SettingsIo::keysForCategory(const QString &category) const {
     const QStringList all = s.allKeys();
     for (const QString &k : all)
         if (matchesCategory(k, category)) out << k;
+    for (const QString &k : resetOnlyKeys(category))
+        if (all.contains(k)) out << k;
     out.sort();
     return out;
 }
@@ -347,7 +356,11 @@ QStringList SettingsIo::resetCategory(const QString &category) {
 }
 
 QStringList SettingsIo::resetAll() {
-    const QStringList keys = exportableKeys();
+    QStringList keys = exportableKeys();
+    QSettings now;
+    for (const QString &c : categories())
+        for (const QString &k : resetOnlyKeys(c))
+            if (now.contains(k)) keys << k;
     if (keys.isEmpty()) return {};
     QSettings s;
     for (const QString &k : keys) s.remove(k);

@@ -8,13 +8,13 @@
 #include "AppLanguage.h"
 #include "ColorScheme.h"
 #include "ConnectionProfile.h"
-#include "GlobalHotkey.h"
 #include "HierarchyStore.h"
 #include "HotkeyRegistry.h"
 #include "PluginHost.h"
 #include "SecretsVault.h"
 #include "SessionModel.h"
 #include "SettingsIo.h"
+#include "SilentHotkey.h"
 #include "TaskBookStore.h"
 #include "TestShell.h"
 #include "UpdateBridge.h"
@@ -37,7 +37,6 @@ class UnseenMain {
 public:
     qtmux::AppController *app = nullptr;
     QQuickWindow *win = nullptr;
-    QObject *quake = nullptr;   ///< vor start(): steht statt des globalen Tastenkürzels da
 
     void prepare(const QString &name)
     {
@@ -68,7 +67,7 @@ public:
         m_store->load();
         m_tasks->load();
         m_settingsIo = std::make_unique<qtmux::SettingsIo>();
-        m_quake = std::make_unique<qtmux::GlobalHotkey>();
+        m_quake = std::make_unique<SilentHotkey>();
         qtmux::UpdateBridge::Wiring w;
         w.language = QStringLiteral("de");
         w.requestQuit = [] { return false; };
@@ -86,7 +85,7 @@ public:
         ctx->setContextProperty(QStringLiteral("Vault"), qtmux::SecretsVault::instance());
         ctx->setContextProperty(QStringLiteral("AgentEvents"), qtmux::AgentEventHub::instance());
         ctx->setContextProperty(QStringLiteral("SettingsIo"), m_settingsIo.get());
-        ctx->setContextProperty(QStringLiteral("QuakeHotkey"), quake ? quake : m_quake.get());
+        ctx->setContextProperty(QStringLiteral("QuakeHotkey"), m_quake.get());
         ctx->setContextProperty(QStringLiteral("Plugins"), &qtmux::PluginHost::instance());
         ctx->setContextProperty(QStringLiteral("Updates"), m_updates.get());
         ctx->setContextProperty(QStringLiteral("qtmuxScreenshotMode"), true);
@@ -109,6 +108,7 @@ public:
         qtmux::TaskBookStore::setInstance(nullptr);
         qtmux::HierarchyStore::setInstance(nullptr);
     }
+    SilentHotkey *quake() const { return m_quake.get(); }
     QObject *named(const char *id) const { return qmlContext(win)->objectForName(QString::fromLatin1(id)); }
 
 private:
@@ -117,7 +117,7 @@ private:
     std::unique_ptr<qtmux::TaskBookStore> m_tasks;
     std::unique_ptr<qtmux::UpdateBridge> m_updates;
     std::unique_ptr<qtmux::SettingsIo> m_settingsIo;
-    std::unique_ptr<qtmux::GlobalHotkey> m_quake;
+    std::unique_ptr<SilentHotkey> m_quake;
     std::unique_ptr<QQmlApplicationEngine> m_engine;
     std::unique_ptr<qtmux::AppLanguage> m_language;
 };

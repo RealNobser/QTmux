@@ -116,7 +116,8 @@ CatPage {
                     IconToolButton {
                         icon.source: page.host.app.icon("trash")
                         tip: qsTr("Löschen")
-                        onClicked: Profiles.removeProfile(modelData.name)
+                        objectName: "deleteProfile"
+                        onClicked: page.host.deleteEntryDialog.askProfile(modelData.name)
                     }
                 }
             }

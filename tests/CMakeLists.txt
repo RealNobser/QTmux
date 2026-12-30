@@ -1571,6 +1571,18 @@ if(WIN32)
     set_target_properties(test_settingsupgrade PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# QTMUX-252: fünf Fehler der Einstellungen. Die Tastenwahl als Funktion, alles andere am echten Main.qml.
+qt_add_executable(test_quakekey tst_quakekey.cpp SilentHotkey.h)
+target_link_libraries(test_quakekey PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_quakekey COMMAND test_quakekey)
+qt_add_executable(test_settingsfixes tst_settingsfixes.cpp UnseenMain.h)
+target_link_libraries(test_settingsfixes PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+add_test(NAME test_settingsfixes COMMAND test_settingsfixes)
+set_tests_properties(test_settingsfixes PROPERTIES TIMEOUT 120 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    set_target_properties(test_quakekey test_settingsfixes PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
 # QTMUX-210: dieselben Dialoge mit einer Sicht von einem anderen Rechner, zwei getrennte Profile.
 qt_add_executable(test_viewstravel tst_viewstravel.cpp UnseenMain.h)
 target_link_libraries(test_viewstravel PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)

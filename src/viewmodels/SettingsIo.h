@@ -15,7 +15,7 @@ namespace qtmux {
 /// Einstellungsfensters treibt darüber ihre beiden Textknöpfe.
 ///
 /// **Kern des Entwurfs ist eine Allowlist.** Export UND Zurücksetzen arbeiten auf
-/// genau derselben Schlüsselmenge — der Vereinigung der Kategorie-Muster unten.
+/// derselben Schlüsselmenge — der Vereinigung der Kategorie-Muster unten; nur `resetOnlyKeys` kommt beim Zurücksetzen dazu.
 /// Zwei Gründe, beide bewusst gegen den Wortlaut der Anweisung („alle Schlüssel der
 /// Domain außer dem Vault"):
 ///  1. **Kein Leck durch Wachstum.** Eine Blocklist müsste bei jedem neuen Schlüssel
@@ -43,6 +43,8 @@ public:
     /// Schlüssel-Muster einer Kategorie. Endet ein Muster mit '/', ist es ein Präfix
     /// (`hotkeys/`, `profiles/`, `colorSchemes/`), sonst ein exakter Schlüssel.
     static QStringList patternsFor(const QString &category);
+    /// Schlüssel, die „Zurücksetzen“ dieser Seite mitnimmt, die aber in keinem Export stehen und die kein Import schreibt.
+    static QStringList resetOnlyKeys(const QString &category);
     static bool matchesCategory(const QString &key, const QString &category);
     /// Kategorie eines Schlüssels, "" wenn er zu keiner gehört (= wird weder
     /// exportiert noch zurückgesetzt).

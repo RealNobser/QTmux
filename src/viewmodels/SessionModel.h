@@ -148,6 +148,11 @@ public:
     /// Session führt dabei ihren Merker „getippt, nicht abgeschickt“ nach. `writeToAll`
     /// bleibt der maschinelle Weg (MCP `send_text` mit broadcast).
     Q_INVOKABLE void writeToAllFromUser(const QByteArray &data);
+    /// Kennungen aller Sessions, in der Reihenfolge der Seitenleiste.
+    Q_INVOKABLE QList<int> sessionIds() const;
+    /// Einfügung des MENSCHEN in genau diese Sessions, in jeder wie eine Einfügung in sie allein (Rahmen, Endzeichen,
+    /// Merker). Wer inzwischen fehlt, wird übergangen; hinzu kommt niemand.
+    Q_INVOKABLE void pasteFromUser(const QList<int> &ids, const QByteArray &data);
     /// IDs der Sessions, in denen der Mensch getippt und noch nicht abgeschickt hat.
     QStringList sessionsWithOwnerTyping() const;
     /// Schickt `text` an EINE Session (QTMUX-96: der von der Palette ausgewählte

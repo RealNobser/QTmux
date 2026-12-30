@@ -23,7 +23,10 @@ So verteilt ein steuernder Agent Aufgaben an andere und erfährt, wann sie ferti
 
 Der Server ist in der Vorgabe an und nur für Programme auf Ihrem Rechner erreichbar. Die Statusleiste
 zeigt „MCP :7345“. Ein Klick darauf stoppt oder startet ihn, ebenso **Agent › MCP-Server stoppen**
-(⇧⌘A / Strg+Umschalt+A).
+(⇧⌘A / Strg+Umschalt+A) oder der Schalter **MCP-Server aktiv** unter **Einstellungen › Agenten & MCP**.
+
+Ihre Wahl gilt auch nach dem nächsten Start. Solange der Server aus ist, können sich die Sitzungen nicht
+verständigen: keine Nachrichten, keine Aufträge, keine Meldung „fertig“ über MCP.
 
 ## Einen Agenten anschließen
 

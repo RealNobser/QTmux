@@ -23,7 +23,9 @@ kopiert wird und dass ein Rechtsklick einfügt.
 
 ### Mehrere Zeilen einfügen
 
-In einer Shell wirken mehrere Zeilen wie mehrere abgeschickte Befehle. QTmux fragt deshalb vorher.
+In einer Shell wirken mehrere Zeilen wie mehrere abgeschickte Befehle. QTmux fragt deshalb vorher. Ist
+[Eingabe an alle Sessions](agents.md#eingabe-an-alle-sessions) eingeschaltet, nennt die Frage auch, an
+wie viele Terminals der Text geht.
 
 ![Rückfrage vor mehrzeiligem Einfügen](../images/terminal/paste-de.png)
 

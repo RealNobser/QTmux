@@ -123,7 +123,7 @@ CatPage {
                     }
                     IconToolButton { icon.source: page.host.app.icon("copy"); tip: qsTr("In Zwischenablage kopieren"); onClicked: App.copyToClipboard(Vault.secret(secretRow.modelData)) }
                     IconToolButton { icon.source: page.host.app.icon("gear"); tip: qsTr("Bearbeiten"); onClicked: page.host.secretEditDialog.openEdit(secretRow.modelData) }
-                    IconToolButton { icon.source: page.host.app.icon("trash"); tip: qsTr("Löschen"); onClicked: Vault.removeSecret(secretRow.modelData) }
+                    IconToolButton { icon.source: page.host.app.icon("trash"); tip: qsTr("Löschen"); objectName: "deleteSecret"; onClicked: page.host.deleteEntryDialog.askSecret(secretRow.modelData) }
                 }
             }
         }

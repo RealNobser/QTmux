@@ -233,6 +233,7 @@ Item {
                     // Broadcast-Modus: Eingabe an ALLE Sessions verteilen.
                     broadcast: win.broadcastInput
                     onInputForBroadcast: (data) => win.broadcastWrite(data)
+                    onPasteForBroadcast: (data) => win.broadcastPaste(data)
                     // Komfortoptionen (PuTTY-Stil) + Multiline-Paste-Warnung.
                     copyOnSelect: win.copyOnSelect
                     rightClickPaste: win.rightClickPaste

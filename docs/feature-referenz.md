@@ -700,6 +700,14 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   🔑 **Rail-Badges dürfen den Kategorienamen nicht verdrängen:** „QTmux Dunkel" ließ in der
   236-px-Rail nur „Erscheinu…" übrig. Das Badge zeigt darum den Schemanamen **ohne den
   eigenen Präfix** („Dunkel") und ist zusätzlich auf 84 px gedeckelt.
+- **„MCP-Server aktiv“ ist eine Wahl, kein Zustand (QTMUX-252):** `window/mcpEnabled` (Vorgabe an; `mcpEnabled` in
+  `Main.qml`) hält, was der Mensch will, `mcp.listening`, ob der Server hört. Alle Wege (Schalter im Dialog, Menü, Kopf- und
+  Statusleiste, Palette) gehen über `setMcpEnabled`/`toggleMcp`; nur dort ändert sich die Wahl, und dort kommt der Hinweis,
+  dass sich die Sitzungen nicht verständigen können. Ein belegter Port und das Anhalten beim Übernehmen von Port, Adresse oder
+  Netzzugang ändern sie nicht; neu gestartet wird danach, wenn die Wahl „an“ ist. Zurücksetzen schaltet ihn ein
+  (`SettingsIo::resetOnlyKeys`), Export, Import und gespeicherte Sicht kennen den Schlüssel nicht. Test `test_settingsfixes`.
+- **Löschen fragt (QTMUX-252):** `qml/dialogs/DeleteEntryDialog.qml` für Verbindungsprofil und Geheimnis. Beide Listen kennen
+  Einträge nur am Namen, darum schließt JEDE Änderung ihrer Liste die Frage; Enter bricht immer ab.
 - **Zurücksetzen / Export / Import (Design 1a, Stufe 6):** `SettingsIo`
   ([src/viewmodels/SettingsIo.h](../src/viewmodels/SettingsIo.h), Context-Property `SettingsIo`)
   plus die zwei Textknöpfe in der Kopfzeile. Export als JSON mit Kopf
@@ -1486,7 +1494,10 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   `send_keys` zu unterscheiden. Darum zwei eigene Eingänge: `Session::writeFromUser`
   (aus `TerminalItem::sendInput`, also `keyPressEvent`) und `pasteFromUser` (aus
   `doPaste`); die Broadcast-Eingabe des Menschen geht über
-  `SessionModel::writeToAllFromUser`. `write`/`writePasted`/`writeWithEnter` bleiben der
+  `SessionModel::writeToAllFromUser`, eine Einfügung an alle über `SessionModel::pasteFromUser`, das je Session
+  `Session::pasteFromUser` ruft. Bis QTMUX-252 ging sie als Tastendruck hinaus: ohne Rahmen (Modus 2004), ohne Entfernen des
+  Endzeichens, ohne Rückfrage. Die Rückfrage bei „an alle“ merkt sich Text und Sitzungen; wer später dazukommt, bekommt
+  nichts. `write`/`writePasted`/`writeWithEnter` bleiben der
   maschinelle Weg und fassen den Merker nie an (sonst sperrte sich ein Agent mit seinem
   eigenen `send_text` aus). Das Mausrad ist Navigation und bleibt bei `write`.
   Wirkung: `mayDispatchNext` blockt bei `ownerTyping` in **beiden** Zweigen (auch bei
@@ -2981,8 +2992,14 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   `QGuiApplication` per `CFPreferencesSetAppValue` aus `ui/language` setzen (argv-Injektion
   wirkt NICHT); Laufzeit-Wechsel greift fürs native App-Menü erst nach Neustart.
 - Native Menüs rendern keine QML-Icons (QTMUX-13, deferred).
-- Quake-Modus: Carbon `RegisterEventHotKey` (Ctrl+`), ohne Bedienungshilfen-Rechte;
-  Windows/Linux Stub. Session-Nav macOS: `Meta+Tab` (Ctrl+Tab = Cmd+Tab gehört dem OS).
+- **Quake-Modus:** Carbon `RegisterEventHotKey`, ohne Bedienungshilfen-Rechte; Windows/Linux Stub. Die Taste wählt
+  `quakeKeyFor` (`src/core/GlobalHotkey.h`, Regeln dort; Test `test_quakekey`) nach den Zeichen der Belegung
+  (QTMUX-252). 🔑 Bis dahin stand 0x32 fest da: auf einer deutschen ISO-Tastatur ist das „<“, „^“ hat dort 0x0A. Auf einer
+  ANSI-Tastatur gibt es 0x0A nicht. `UCKeyTranslate` liefert für beide Bauarten dieselbe Tabelle (gemessen, macOS 27), darum
+  braucht die Wahl zusätzlich `KBGetLayoutType(LMGetKbdType())`. Einen Wechsel der Belegung meldet macOS (Benachrichtigung
+  über die Eingabequelle), einen der Tastatur nicht; darum liest `refresh()` auch beim Aktivwerden des Fensters neu.
+  Tests melden nie eine echte Taste an (`tests/SilentHotkey.h`).
+  Session-Nav macOS: `Meta+Tab` (Ctrl+Tab = Cmd+Tab gehört dem OS).
 - Einstellungen-Shortcut bewusst String „Ctrl+," statt `StandardKey.Preferences`
   (macOS verschöbe ihn ins App-Menü).
 

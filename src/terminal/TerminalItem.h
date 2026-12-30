@@ -135,8 +135,11 @@ public:
     /// Bei mehrzeiligem Inhalt + aktiver Warnung wird stattdessen
     /// `multilinePasteWarning` ausgelöst (QML bestätigt via confirmPaste()).
     Q_INVOKABLE void paste();
-    /// Führt eine zuvor zurückgehaltene (mehrzeilige) Einfügung aus.
+    /// Führt eine zuvor zurückgehaltene (mehrzeilige) Einfügung aus, in der Session, für die gefragt wurde.
     Q_INVOKABLE void confirmPaste();
+    /// Gibt eine zurückgehaltene Einfügung heraus und vergisst sie hier. Für „Eingabe an alle“: Dann hält sie das Fenster,
+    /// zusammen mit den Terminals, die die Rückfrage genannt hat.
+    Q_INVOKABLE QByteArray takePendingPaste();
     /// Verwirft eine zurückgehaltene Einfügung.
     Q_INVOKABLE void cancelPaste();
     /// Öffnet die ausführbare Datei, für die `executableOpenRequested` nachgefragt hat. Das Ziel
@@ -176,8 +179,10 @@ signals:
     void contextMenuRequested();
     /// Cmd/Strg+Mausrad — QML passt die globale Schriftgröße an (delta +1/−1).
     void zoomRequested(int delta);
-    /// Im Broadcast-Modus: getippte/eingefügte Bytes, die QML an ALLE Sessions verteilt.
+    /// Im Broadcast-Modus: getippte Bytes, die QML an ALLE Sessions verteilt.
     void inputForBroadcast(const QByteArray &data);
+    /// Dasselbe für eine Einfügung: Jede Session behandelt sie wie eine Einfügung in sie allein (`Session::pasteFromUser`).
+    void pasteForBroadcast(const QByteArray &data);
     void broadcastChanged();
     void copyOnSelectChanged();
     void rightClickPasteChanged();
@@ -326,6 +331,7 @@ private:
     QTimer m_appMouseHintTimer;        // blendet den Hinweis wieder aus
     QPoint m_appMouseDragStart{-1, -1}; // Startzelle eines an die App gehenden Drags
     QByteArray m_pendingPaste;         // zurückgehaltene Einfügung (Multiline-Warnung)
+    QPointer<Session> m_pendingSession; // die Session, für die gefragt wurde
 
     // Scrollback-Ansicht: 0 = Live-Boden, >0 = so viele Zeilen in die Historie.
     int m_scrollOffset = 0;

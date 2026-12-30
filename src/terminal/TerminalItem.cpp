@@ -1213,8 +1213,9 @@ void TerminalItem::paste() {
     QByteArray data = t.toUtf8();
     data.replace("\r\n", "\r");
     data.replace('\n', '\r');
-    if (!m_broadcast && m_pasteWarnMultiline && data.contains('\r')) {
+    if (m_pasteWarnMultiline && data.contains('\r')) {
         m_pendingPaste = data;
+        m_pendingSession = m_session;
         emit multilinePasteWarning(static_cast<int>(data.count('\r')) + 1);
         return;
     }
@@ -1222,16 +1223,23 @@ void TerminalItem::paste() {
 }
 
 void TerminalItem::confirmPaste() {
-    const QByteArray d = m_pendingPaste;
-    m_pendingPaste.clear();
-    doPaste(d);
+    // Nicht über doPaste(): Während die Frage offen war, kann dieses Pane eine andere Session bekommen haben
+    // oder „Eingabe an alle“ eingeschaltet worden sein. Gefragt war nach dieser einen.
+    const QPointer<Session> s = m_pendingSession;
+    const QByteArray d = takePendingPaste();
+    if (s && !d.isEmpty()) s->pasteFromUser(d);
 }
 
-void TerminalItem::cancelPaste() { m_pendingPaste.clear(); }
+QByteArray TerminalItem::takePendingPaste() {
+    m_pendingSession = nullptr;
+    return std::exchange(m_pendingPaste, {});
+}
+
+void TerminalItem::cancelPaste() { takePendingPaste(); }
 
 void TerminalItem::doPaste(const QByteArray &data) {
     if (data.isEmpty()) return;
-    if (m_broadcast) { emit inputForBroadcast(data); return; }
+    if (m_broadcast) { emit pasteForBroadcast(data); return; }
     // Session::writePasted rahmt (Modus 2004) und entfernt ein eingebettetes
     // ESC[201~ — eine Zwischenablage kann den End-Marker enthalten (etwa von einer
     // Webseite untergeschoben) und bräche sonst aus dem Rahmen aus.

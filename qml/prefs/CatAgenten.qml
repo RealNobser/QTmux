@@ -357,15 +357,17 @@ CatPage {
         title: qsTr("Agenten-Steuerung (MCP)")
         PrefRow {
             title: qsTr("MCP-Server aktiv")
-            description: page.host.mcp.lastError.length > 0
+            description: !page.host.app.mcpEnabled ? page.host.app.mcpOffNotice
+                         : page.host.mcp.lastError.length > 0
                          ? page.host.mcp.lastError
                          : qsTr("Erreichbar unter %1:%2. Der Secrets-Vault ist über MCP "
                               + "bewusst NICHT erreichbar, und die Einstellungen dieser "
                               + "Gruppe lassen sich über MCP nicht ändern.")
                            .arg(page.host.mcp.effectiveBindAddress).arg(page.host.mcp.port)
             AppSwitch {
-                checked: page.host.mcp.listening
-                onToggled: checked ? page.host.mcp.start() : page.host.mcp.stop()
+                objectName: "swMcp"
+                checked: page.host.app.mcpEnabled
+                onToggled: page.host.app.setMcpEnabled(checked)
             }
         }
         PrefRow {
@@ -482,15 +484,16 @@ CatPage {
     }
 
     // Portwechsel (QTMUX-46): erst auf Klick/Enter anwenden, nicht bei jedem Anschlag.
+    // Neu gestartet wird nach der Wahl „MCP-Server aktiv“, nicht danach, ob er gerade hört: War der alte Port belegt, ist der
+    // neue der nächste Versuch. Die Wahl selbst ändert keine der drei Funktionen.
     property string mcpPortError: ""
     function applyMcpPort(field) {
         const p = parseInt(field.text)
         if (!(p >= 1024 && p <= 65535)) { mcpPortError = qsTr("Bitte einen Port zwischen 1024 und 65535 angeben."); return }
         mcpPortError = ""
-        const wasListening = page.host.mcp.listening
-        if (wasListening) page.host.mcp.stop()
+        page.host.mcp.stop()
         page.host.mcp.port = p
-        if (wasListening && !page.host.mcp.start())
+        if (page.host.app.mcpEnabled && !page.host.mcp.start())
             mcpPortError = qsTr("Port %1 ließ sich nicht öffnen (belegt?). Server ist aus.").arg(p)
     }
 
@@ -502,19 +505,17 @@ CatPage {
     property bool tokenVisible: false
     function applyMcpBind(text) {
         mcpBindError = ""
-        const wasListening = page.host.mcp.listening
-        if (wasListening) page.host.mcp.stop()
+        page.host.mcp.stop()
         page.host.mcp.bindAddress = text
-        if (wasListening && !page.host.mcp.start())
+        if (page.host.app.mcpEnabled && !page.host.mcp.start())
             mcpBindError = page.host.mcp.lastError
     }
     function applyNetworkAccess(on) {
         mcpBindError = ""
-        const wasListening = page.host.mcp.listening
-        if (wasListening) page.host.mcp.stop()
+        page.host.mcp.stop()
         page.host.mcp.setNetworkAccess(on)
         if (on) page.tokenVisible = true    // das erzeugte Token muss man ablesen können
-        if (wasListening && !page.host.mcp.start())
+        if (page.host.app.mcpEnabled && !page.host.mcp.start())
             mcpBindError = page.host.mcp.lastError
     }
 }

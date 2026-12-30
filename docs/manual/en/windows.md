@@ -127,8 +127,13 @@ the mouse wheel works too. The size applies to all terminals.
 
 ## Quake mode (macOS only)
 
-Turn it on under **Settings › General**. The Control key together with the key to the left of 1 (⌃` on US
-keyboards, ⌃^ on German ones) then brings QTmux to the front from any program and hides it again.
+Turn it on under **Settings › General**. The Control key together with the ` key (⌃`) then brings QTmux to
+the front from any program and hides it again. On German keyboards it is the key to the left of 1 (⌃^). If
+neither ` nor ^ has a key of its own in your layout, the key to the left of 1 is used. The switch shows
+which combination applies, and also says so if macOS does not accept it.
+
+If you change the keyboard layout, QTmux follows right away. If you connect another keyboard, it follows
+once you have used it and then switched to QTmux.
 
 ## All keyboard shortcuts
 

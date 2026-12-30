@@ -10,6 +10,7 @@ import QTmux
 CatPage {
     id: page
     heading: qsTr("Allgemein")
+    readonly property string quakeKey: QuakeHotkey.keyName.length > 0 ? QuakeHotkey.keyName : qsTr("(Taste links neben der 1)")
     subtitle: qsTr("Sprache, Erscheinungs-Modus und Verhalten beim Start und Beenden.")
 
     PrefAnchor {
@@ -120,7 +121,9 @@ CatPage {
             PrefRow {
                 title: qsTr("Quake-Modus")
                 description: Qt.platform.os === "osx"
-                             ? qsTr("Globaler Hotkey Strg+^ blendet QTmux überall ein und aus.")
+                             ? (QuakeHotkey.failed
+                                ? qsTr("Strg+%1 ließ sich nicht anmelden. Vielleicht verwendet ein anderes Programm diese Kombination.").arg(page.quakeKey)
+                                : qsTr("Globaler Hotkey Strg+%1 blendet QTmux überall ein und aus.").arg(page.quakeKey))
                              : qsTr("Derzeit nur unter macOS verfügbar.")
                 rowEnabled: Qt.platform.os === "osx"
                 AppSwitch {

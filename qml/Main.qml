@@ -342,7 +342,7 @@ ApplicationWindow {
             const s = sessions.sessionAt(window.connectProfile(p, focus))
             mcp.provideResult(true, String(s ? s.sessionId : -1))
         }
-        Component.onCompleted: start()
+        Component.onCompleted: if (window.mcpEnabled) start()
     }
 
     // Zwischenspeicher für die sessionIds, die gerade aus dem Model entfernt werden
@@ -543,7 +543,7 @@ ApplicationWindow {
     // Bewusst NICHT persistiert (Footgun) — startet je Sitzung aus.
     property bool broadcastInput: false
 
-    // Quake-Modus (QTMUX-20): globaler Hotkey (Ctrl+`) blendet das Fenster ein/aus,
+    // Quake-Modus (QTMUX-20): globaler Hotkey (Taste: GlobalHotkey.h) blendet das Fenster ein/aus,
     // auch wenn QTmux nicht im Vordergrund ist. Persistiert.
     property bool quakeMode: false
     onQuakeModeChanged: QuakeHotkey.setEnabled(quakeMode)
@@ -561,6 +561,20 @@ ApplicationWindow {
         target: QuakeHotkey
         function onActivated() { window.toggleQuake() }
     }
+
+    // „MCP-Server aktiv“ (QTMUX-252): die WAHL des Menschen, gespeichert. Ob er wirklich hört, sagt `mcp.listening`; ein
+    // Startfehler (Port belegt) und das kurze Anhalten beim Übernehmen von Port oder Adresse ändern die Wahl nicht.
+    // Jeder Schalter geht über diese zwei Funktionen.
+    property bool mcpEnabled: true
+    readonly property string mcpOffNotice: qsTr("Der MCP-Server ist ausgeschaltet, auch nach dem nächsten Start von QTmux. "
+                                              + "Die Sitzungen können sich so lange nicht verständigen.")
+    function setMcpEnabled(on) {
+        mcpEnabled = on
+        if (on) { mcp.start(); return }
+        mcp.stop()
+        notifyToast(mcpOffNotice)
+    }
+    function toggleMcp() { setMcpEnabled(!mcp.listening) }
 
     // Terminal-Komfortoptionen (PuTTY-Stil), persistiert:
     property bool copyOnSelect: false       // Auswahl automatisch kopieren
@@ -747,9 +761,16 @@ ApplicationWindow {
 
     // Mehrzeilige Einfügung: das betroffene Terminal merken und nachfragen.
     property var pendingPasteTerm: null
+    // „Eingabe an alle“: Gemerkt sind der Text und die Terminals, die die Frage zählt. Was sich ändert, während sie offen
+    // ist (Terminals, der Schalter), macht daraus nie mehr oder andere.
+    property var pendingPasteIds: []
+    property var pendingPasteData: null
     function askMultilinePaste(term, lines) {
         pendingPasteTerm = term
+        pendingPasteIds = term.broadcast ? sessions.sessionIds() : []
+        pendingPasteData = term.broadcast ? term.takePendingPaste() : null
         pasteWarnDialog.lineCount = lines
+        pasteWarnDialog.terminalCount = pendingPasteIds.length
         pasteWarnDialog.open()
     }
 
@@ -1492,6 +1513,7 @@ ApplicationWindow {
     // Broadcast-Eingabe kommt aus einem Terminal, also vom Menschen: über den
     // Menschen-Eingang, damit jede Session ihren Merker „getippt, nicht abgeschickt“ führt.
     function broadcastWrite(data) { sessions.writeToAllFromUser(data) }
+    function broadcastPaste(data) { sessions.pasteFromUser(sessions.sessionIds(), data) }
     function popupTermContextMenu(term) {
         // Link unter dem auslösenden Rechtsklick übernehmen (einmalig beim Öffnen —
         // das Menü ist modal, der Wert kann sich währenddessen nicht ändern).
@@ -2385,7 +2407,7 @@ ApplicationWindow {
 
     // Wird das Fenster (wieder) aktiv, den Tastaturfokus auf das aktive Pane legen,
     // damit man ohne Klick ins Terminal sofort tippen kann.
-    onActiveChanged: if (active) focusActivePane()
+    onActiveChanged: if (active) { QuakeHotkey.refresh(); focusActivePane() }
 
     // Beim Schließen erst nachfragen (QTMUX-41), dann den Zustand sichern (braucht
     // laufende Prozesse für das aktuelle Arbeitsverzeichnis) und alle Prozesse/
@@ -2448,6 +2470,7 @@ ApplicationWindow {
         property alias confirmClose: window.confirmClose
         property alias restoreSessionMode: window.restoreSessionMode
         property alias preventSleep: window.preventSleep
+        property alias mcpEnabled: window.mcpEnabled
         property alias stallMinutes: window.stallMinutes
         property alias restoreAgents: window.restoreAgents
         property alias resumeAgentMode: window.resumeAgentMode
@@ -2498,6 +2521,8 @@ ApplicationWindow {
         case "ui/language":  App.reloadLanguage(); break
         case "ui/themeMode": Theme.reload(); break
         case "mcp/port":     mcp.reloadPort(); break
+        // Nur vom Zurücksetzen (SettingsIo::resetOnlyKeys), also immer der Standard.
+        case "window/mcpEnabled": window.setMcpEnabled(true); break
         // QTMUX-127: Bind-Adresse liegt ebenfalls in C++ (Env vor Einstellung).
         // `mcp/token` steht bewusst NICHT in der Export-Allowlist (SettingsIo) — ein
         // Geheimnis gehört nicht in eine Datei, die weitergegeben wird — und kann
@@ -2794,7 +2819,7 @@ ApplicationWindow {
                             : qsTr("MCP-Server starten")
         shortcut: Hotkeys.bindings["actMcpToggle"]
         enabled: !prefs.capturing
-        onTriggered: mcp.listening ? mcp.stop() : mcp.start()
+        onTriggered: window.toggleMcp()
     }
     // Online-Update, Vertrag V2: „Nach Updates suchen …“ ist der Weg von Hand. Der
     // Ablauf entscheidet, ob er einen schon bekannten Stand zeigt (Fund der stillen
@@ -2935,7 +2960,7 @@ ApplicationWindow {
         onNextErrorRequested: window.openNextSessionWith(SessionModel.ErrorAlert)
         onNextStalledRequested: window.openNextSessionWith(SessionModel.StalledAlert)
         onRestoreReportRequested: window.showRestoreReport()
-        onMcpToggleRequested: mcp.listening ? mcp.stop() : mcp.start()
+        onMcpToggleRequested: window.toggleMcp()
         onMcpSettingsRequested: prefs.open("agenten")
         onVaultRequested: prefs.open("vault")
         onBroadcastToggleRequested: window.broadcastInput = !window.broadcastInput
@@ -2971,7 +2996,7 @@ ApplicationWindow {
         onBroadcastToggleRequested: window.broadcastInput = !window.broadcastInput
         onOverviewToggleRequested: actOverview.trigger()
         onThemeToggleRequested: Theme.toggle()
-        onMcpToggleRequested: mcp.listening ? mcp.stop() : mcp.start()
+        onMcpToggleRequested: window.toggleMcp()
         onSettingsRequested: prefs.open()
         onAboutRequested: aboutDialog.open()
         onLeaveRequested: window.focusActivePane()
@@ -3051,7 +3076,7 @@ ApplicationWindow {
               sub: "", icon: "split-v",
               run: function(){ window.statusBarVisible = !window.statusBarVisible } },
             { safe: true, title: qsTr("Einstellungen …"),            sub: window.paletteKeys("actSettings"), icon: "gear",            run: function(){ prefs.open() } },
-            { safe: true, title: qsTr("MCP-Server umschalten"),      sub: window.paletteKeys("actMcpToggle"), icon: "broadcast",       run: function(){ mcp.listening ? mcp.stop() : mcp.start() } },
+            { safe: true, title: qsTr("MCP-Server umschalten"),      sub: window.paletteKeys("actMcpToggle"), icon: "broadcast",       run: function(){ window.toggleMcp() } },
             // QTMUX-127: Der Netzzugang ist eine Sicherheitsentscheidung
             // und gehört deshalb NICHT als Ein-Klick-Schalter hierher —
             // die Palette führt zur Seite, entschieden wird dort (mit
@@ -4517,16 +4542,29 @@ ApplicationWindow {
         id: pasteWarnDialog
         width: 420
         property int lineCount: 0
+        property int terminalCount: 0   // „Eingabe an alle“: so viele bekommen den Text
         title: qsTr("Mehrzeilig einfügen?")
         standardButtons: Dialog.Ok | Dialog.Cancel
-        onAccepted: if (window.pendingPasteTerm) window.pendingPasteTerm.confirmPaste()
-        onRejected: if (window.pendingPasteTerm) window.pendingPasteTerm.cancelPaste()
+        onAccepted: {
+            const ids = window.pendingPasteIds, data = window.pendingPasteData
+            window.pendingPasteData = null
+            if (data) sessions.pasteFromUser(ids, data)
+            else if (window.pendingPasteTerm) window.pendingPasteTerm.confirmPaste()
+        }
+        onRejected: {
+            window.pendingPasteData = null
+            if (window.pendingPasteTerm) window.pendingPasteTerm.cancelPaste()
+        }
         Label {
             textFormat: Text.PlainText
             width: 380
             wrapMode: Text.WordWrap
             color: Theme.textBright
-            text: qsTr("Der Inhalt der Zwischenablage hat %1 Zeilen und könnte mehrere Befehle ausführen. Trotzdem einfügen?").arg(pasteWarnDialog.lineCount)
+            text: pasteWarnDialog.terminalCount > 1
+                  ? qsTr("Der Inhalt der Zwischenablage hat %1 Zeilen und könnte mehrere Befehle ausführen. "
+                       + "Er geht an alle %2 Terminals, denn „Eingabe an alle Sessions“ ist eingeschaltet. Trotzdem einfügen?")
+                        .arg(pasteWarnDialog.lineCount).arg(pasteWarnDialog.terminalCount)
+                  : qsTr("Der Inhalt der Zwischenablage hat %1 Zeilen und könnte mehrere Befehle ausführen. Trotzdem einfügen?").arg(pasteWarnDialog.lineCount)
         }
     }
 

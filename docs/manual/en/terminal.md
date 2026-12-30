@@ -23,7 +23,9 @@ paste.
 
 ### Pasting several lines
 
-In a shell, several lines act like several submitted commands. So QTmux asks first.
+In a shell, several lines act like several submitted commands. So QTmux asks first. If
+[input to all sessions](agents.md#input-to-all-sessions) is on, the question also says how many terminals
+the text goes to.
 
 ![Question before pasting several lines](../images/terminal/paste-en.png)
 

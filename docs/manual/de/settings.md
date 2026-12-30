@@ -71,7 +71,8 @@ löscht aber auch Ihre Verbindungsprofile und eigene Farbschemata.
 **Import / Export** schreibt Ihre Einstellungen in eine Datei, zum Beispiel für einen zweiten Rechner.
 Vor einem Import zeigt QTmux, was sich ändern würde.
 
-Nicht in der Datei stehen: der Secrets-Vault, das Zugriffs-Token des MCP-Servers und Ihre Fenster.
+Nicht in der Datei stehen: der Secrets-Vault, das Zugriffs-Token des MCP-Servers, ob er aktiv ist, und Ihre
+Fenster.
 Fenster, Projekte und Rollen nehmen Sie mit einer [gespeicherten Sicht](restore.md#auf-einen-anderen-rechner-mitnehmen) mit.
 Verbindungsprofile sind enthalten, also auch Rechner- und Benutzernamen; bedenken Sie das, bevor Sie die
 Datei weitergeben.

@@ -36,6 +36,8 @@ You can also connect from the command palette: type “Connect” and the name.
 After a restart, QTmux sets up SSH connections again. It doesn't enter the password or the commands by
 itself in that case.
 
+The trash can deletes a profile after QTmux has asked, giving its name.
+
 ## Transferring files (SFTP)
 
 SSH profiles also have an **SFTP** button.
@@ -57,6 +59,9 @@ The vault stores passwords, passphrases and tokens in encrypted form: **File ›
 The first time, you set a master password.
 
 > **The master password can't be recovered.** If you forget it, the stored secrets are lost.
+
+The trash can deletes a secret after QTmux has asked, giving its name. After that, there is no way to get it
+back.
 
 The vault stays open until you click **Lock** or quit QTmux. The status bar shows “Vault unlocked” or “Vault
 locked”. Agents never get at its contents through [remote control](mcp.md).

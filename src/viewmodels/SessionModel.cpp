@@ -680,6 +680,18 @@ void SessionModel::writeToAllFromUser(const QByteArray &data) {
         if (s) s->writeFromUser(data);
 }
 
+QList<int> SessionModel::sessionIds() const {
+    QList<int> ids;
+    for (Session *s : m_sessions)
+        if (s) ids << s->id();
+    return ids;
+}
+
+void SessionModel::pasteFromUser(const QList<int> &ids, const QByteArray &data) {
+    for (int id : ids)
+        if (Session *s = sessionById(id)) s->pasteFromUser(data);
+}
+
 QStringList SessionModel::sessionsWithOwnerTyping() const {
     QStringList ids;
     for (Session *s : m_sessions)

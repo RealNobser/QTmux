@@ -45,20 +45,11 @@ QList<Block> blocksInTheSource()
     return out;
 }
 
-/// Steht statt des globalen Tastenkürzels da: Ein eingeschalteter Quake-Modus meldete sonst eines beim System an.
-class NoHotkey : public QObject {
-    Q_OBJECT
-public:
-    Q_INVOKABLE bool setEnabled(bool) { return true; }
-signals:
-    void activated();
-};
 }  // namespace
 
 class TestSettingsUpgrade : public QObject {
     Q_OBJECT
     UnseenMain m_main;
-    NoHotkey m_hotkey;
     QVariantMap m_default;   // „gruppe/schlüssel“ → Vorgabe, am Programm ohne gespeicherte Einstellungen gelesen
     QVariantMap m_mine;      // dasselbe mit anderen Werten
     QString m_testShell;
@@ -144,7 +135,6 @@ private slots:
         m_main.prepare(QStringLiteral("settingsupgrade"));
         if (QTest::currentTestFailed()) return;
 #endif
-        m_main.quake = &m_hotkey;
         m_testShell = u'"' + QCoreApplication::applicationFilePath() + QStringLiteral("\" --test-shell");
         store({});
         start();

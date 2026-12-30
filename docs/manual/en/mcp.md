@@ -22,7 +22,11 @@ This is how a controlling agent hands out tasks to others and learns when they a
 ## On and off
 
 The server is on by default and can only be reached by programs on your computer. The status bar shows
-“MCP :7345”. Click it to stop or start the server, or use **Agent › Stop MCP server** (⇧⌘A / Ctrl+Shift+A).
+“MCP :7345”. Click it to stop or start the server, or use **Agent › Stop MCP server** (⇧⌘A / Ctrl+Shift+A)
+or the switch **MCP server active** under **Settings › Agents & MCP**.
+
+Your choice also applies after the next start. While the server is off, the sessions cannot communicate with
+each other: no messages, no tasks, no “done” over MCP.
 
 ## Connecting an agent
 
