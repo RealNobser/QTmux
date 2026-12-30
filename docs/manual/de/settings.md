@@ -72,7 +72,8 @@ Verbindungsprofile, eingelesene Farbschemata, eigene Tastenkürzel und Ihre Vorl
 ## Export und Import
 
 **Import / Export** schreibt Ihre Einstellungen in eine Datei, zum Beispiel für einen zweiten Rechner.
-Vor einem Import zeigt QTmux, was sich ändern würde.
+Vor einem Import zeigt QTmux, was sich ändern würde. Bringt die Datei Verbindungsprofile oder eingelesene
+Farbschemata mit, ersetzt sie Ihre; QTmux nennt die, die danach fehlen.
 
 Nicht in der Datei stehen: der Secrets-Vault, das Zugriffs-Token des MCP-Servers, ob er aktiv ist, und Ihre
 Fenster.

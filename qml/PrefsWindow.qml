@@ -724,6 +724,19 @@ Window {
     // Import: erst die Vorschau der zu ändernden Schlüssel, dann schreiben.
     property url pendingImport: ""
     property var importEntries: []
+    property var importLosses: []
+    readonly property alias importPreviewDialog: importDialog
+    function previewImport(file) {
+        root.pendingImport = file
+        root.importEntries = SettingsIo.importPreview(file)
+        root.importLosses = SettingsIo.importLosses(file)
+        if (SettingsIo.lastError.length > 0) { ioErrorDialog.open(); return }
+        if (root.importEntries.length === 0) {
+            root.ioStatus = qsTr("Die Datei enthält keine abweichenden Einstellungen.")
+            return
+        }
+        importDialog.open()
+    }
     AppDialog {
         id: importDialog
         title: qsTr("Einstellungen importieren")
@@ -737,6 +750,18 @@ Window {
         }
         contentItem: ColumnLayout {
             spacing: 8
+            Text {
+                visible: root.importLosses.length > 0
+                textFormat: Text.PlainText
+                Layout.fillWidth: true
+                text: qsTr("Die Datei ersetzt Ihre Verbindungsprofile und Farbschemata. Danach fehlen: %1").arg(root.importLosses.join(", "))
+                color: Theme.warn
+                font.pixelSize: 13
+                font.bold: true
+                wrapMode: Text.Wrap
+                maximumLineCount: 6
+                elide: Text.ElideRight
+            }
             Text {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
@@ -822,15 +847,6 @@ Window {
         title: qsTr("Einstellungen importieren")
         fileMode: FileDialog.OpenFile
         nameFilters: [ qsTr("QTmux-Einstellungen (*.json)"), qsTr("Alle Dateien (*)") ]
-        onAccepted: {
-            root.pendingImport = selectedFile
-            root.importEntries = SettingsIo.importPreview(selectedFile)
-            if (SettingsIo.lastError.length > 0) { ioErrorDialog.open(); return }
-            if (root.importEntries.length === 0) {
-                root.ioStatus = qsTr("Die Datei enthält keine abweichenden Einstellungen.")
-                return
-            }
-            importDialog.open()
-        }
+        onAccepted: root.previewImport(selectedFile)
     }
 }

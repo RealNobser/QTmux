@@ -712,13 +712,15 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   - *Zurücksetzen:* `PrefsWindow.askReset` fragt mit `ResetAskDialog.qml`, wenn `lossesOf` etwas nennt (Profile, eingelesene
     Farbschemata, eigene Kürzel, Vorlage des Rollensatzes), vor „alles“ immer. Auch die Knöpfe auf den Seiten gehen diesen Weg.
     **Wer eine Kategorie um etwas Selbstangelegtes erweitert, ergänzt `lossesOf`.** Ändert sich etwas davon, schließt die Frage.
+  - *Import:* Eine Datei ersetzt die Listen der Profile und Farbschemata als Ganzes; `SettingsIo::importLosses` nennt in der
+    Vorschau, was danach fehlt.
   - *Namen:* `ConnectionProfileRegistry::storeProfile` und `SecretsVault::addSecret` lehnen einen vergebenen Namen ab; die Dialoge
     sperren „OK“ schon beim Tippen (`AppDialog.okAllowed`). Groß- und Kleinschreibung unterscheidet Namen, Leerzeichen am Rand nicht.
   - *Tresor schreiben:* `QSaveFile`, und bei einem Fehlschlag gilt auch im Speicher wieder der alte Stand (`writeFailed`). 🔴 Bis
     1.14.0 leerte `QFile` mit `Truncate` die Datei vor dem Schreiben, und das Ergebnis prüfte niemand: Auf einer vollen Platte
     war der ganze Tresor verloren und der Vorgang galt als gelungen (nachgestellt mit einer Größengrenze je Prozess).
   - *Ablage der Profile:* `beginWriteArray` lässt Blöcke hinter einer kürzer gewordenen Liste stehen. `persist` räumt darum die
-    Gruppe vorher aus, `load` die Reste früherer Fassungen. Sonst nahm der Export Rechner und Benutzer gelöschter Profile mit.
+    Gruppe vorher aus, `load` die Reste früherer Fassungen (`storedNames` sagt, was gilt, auch ohne lesbare Zahl). Sonst nahm der Export Rechner und Benutzer gelöschter Profile mit.
 - **Zurücksetzen / Export / Import (Design 1a, Stufe 6):** `SettingsIo`
   ([src/viewmodels/SettingsIo.h](../src/viewmodels/SettingsIo.h), Context-Property `SettingsIo`)
   plus die zwei Textknöpfe in der Kopfzeile. Export als JSON mit Kopf

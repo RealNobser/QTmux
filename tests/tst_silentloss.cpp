@@ -274,16 +274,22 @@ private slots:
     void theCountChangesMeanwhile_data()
     {
         QTest::addColumn<QString>("page");
-        for (const char *p : kPages) QTest::newRow(p) << QString::fromLatin1(p);
+        QTest::addColumn<bool>("all");
+        for (const char *p : kPages) {
+            QTest::addRow("%s, diese Seite", p) << QString::fromLatin1(p) << false;
+            QTest::addRow("%s, alles", p) << QString::fromLatin1(p) << true;
+        }
     }
     void theCountChangesMeanwhile()
     {
         QFETCH(QString, page);
         start();
         if (QTest::currentTestFailed()) return;
+        QFETCH(bool, all);
         own(page);
         openPrefs(page);
-        resetPage();
+        if (all) QVERIFY(QMetaObject::invokeMethod(m_prefs, "askResetAll"));
+        else resetPage();
         QTRY_VERIFY(asking());
         if (page == u"verbindungen") profile(QStringLiteral("zwei"), QStringLiteral("anders.example.org"));
         else own(page);
@@ -291,6 +297,43 @@ private slots:
         QTRY_VERIFY(!asking());
         QVERIFY(dialogsSettled(question()) && QMetaObject::invokeMethod(question(), "confirm"));
         QVERIFY(stillThere(page));
+    }
+
+    /// Eine Datei mit weniger Profilen oder Farbschemata: Die Vorschau nennt, was dadurch verschwindet.
+    void anImportNamesWhatItDrops()
+    {
+        start();
+        if (QTest::currentTestFailed()) return;
+        QTemporaryDir d;
+        const QUrl none = QUrl::fromLocalFile(d.filePath(QStringLiteral("leer.json")));
+        const QUrl one = QUrl::fromLocalFile(d.filePath(QStringLiteral("eins.json")));
+        const QUrl full = QUrl::fromLocalFile(d.filePath(QStringLiteral("alles.json")));
+        SettingsIo *io = m_main.settingsIo();
+        own(QStringLiteral("erscheinungsbild"));
+        io->resetCategory(QStringLiteral("erscheinungsbild"));
+        ColorSchemeRegistry::instance()->setDarkScheme(QStringLiteral("QTmux Hell"));   // schreibt die leere Liste
+        profile(QStringLiteral("eins"), QStringLiteral("c.example.org"));
+        QVERIFY(io->exportToFile(one));
+        profiles()->removeProfile(QStringLiteral("eins"));
+        QVERIFY(io->exportToFile(none));
+        own(QStringLiteral("verbindungen"));
+        own(QStringLiteral("erscheinungsbild"));
+        QVERIFY(io->exportToFile(full));
+        const QString scheme = ColorSchemeRegistry::instance()->names().last();
+        const auto lost = [&](const QUrl &u) { QStringList l; QMetaObject::invokeMethod(io, "importLosses", Q_RETURN_ARG(QStringList, l), Q_ARG(QUrl, u)); return l; };
+        QCOMPARE(lost(none), (QStringList{"eins", "zwei", scheme}));
+        QCOMPARE(lost(one), (QStringList{"zwei", scheme}));
+        QCOMPARE(lost(full), QStringList());
+        openPrefs(QStringLiteral("allgemein"));
+        QVERIFY(QMetaObject::invokeMethod(m_prefs, "previewImport", Q_ARG(QVariant, QVariant::fromValue(one))));
+        QObject *dialog = m_prefs->property("importPreviewDialog").value<QObject *>();
+        QTRY_VERIFY(dialog && dialog->property("opened").toBool());
+        const QString text = shownTexts(dialog->property("contentItem").value<QQuickItem *>()).join(u'\n');
+        QVERIFY2(text.contains(QStringLiteral("zwei, ") + scheme), qPrintable(text));
+        shot(m_prefs, QStringLiteral("import-verlust-de"));
+        QCOMPARE(names().size(), 2);
+        QVERIFY(QMetaObject::invokeMethod(dialog, "accept"));
+        QCOMPARE(names(), QStringList{"eins@c.example.org"});
     }
 
     // --- 2 --------------------------------------------------------------------------------------
@@ -406,6 +449,12 @@ private slots:
             QVERIFY(ask->property("visible").toBool());
             QVERIFY(shownTexts(ask->property("contentItem").value<QQuickItem *>()).join(u' ').contains(says));
             shot(m_prefs, QStringLiteral("vault-loeschen-scheitert-de"));
+            QCOMPARE(shown(), before);
+            unblock();
+            QVERIFY(dialogsSettled(ask) && QMetaObject::invokeMethod(ask, "confirm"));   // ein zweiter Versuch gelingt
+            QTRY_VERIFY(!ask->property("visible").toBool());
+            QCOMPARE(stored(), QVariantMap());
+            return;
         } else if (what == u"Master-Passwort") {
             js(QStringLiteral("vaultChangePwDialog.open()"));
             js(QStringLiteral("cpOld.text = '%1'; cpNew.text = 'anderes'; cpConfirm.text = 'anderes'").arg(kMaster));

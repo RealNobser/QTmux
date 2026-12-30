@@ -317,6 +317,27 @@ QVariantList SettingsIo::importPreview(const QUrl &url) {
     return out;
 }
 
+QStringList SettingsIo::importLosses(const QUrl &url) {
+    const QVariantMap in = readFile(url);
+    QSettings s;
+    const auto after = [&](const QString &k) { return in.contains(k) ? in.value(k) : s.value(k); };
+    const auto now = [&](const QString &k) { return s.value(k); };
+    const auto schemes = [](const QVariant &v) {
+        QStringList out;
+        for (const QString &line : v.toStringList()) out << line.section(QLatin1Char('|'), 0, 0);
+        return out;
+    };
+    const auto missing = [](const QStringList &before, const QStringList &then) {
+        QStringList out;
+        for (const QString &n : before)
+            if (!n.isEmpty() && !then.contains(n)) out << n;
+        return out;
+    };
+    const QString kSchemes = QStringLiteral("colorSchemes/imported");
+    return missing(ConnectionProfileRegistry::storedNames(now), ConnectionProfileRegistry::storedNames(after))
+           + missing(schemes(now(kSchemes)), schemes(after(kSchemes)));
+}
+
 QStringList SettingsIo::importFile(const QUrl &url) {
     const QVariantMap in = readFile(url);
     if (in.isEmpty()) return {};

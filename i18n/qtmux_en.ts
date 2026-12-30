@@ -93,7 +93,7 @@
 <context>
     <name>AppDialog</name>
     <message>
-        <location filename="../qml/Ui/AppDialog.qml" line="77"/>
+        <location filename="../qml/Ui/AppDialog.qml" line="85"/>
         <source>Abbrechen</source>
         <translation>Cancel</translation>
     </message>
@@ -5389,70 +5389,75 @@ Nicht angetastet werden: die offenen Fenster und Sessions sowie der Secrets-Vaul
 Left untouched: the open windows and sessions, and the secrets vault (which is stored encrypted outside the settings).</translation>
     </message>
     <message>
-        <location filename="../qml/PrefsWindow.qml" line="729"/>
-        <location filename="../qml/PrefsWindow.qml" line="822"/>
+        <location filename="../qml/PrefsWindow.qml" line="742"/>
+        <location filename="../qml/PrefsWindow.qml" line="847"/>
         <source>Einstellungen importieren</source>
         <translation>Import settings</translation>
     </message>
     <message>
-        <location filename="../qml/PrefsWindow.qml" line="735"/>
+        <location filename="../qml/PrefsWindow.qml" line="748"/>
         <source>%1 Einstellungen übernommen.</source>
         <translation>%1 settings applied.</translation>
     </message>
     <message>
-        <location filename="../qml/PrefsWindow.qml" line="736"/>
+        <location filename="../qml/PrefsWindow.qml" line="749"/>
         <source>Keine Einstellung geändert.</source>
         <translation>No setting changed.</translation>
     </message>
     <message>
-        <location filename="../qml/PrefsWindow.qml" line="743"/>
+        <location filename="../qml/PrefsWindow.qml" line="757"/>
+        <source>Die Datei ersetzt Ihre Verbindungsprofile und Farbschemata. Danach fehlen: %1</source>
+        <translation>The file replaces your connection profiles and color schemes. These will be missing afterwards: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/PrefsWindow.qml" line="768"/>
         <source>Diese Schlüssel würden geändert (%1):</source>
         <translation>These keys would change (%1):</translation>
     </message>
     <message>
-        <location filename="../qml/PrefsWindow.qml" line="775"/>
+        <location filename="../qml/PrefsWindow.qml" line="800"/>
         <source>wird übersprungen (unbekannter Schlüssel)</source>
         <translation>skipped (unknown key)</translation>
     </message>
     <message>
-        <location filename="../qml/PrefsWindow.qml" line="776"/>
+        <location filename="../qml/PrefsWindow.qml" line="801"/>
         <source>%1 → %2</source>
         <translation>%1 → %2</translation>
     </message>
     <message>
-        <location filename="../qml/PrefsWindow.qml" line="777"/>
+        <location filename="../qml/PrefsWindow.qml" line="802"/>
         <source>(nicht gesetzt)</source>
         <translation>(not set)</translation>
     </message>
     <message>
-        <location filename="../qml/PrefsWindow.qml" line="791"/>
+        <location filename="../qml/PrefsWindow.qml" line="816"/>
         <source>Fehler</source>
         <translation>error</translation>
     </message>
     <message>
-        <location filename="../qml/PrefsWindow.qml" line="805"/>
+        <location filename="../qml/PrefsWindow.qml" line="830"/>
         <source>Einstellungen exportieren</source>
         <translation>Export settings</translation>
     </message>
     <message>
-        <location filename="../qml/PrefsWindow.qml" line="812"/>
-        <location filename="../qml/PrefsWindow.qml" line="824"/>
+        <location filename="../qml/PrefsWindow.qml" line="837"/>
+        <location filename="../qml/PrefsWindow.qml" line="849"/>
         <source>QTmux-Einstellungen (*.json)</source>
         <translation>QTmux settings (*.json)</translation>
     </message>
     <message>
-        <location filename="../qml/PrefsWindow.qml" line="812"/>
-        <location filename="../qml/PrefsWindow.qml" line="824"/>
+        <location filename="../qml/PrefsWindow.qml" line="837"/>
+        <location filename="../qml/PrefsWindow.qml" line="849"/>
         <source>Alle Dateien (*)</source>
         <translation>All files (*)</translation>
     </message>
     <message>
-        <location filename="../qml/PrefsWindow.qml" line="815"/>
+        <location filename="../qml/PrefsWindow.qml" line="840"/>
         <source>Exportiert nach %1</source>
         <translation>Exported to %1</translation>
     </message>
     <message>
-        <location filename="../qml/PrefsWindow.qml" line="830"/>
+        <location filename="../qml/PrefsWindow.qml" line="735"/>
         <source>Die Datei enthält keine abweichenden Einstellungen.</source>
         <translation>The file contains no differing settings.</translation>
     </message>

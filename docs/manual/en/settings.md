@@ -71,7 +71,8 @@ settings …”.
 ## Export and import
 
 **Import / export** writes your settings to a file, for example for a second computer. Before an import,
-QTmux shows what would change.
+QTmux shows what would change. If the file contains connection profiles or imported color schemes, they
+replace yours; QTmux names those that would be missing afterwards.
 
 Not in the file: the Secrets Vault, the access token of the MCP server, whether it is active, and your windows. To take windows, projects
 and roles along, use a [saved view](restore.md#taking-a-view-to-another-computer). Connection profiles are included, and with them host and user names; keep that in mind before you pass the file on.

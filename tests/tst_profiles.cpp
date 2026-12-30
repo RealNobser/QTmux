@@ -70,11 +70,17 @@ private slots:
         QCOMPARE(reg->profiles().size(), 1);
         QSettings s;
         QVERIFY(s.contains("profiles/1/host") && !s.contains("profiles/2/host") && !s.contains("profiles/10/name"));
-        // Ohne die Zahl ist nicht zu erkennen, was gilt: nichts wegwerfen.
-        s.remove("profiles/size");
-        s.sync();
-        reg->reload();
-        QVERIFY(QSettings().contains("profiles/1/host"));
+        // Fehlt die Zahl oder ist sie unlesbar, gilt, was lückenlos dasteht: Sonst wären die Profile unsichtbar, und das nächste
+        // Speichern oder Zurücksetzen löschte sie, ohne sie zu nennen.
+        s.setValue("profiles/2/name", "p2");
+        for (const QVariant &size : {QVariant(), QVariant(QStringLiteral("kaputt")), QVariant(-1)}) {
+            if (size.isValid()) s.setValue("profiles/size", size);
+            else s.remove("profiles/size");
+            s.sync();
+            reg->reload();
+            QCOMPARE(reg->profiles().size(), 2);
+            QCOMPARE(reg->profile("p1").value("host").toString(), QStringLiteral("h1"));
+        }
         QSettings().remove("profiles");
         reg->reload();
     }

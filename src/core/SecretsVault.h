@@ -52,9 +52,9 @@ public:
     Q_INVOKABLE bool hasSecret(const QString &name) const;
     /// Geheimnis anlegen/aktualisieren (Upsert). Erfordert entsperrten Vault; persistiert.
     Q_INVOKABLE bool setSecret(const QString &name, const QString &value);
-    /// Geheimnis entfernen. Erfordert entsperrten Vault; persistiert.
     /// Legt an; gibt es den Namen schon, geschieht nichts: false.
     Q_INVOKABLE bool addSecret(const QString &name, const QString &value);
+    /// Geheimnis entfernen. Erfordert entsperrten Vault; persistiert.
     Q_INVOKABLE bool removeSecret(const QString &name);
     /// Scheiterte die letzte Änderung am Schreiben der Datei? Dann gilt weiter der gespeicherte Stand, hier wie auf der Platte.
     Q_INVOKABLE bool writeFailed() const { return m_writeFailed; }

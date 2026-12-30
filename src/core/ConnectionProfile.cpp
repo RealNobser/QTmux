@@ -99,9 +99,24 @@ void ConnectionProfileRegistry::reload() {
     emit changed();
 }
 
+QStringList ConnectionProfileRegistry::storedNames(const std::function<QVariant(const QString &)> &value) {
+    constexpr int kMost = 10000;   // eine kaputte Zahl soll den Start nicht aufhalten
+    bool ok = false;
+    const int size = value(QStringLiteral("profiles/size")).toInt(&ok);
+    const bool counted = ok && size >= 0;
+    QStringList out;
+    for (int i = 1; i <= (counted ? qMin(size, kMost) : kMost); ++i) {
+        const QString name = value(QStringLiteral("profiles/%1/name").arg(i)).toString();
+        if (!counted && name.isEmpty()) break;
+        out << name;
+    }
+    return out;
+}
+
 void ConnectionProfileRegistry::load() {
     QSettings s;
-    const int n = s.beginReadArray(QStringLiteral("profiles"));
+    const int n = int(storedNames([&s](const QString &k) { return s.value(k); }).size());
+    s.beginReadArray(QStringLiteral("profiles"));
     m_profiles.clear();
     for (int i = 0; i < n; ++i) {
         s.setArrayIndex(i);
@@ -121,9 +136,7 @@ void ConnectionProfileRegistry::load() {
         if (!p.name.isEmpty()) m_profiles.append(p);
     }
     s.endArray();
-    // Frühere Fassungen ließen Blöcke gelöschter Profile hinter der gezählten Liste stehen; sie gingen mit in den Export. Ohne
-    // die Zahl ist nicht zu erkennen, was gilt, dann bleibt alles stehen.
-    if (!s.contains(QStringLiteral("profiles/size"))) return;
+    // Frühere Fassungen ließen Blöcke gelöschter Profile hinter der gezählten Liste stehen; sie gingen mit in den Export.
     s.beginGroup(QStringLiteral("profiles"));
     for (const QString &g : s.childGroups()) {
         bool isIndex = false;

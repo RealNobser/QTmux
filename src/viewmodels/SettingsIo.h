@@ -70,6 +70,9 @@ public:
     /// aus einer neueren Version) — sie werden NICHT geschrieben, aber angezeigt,
     /// statt still zu verschwinden.
     Q_INVOKABLE QVariantList importPreview(const QUrl &url);
+    /// Namen der Verbindungsprofile und eingelesenen Farbschemata, die es nach dem Import nicht mehr gäbe: Beide Listen ersetzt die
+    /// Datei als Ganzes, und an ihren Schlüsseln erkennt das niemand (QTMUX-253).
+    Q_INVOKABLE QStringList importLosses(const QUrl &url);
     /// Wendet die Datei an; liefert die tatsächlich geänderten Schlüssel (leer bei
     /// Fehler → `lastError`).
     Q_INVOKABLE QStringList importFile(const QUrl &url);

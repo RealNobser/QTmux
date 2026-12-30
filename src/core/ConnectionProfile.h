@@ -4,6 +4,9 @@
 #include <QString>
 #include <QVariantList>
 #include <QVariantMap>
+#include <QStringList>
+
+#include <functional>
 #include <QList>
 
 namespace qtmux {
@@ -44,6 +47,10 @@ public:
     /// Prozessweite Instanz (geteilt zwischen Core und QML).
     static ConnectionProfileRegistry *instance();
 
+    /// Namen der Profile in einer Ablage, `value` liest dort einen Schlüssel (`profiles/size`, `profiles/1/name` …). Fehlt die Zahl
+    /// oder ist sie unlesbar, gilt, was lückenlos dasteht. Ein Block ohne Namen ergibt einen leeren Eintrag.
+    static QStringList storedNames(const std::function<QVariant(const QString &)> &value);
+
     QVariantList profilesVariant() const;
     const QList<ConnectionProfile> &profiles() const { return m_profiles; }
 
@@ -51,10 +58,10 @@ public:
     Q_INVOKABLE QVariantMap profile(const QString &name) const;
     /// Legt ein Profil an oder aktualisiert das gleichnamige (Upsert über `name`).
     Q_INVOKABLE void saveProfile(const QVariantMap &data);
-    /// Entfernt das Profil mit diesem Namen.
     /// Aus dem Editor: legt an (`original` leer) oder ersetzt das Profil `original` an seiner Stelle, auch unter neuem Namen. Gehört
     /// der Name schon einem anderen, geschieht nichts: false.
     Q_INVOKABLE bool storeProfile(const QString &original, const QVariantMap &data);
+    /// Entfernt das Profil mit diesem Namen.
     Q_INVOKABLE void removeProfile(const QString &name);
 
     /// Liest die Profile erneut aus QSettings (nach Reset/Import, Stufe 6) — siehe
