@@ -3040,8 +3040,9 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   dem Profil meint. Wen ssh meint, sagt `ssh -G` (Benutzer, `HostName`, `HostKeyAlias`); gefragt wird es erst, wenn eine Passwortfrage offen
   steht, höchstens fünf Sekunden lang. Mit dem Rohbetrieb verschwindet das Passwort aus der Sitzung, gesendet oder nicht, ebenso, sobald jemand in die
   verdeckte Frage tippt. Im Zweifel antwortet der Mensch: immer bei Sprungrechner oder `ProxyCommand` (der Text der Frage belegt nicht, wer
-  fragt; Hinweis am Pane über `passwordByHand`), bei `ssh -G` ohne Ergebnis, bei einem Hostschlüssel, den die Konfiguration ohne Rückfrage neu angenommen hat (auch, wenn
-  `LogLevel` oder `VerifyHostKeyDNS` das verschweigt; ob ein Mensch oder ein Agent „yes“ geschickt hat, unterscheidet QTmux nicht), und bei Fragen mit anderem Wortlaut (`LDAP Password:`). ⚠️ `ssh -G` führt `Match exec` aus der
+  fragt; Hinweis am Pane über `passwordByHand`), bei `ssh -G` ohne Ergebnis, bei einem Hostschlüssel, den die Konfiguration ohne Rückfrage neu angenommen hat (ob ein Mensch oder ein Agent „yes“ geschickt hat, unterscheidet QTmux nicht), bei einer
+  Konfiguration, die so etwas verschweigen könnte (`Target::silentKeys` aus `StrictHostKeyChecking`, `LogLevel`, `VerifyHostKeyDNS` und
+  `NoHostAuthenticationForLocalhost`; als sicher zählen nur bekannte Werte, ein fehlender oder neuer Wert nicht, denn `ssh -G` nennt dasselbe je nach Version anders), und bei Fragen mit anderem Wortlaut (`LDAP Password:`). ⚠️ `ssh -G` führt `Match exec` aus der
   Konfiguration ein weiteres Mal aus. **Windows** (Betrieb nicht lesbar): Dort trägt QTmux das
   Passwort nicht ein, der Mensch tippt es (Hinweis am Pane und im Profil). Der Hinweis am Pane erscheint nur, wenn die Frage
   einen Rechner nennt; ein bloßes `Password:` kann auch von einem Programm auf dem Server stammen. **SFTP** (`SftpClient::onLoginQuestion`) folgt denselben Regeln; dort kann niemand tippen, darum

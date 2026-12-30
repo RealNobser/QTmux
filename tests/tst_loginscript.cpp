@@ -47,6 +47,12 @@ class TestLoginScript : public QObject {
         b->setHost(QStringLiteral("web"));
         return b;
     }
+    /// Was `ssh -G` für den Rechner aus dem Profil nennt, in der Schreibweise für `printf`.
+    static QString web(const char *strict = "ask", const char *level = "INFO", const char *dns = "false", const char *localhost = "no")
+    {
+        return QStringLiteral("user me\\nhostname 10.0.0.1\\nstricthostkeychecking %1\\nloglevel %2\\nverifyhostkeydns %3\\nnohostauthenticationforlocalhost %4\\n")
+            .arg(QLatin1String(strict), QLatin1String(level), QLatin1String(dns), QLatin1String(localhost));
+    }
     static QString askFor(const QString &question) { return QStringLiteral("stty -echo; printf \"%1\"; read a; stty echo; printf '\\nGOT<%s>\\n' \"$a\"; ").arg(question); }
     static constexpr const char *kShell = "stty raw -echo; printf 'SHELL\\r\\n'; exec cat -v";
 
@@ -90,7 +96,7 @@ private slots:
     void whoIsMeant()
     {
         using namespace sshquestion;
-        QVERIFY(!parseConfig("hostname x\n"));
+        for (const char *lacking : {"hostname x\n", "user me\n", "user\nhostname x\n", "user me\nhostname\n"}) QVERIFY2(!parseConfig(lacking), lacking);
         const auto direct = parseConfig("host web\r\nuser me\r\nhostname 10.0.0.1\r\nproxyjump none\r\n");
         QVERIFY(direct && !direct->proxied);
         QVERIFY(meansTarget({"me", "10.0.0.1"}, *direct) && meansTarget({}, *direct));
@@ -98,10 +104,48 @@ private slots:
         const auto alias = parseConfig("user me\nhostname 10.0.0.1\nhostkeyalias WEB\nproxycommand none\n");
         QVERIFY(alias && meansTarget({"me", "web"}, *alias) && !meansTarget({"me", "10.0.0.1"}, *alias));
         // Vor dem Ziel steht ein anderer Rechner: Der Text der Frage belegt nicht, wer fragt.
-        for (const char *way : {"proxyjump gate", "proxyjump me@10.0.0.1:2222", "proxycommand nc %h %p"}) {
+        for (const char *way : {"proxyjump gate", "proxyjump me@10.0.0.1:2222", "proxycommand nc %h %p", "proxyjump neues", "proxyjump", "proxycommand", "proxycommand NONE"}) {
             const auto via = parseConfig(QByteArray("user me\nhostname 10.0.0.1\n") + way + '\n');
             QVERIFY2(via && !meansTarget({"me", "10.0.0.1"}, *via) && !meansTarget({}, *via), way);
         }
+    }
+    // Nur was ssh bekanntermaßen meldet oder fragt, zählt als gemeldet. Ein unbekannter oder fehlender Wert heißt: kein Passwort.
+    void whatIsReported_data()
+    {
+        QTest::addColumn<QByteArray>("lines");   // zusätzlich zu Benutzer und Rechner
+        QTest::addColumn<bool>("silent");
+        const auto row = [](const char *name, const char *strict, const char *level, const char *dns, const char *localhost, bool silent) {
+            QByteArray l;
+            for (const auto &[key, value] : {std::pair{"stricthostkeychecking", strict}, {"loglevel", level}, {"verifyhostkeydns", dns}, {"nohostauthenticationforlocalhost", localhost}})
+                if (value) l += QByteArray(key) + ' ' + value + '\n';
+            QTest::newRow(name) << l << silent;
+        };
+        // Ausgabe von OpenSSH 9.6 und 10.6 für die Vorgaben
+        row("Vorgabe", "ask", "INFO", "false", "no", false);
+        for (const char *level : {"INFO", "VERBOSE", "DEBUG", "DEBUG1", "DEBUG2", "DEBUG3"})
+            row(qPrintable(QStringLiteral("laut: %1").arg(QLatin1String(level))), "accept-new", level, "false", "no", false);
+        for (const char *level : {"QUIET", "SILENT", "FATAL", "ERROR", "NEUES", ""})
+            row(qPrintable(QStringLiteral("leise: „%1“").arg(QLatin1String(level))), "accept-new", level, "false", "no", true);
+        row("LogLevel fehlt", "accept-new", nullptr, "false", "no", true);
+        // Wer fragt oder ablehnt, nimmt nichts still an, wie leise er auch ist.
+        for (const char *strict : {"ask", "true", "yes"}) row(qPrintable(QStringLiteral("fragt: %1").arg(QLatin1String(strict))), strict, "SILENT", "false", "no", false);
+        for (const char *strict : {"accept-new", "false", "no", "off", "neues"}) row(qPrintable(QStringLiteral("nimmt an: %1").arg(QLatin1String(strict))), strict, "QUIET", "false", "no", true);
+        row("StrictHostKeyChecking fehlt", nullptr, "QUIET", "false", "no", true);
+        for (const char *dns : {"false", "no", "ask"}) row(qPrintable(QStringLiteral("DNS: %1").arg(QLatin1String(dns))), "ask", "INFO", dns, "no", false);
+        for (const char *dns : {"true", "yes", "neues"}) row(qPrintable(QStringLiteral("DNS nimmt an: %1").arg(QLatin1String(dns))), "ask", "INFO", dns, "no", true);
+        row("VerifyHostKeyDNS fehlt", "ask", "INFO", nullptr, "no", true);
+        for (const char *on : {"yes", "true", "neues"}) row(qPrintable(QStringLiteral("localhost ungeprüft: %1").arg(QLatin1String(on))), "ask", "INFO", "false", on, true);
+        row("localhost geprüft: false", "ask", "INFO", "false", "false", false);
+        row("NoHostAuthenticationForLocalhost fehlt", "ask", "INFO", "false", nullptr, true);
+    }
+    void whatIsReported()
+    {
+        QFETCH(QByteArray, lines);
+        QFETCH(bool, silent);
+        const auto t = sshquestion::parseConfig("user me\nhostname 10.0.0.1\n" + lines);
+        QVERIFY(t);
+        QCOMPARE(t->silentKeys, silent);
+        QVERIFY(!t->proxied);
     }
     void thePassword_data()
     {
@@ -110,7 +154,7 @@ private slots:
         QTest::addColumn<QStringList>("human");
         QTest::addColumn<QStringList>("got");
         QTest::addColumn<int>("byHand");
-        const QString me = QStringLiteral("user me\\nhostname 10.0.0.1\\n"), jump = me + QStringLiteral("proxyjump gate\\n");
+        const QString me = web(), jump = me + QStringLiteral("proxyjump gate\\n");
         const QString target = askFor(QStringLiteral("me@10.0.0.1's password: ")), gate = askFor(QStringLiteral("me@gate's password: "));
         const QString later = QStringLiteral("stty raw -echo; printf 'SHELL\\r\\n'; sleep 0.3; printf \"me@10.0.0.1's password: \"; exec cat -v");
         QTest::newRow("Passwort") << me << target + kShell << QStringList{} << QStringList{"tresor"} << 0;
@@ -128,9 +172,11 @@ private slots:
         QTest::newRow("neuer Schlüssel, ohne Frage angenommen") << me << added + target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 4;
         QTest::newRow("neuer Schlüssel, Banner klingt wie die Frage") << me << added + asks + target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 4;
         QTest::newRow("neuer Schlüssel, mit yes bestätigt") << me << asks + QStringLiteral("printf 'Continue (yes/no)? '; sleep 0.2; echo; ") + added + target + kShell << QStringList{} << QStringList{"tresor"} << 0;
-        QTest::newRow("neue Schlüssel würden verschwiegen") << me + QStringLiteral("stricthostkeychecking accept-new\\nloglevel ERROR\\n") << target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 5;
-        QTest::newRow("Schlüssel aus dem DNS") << me + QStringLiteral("verifyhostkeydns true\\n") << target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 5;
-        QTest::newRow("bekannt, accept-new") << me + QStringLiteral("stricthostkeychecking accept-new\\nloglevel INFO\\n") << target + kShell << QStringList{} << QStringList{"tresor"} << 0;
+        QTest::newRow("neue Schlüssel würden verschwiegen") << web("accept-new", "ERROR") << target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 5;
+        QTest::newRow("verschwiegen, anderes Wort dafür") << web("accept-new", "SILENT") << target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 5;
+        QTest::newRow("localhost ungeprüft") << web("ask", "INFO", "false", "yes") << target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 5;
+        QTest::newRow("Schlüssel aus dem DNS") << web("ask", "INFO", "true") << target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 5;
+        QTest::newRow("bekannt, accept-new") << web("accept-new") << target + kShell << QStringList{} << QStringList{"tresor"} << 0;
         // ssh meint einen anderen Benutzer oder Rechner als das Profil (Alias, eigener Anmeldename)
         QTest::newRow("anderer Benutzer") << me << askFor(QStringLiteral("root@10.0.0.1's password: ")) + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 3;
         QTest::newRow("anderer Rechner") << me << askFor(QStringLiteral("me@10.0.0.2's password: ")) + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 3;
@@ -198,7 +244,7 @@ private slots:
         Session s;
         s.setTerminalModeForTest(Pty::Mode::Unknown);
         s.setSshPassword(QStringLiteral("tresor"));
-        s.attachBackend(ssh(QStringLiteral("user me\\nhostname 10.0.0.1\\n"), QStringLiteral("printf 'DA\\n'; read a; ") + askFor(QStringLiteral("me@10.0.0.1's password: ")) + kShell), Session::Type::Ssh, 80, 24);
+        s.attachBackend(ssh(web(), QStringLiteral("printf 'DA\\n'; read a; ") + askFor(QStringLiteral("me@10.0.0.1's password: ")) + kShell), Session::Type::Ssh, 80, 24);
         s.start(80, 24);
         QTRY_VERIFY(s.screenText().contains(QStringLiteral("DA")));
         // Schon vor der Frage ist es nicht mehr im Speicher; dass eines da war, weiß die Sitzung noch, für den Hinweis.
@@ -250,7 +296,7 @@ private slots:
         for (const char c : whole) pieces += QStringLiteral("printf '\\%1'; sleep 0.01; ").arg(int(uchar(c)), 3, 8, QLatin1Char('0'));
         Session s;
         s.setSshPassword(QStringLiteral("tresor"));
-        s.attachBackend(ssh(QStringLiteral("user me\\nhostname 10.0.0.1\\n"), QStringLiteral("stty -echo; ") + pieces + QStringLiteral("read a; stty echo; printf '\\nGOT<%s>\\n' \"$a\"; ") + kShell), Session::Type::Ssh, 80, 24);
+        s.attachBackend(ssh(web(), QStringLiteral("stty -echo; ") + pieces + QStringLiteral("read a; stty echo; printf '\\nGOT<%s>\\n' \"$a\"; ") + kShell), Session::Type::Ssh, 80, 24);
         s.start(80, 24);
         QTRY_VERIFY2(s.screenText().contains(QStringLiteral("GOT<tresor>")), qPrintable(s.screenText()));
         s.shutdown();

@@ -51,7 +51,7 @@ private slots:
         QTest::addColumn<QString>("login");
         QTest::addColumn<QByteArray>("read");      // was vor dem Prompt gelesen wurde
         QTest::addColumn<QString>("error");        // Teil des Satzes; leer: verbunden
-        const QString me = QStringLiteral("user me\\nhostname 10.0.0.1\\n"), target = ask(QStringLiteral("me@10.0.0.1's password: "));
+        const QString me = QStringLiteral("user me\\nhostname 10.0.0.1\\nstricthostkeychecking ask\\nloglevel INFO\\nverifyhostkeydns false\\nnohostauthenticationforlocalhost no\\n"), target = ask(QStringLiteral("me@10.0.0.1's password: "));
         const QByteArray once = "<tresor>\n";
         QTest::newRow("Passwort") << me << target << once << QString();
         QTest::newRow("Schlüssel") << me << QString() << QByteArray() << QString();
@@ -73,7 +73,11 @@ private slots:
         QTest::newRow("bekannt, neue Adresse") << me << QStringLiteral("echo \"Warning: Permanently added the ED25519 host key for IP address '10.0.0.1' to the list of known hosts.\"\n") + target << once << QString();
         QTest::newRow("neu, streng") << me << QStringLiteral("echo 'No ED25519 host key is known for web and you have requested strict checking.'; echo 'Host key verification failed.'; exit 255\n") << QByteArray() << "„web“";
         QTest::newRow("geändert") << me << QStringLiteral("echo '@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @'; echo 'Host key verification failed.'; exit 255\n") << QByteArray() << "Warnung: „web“";
-        QTest::newRow("Schlüssel aus dem DNS") << me + QStringLiteral("verifyhostkeydns true\\n") << target << QByteArray() << "ohne es zu melden";
+        QTest::newRow("Schlüssel aus dem DNS") << QString(me).replace(QLatin1String("dns false"), QLatin1String("dns true")) << target << QByteArray() << "ohne es zu melden";
+        for (const auto &[name, from, to] : {std::tuple{"DNS: unbekannter Wert", "verifyhostkeydns false", "verifyhostkeydns neues"}, {"DNS: fehlt", "verifyhostkeydns false\\n", ""},
+                                            {"localhost ungeprüft", "localhost no", "localhost yes"}, {"localhost: unbekannter Wert", "localhost no", "localhost neues"},
+                                            {"LogLevel, StrictHostKeyChecking: unbekannte Werte", "ask\\nloglevel INFO", "neues\\nloglevel NEUES"}})
+            QTest::newRow(name) << QString(me).replace(QLatin1String(from), QLatin1String(to)) << target << QByteArray() << "ohne es zu melden";
         QTest::newRow("Code nach dem Passwort") << me << target + ask(QStringLiteral("(me@web) Verification code: ")) << once << "nicht beantworten";
         QTest::newRow("sichtbare Frage") << me << QStringLiteral("printf 'Token? '; read a; echo \"<$a>\" >> '%1'\n").arg(m_dir.filePath(QStringLiteral("got"))) << QByteArray() << "nicht beantworten";
         QTest::newRow("Prompt im Banner") << me << QStringLiteral("echo 'sftp> '; echo 'sftp> x'; sleep 0.3\n") + target << once << QString();
@@ -114,7 +118,7 @@ private slots:
     void theKeyAlarm()
     {
         const QString changed = QStringLiteral("echo '@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @'; ");
-        script(QStringLiteral("ssh"), QStringLiteral("printf 'user me\\nhostname 10.0.0.1\\n'"));
+        script(QStringLiteral("ssh"), QStringLiteral("printf 'user me\\nhostname 10.0.0.1\\nstricthostkeychecking ask\\nloglevel INFO\\nverifyhostkeydns false\\nnohostauthenticationforlocalhost no\\n'"));
         SftpClient c;
         QStringList errors;
         QList<bool> alarm;
@@ -145,7 +149,7 @@ private slots:
     {
         QFETCH(QString, question);
         QFETCH(QString, password);
-        script(QStringLiteral("ssh"), QStringLiteral("printf 'user me\\nhostname 10.0.0.1\\n'"));
+        script(QStringLiteral("ssh"), QStringLiteral("printf 'user me\\nhostname 10.0.0.1\\nstricthostkeychecking ask\\nloglevel INFO\\nverifyhostkeydns false\\nnohostauthenticationforlocalhost no\\n'"));
         script(QStringLiteral("sftp"), QStringLiteral("echo '@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @'\n") + question);
         SftpClient c;
         QStringList errors;
@@ -190,7 +194,7 @@ private slots:
     // Nach der Anmeldung bekommt eine Ausgabe, die wie die Frage aussieht, nichts.
     void nothingAfterTheLogin()
     {
-        script(QStringLiteral("ssh"), QStringLiteral("printf 'user me\\nhostname 10.0.0.1\\n'"));
+        script(QStringLiteral("ssh"), QStringLiteral("printf 'user me\\nhostname 10.0.0.1\\nstricthostkeychecking ask\\nloglevel INFO\\nverifyhostkeydns false\\nnohostauthenticationforlocalhost no\\n'"));
         script(QStringLiteral("sftp"), QStringLiteral("printf 'sftp> '; read c; ") + ask(QStringLiteral("me@10.0.0.1's password: ")));
         SftpClient c;
         c.connectTo(QStringLiteral("web"), 22, QString(), QString(), QStringLiteral("tresor"));
@@ -226,7 +230,7 @@ private slots:
     {
         const QString go = m_dir.filePath(QStringLiteral("go"));
         QFile::remove(go);
-        script(QStringLiteral("ssh"), QStringLiteral("printf 'user me\\nhostname 10.0.0.1\\n'"));
+        script(QStringLiteral("ssh"), QStringLiteral("printf 'user me\\nhostname 10.0.0.1\\nstricthostkeychecking ask\\nloglevel INFO\\nverifyhostkeydns false\\nnohostauthenticationforlocalhost no\\n'"));
         script(QStringLiteral("sftp"), QStringLiteral("echo Willkommen; while [ ! -e '%1' ]; do sleep 0.1; done; ").arg(go) + ask(QStringLiteral("me@10.0.0.1's password: ")));
         SftpClient c;
         c.setTerminalModeForTest(Pty::Mode::Unknown);
@@ -246,7 +250,7 @@ private slots:
     // Rechner hier ein anderer, und seine Frage bliebe unbeantwortet.
     void aNewAttempt()
     {
-        script(QStringLiteral("ssh"), QStringLiteral("case \"$*\" in *alt*) sleep 0.8; printf 'user me\\nhostname x\\nproxyjump g\\n';; *) sleep 1.2; printf 'user me\\nhostname 10.0.0.1\\n';; esac"));
+        script(QStringLiteral("ssh"), QStringLiteral("case \"$*\" in *alt*) sleep 0.8; printf 'user me\\nhostname x\\nproxyjump g\\n';; *) sleep 1.2; printf 'user me\\nhostname 10.0.0.1\\nstricthostkeychecking ask\\nloglevel INFO\\nverifyhostkeydns false\\nnohostauthenticationforlocalhost no\\n';; esac"));
         script(QStringLiteral("sftp"), ask(QStringLiteral("me@10.0.0.1's password: ")) + browser());
         SftpClient c;
         QStringList errors;

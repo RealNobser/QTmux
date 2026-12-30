@@ -5,6 +5,9 @@
 #include <QRegularExpression>
 #include <QTimer>
 
+#include <algorithm>
+#include <initializer_list>
+
 namespace qtmux::sshquestion {
 
 namespace {
@@ -77,24 +80,27 @@ std::optional<Password> openQuestion(const QByteArray &raw)
 
 std::optional<Target> parseConfig(const QByteArray &sshG)
 {
+    // Vorsicht zuerst: Als sicher gilt nur ein bekannter Wert. Was fehlt oder neu ist (die Wörter unterscheiden sich je Version von
+    // ssh), zählt so, als nähme ssh Schlüssel still an.
     Target t;
-    bool accepts = false, quiet = false, dns = false;
+    bool asks = false, reports = false, notFromDns = false, checksLocalhost = false;
     for (const QByteArray &raw : sshG.split('\n')) {
         const QByteArray line = raw.trimmed();
         const qsizetype gap = line.indexOf(' ');
-        if (gap < 0) continue;
-        const QByteArray key = line.left(gap);
-        const QString value = QString::fromUtf8(line.mid(gap + 1));
+        const QByteArray key = gap < 0 ? line : line.left(gap);
+        const QString value = gap < 0 ? QString() : QString::fromUtf8(line.mid(gap + 1));
+        const auto oneOf = [&value](std::initializer_list<QStringView> known) { return std::find(known.begin(), known.end(), value) != known.end(); };
         if (key == "user") t.user = value;
         else if (key == "hostname") t.hostName = value;
         else if (key == "hostkeyalias") t.keyAlias = value;
-        else if (key == "proxyjump" && value != u"none") t.proxied = true;
-        else if (key == "stricthostkeychecking") accepts = value != u"ask" && value != u"true" && value != u"yes";
-        else if (key == "verifyhostkeydns") dns = value == u"true" || value == u"yes";
-        else if (key == "loglevel") quiet = value == u"QUIET" || value == u"FATAL" || value == u"ERROR";
-        else if (key == "proxycommand" && value != u"none") t.proxied = true;
+        // Beide fehlen in der Ausgabe, wenn nichts dazwischen steht.
+        else if (key == "proxyjump" || key == "proxycommand") t.proxied |= value != u"none";
+        else if (key == "stricthostkeychecking") asks = oneOf({u"ask", u"true", u"yes"});
+        else if (key == "loglevel") reports = oneOf({u"INFO", u"VERBOSE", u"DEBUG", u"DEBUG1", u"DEBUG2", u"DEBUG3"});
+        else if (key == "verifyhostkeydns") notFromDns = oneOf({u"false", u"no", u"ask"});
+        else if (key == "nohostauthenticationforlocalhost") checksLocalhost = oneOf({u"no", u"false"});
     }
-    t.silentKeys = (accepts && quiet) || dns;
+    t.silentKeys = !((asks || reports) && notFromDns && checksLocalhost);
     if (t.user.isEmpty() || t.hostName.isEmpty()) return std::nullopt;
     return t;
 }

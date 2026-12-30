@@ -38,7 +38,7 @@ HostKeys hostKeys(const QByteArray &output);
 struct Target {
     QString user, hostName, keyAlias;
     bool proxied = false;   // Sprungrechner oder ProxyCommand
-    bool silentKeys = false;   // nimmt neue Hostschlüssel an, ohne es zu melden (leises LogLevel, VerifyHostKeyDNS)
+    bool silentKeys = true;   // nimmt womöglich ungeprüfte Hostschlüssel an, ohne es zu melden; auch, wenn die Angaben unklar sind
 };
 std::optional<Target> parseConfig(const QByteArray &sshG);
 
