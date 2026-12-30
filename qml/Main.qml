@@ -2520,14 +2520,16 @@ ApplicationWindow {
         // QTMUX_MCP_PORT) — dort neu einlesen statt hier zu raten.
         case "ui/language":  App.reloadLanguage(); break
         case "ui/themeMode": Theme.reload(); break
-        case "mcp/port":     mcp.reloadPort(); break
+        case "mcp/port":     mcp.reloadPort(); if (window.mcpEnabled) mcp.start(); break
+        // Beide laden nur neu, was schon hört; nach einem Fehlschlag ist der neue Wert der nächste Versuch (start() tut nichts,
+        // wenn er läuft).
         // Nur vom Zurücksetzen (SettingsIo::resetOnlyKeys), also immer der Standard.
         case "window/mcpEnabled": window.setMcpEnabled(true); break
         // QTMUX-127: Bind-Adresse liegt ebenfalls in C++ (Env vor Einstellung).
         // `mcp/token` steht bewusst NICHT in der Export-Allowlist (SettingsIo) — ein
         // Geheimnis gehört nicht in eine Datei, die weitergegeben wird — und kann
         // deshalb auch hier nicht ankommen.
-        case "mcp/bindAddress": mcp.reloadNetworkConfig(); break
+        case "mcp/bindAddress": mcp.reloadNetworkConfig(); if (window.mcpEnabled) mcp.start(); break
 
         case "window/confirmQuit":          window.confirmQuit = b(true); break
         case "window/confirmClose":         window.confirmClose = i(0); break

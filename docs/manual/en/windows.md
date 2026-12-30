@@ -132,6 +132,8 @@ the front from any program and hides it again. On German keyboards it is the key
 neither ` nor ^ has a key of its own in your layout, the key to the left of 1 is used. The switch shows
 which combination applies, and also says so if macOS does not accept it.
 
+If another program uses the same combination, normally both react.
+
 If you change the keyboard layout, QTmux follows right away. If you connect another keyboard, it follows
 once you have used it and then switched to QTmux.
 

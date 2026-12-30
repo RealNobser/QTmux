@@ -193,10 +193,15 @@ Window {
     // Kategorie wechseln (Rail-Klick / Tastatur).
     // Vorher das Feld mit Fokus übernehmen: Der Wechsel baut die Seite ab, und das Getippte wäre fort.
     function selectCategory(id) { commitOnClose.commit(); category = id }
+    // Während die neue Seite entsteht: Sie nimmt der Leiste den Fokus dann nicht weg, sonst endeten die Pfeile dort.
+    property bool byArrow: false
     function selectDelta(delta) {
         const shown = railItems.filter(r => r.cat !== null).map(r => r.cat.id)
         const i = Math.max(0, Math.min(shown.length - 1, Math.max(0, shown.indexOf(category)) + delta))
-        if (shown[i] !== category) selectCategory(shown[i])
+        if (shown[i] === category) return
+        byArrow = true
+        selectCategory(shown[i])
+        byArrow = false
     }
 
     // --- Suche (Schritt 7) --------------------------------------------------

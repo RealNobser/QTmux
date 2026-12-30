@@ -2998,6 +2998,8 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   ANSI-Tastatur gibt es 0x0A nicht. `UCKeyTranslate` liefert für beide Bauarten dieselbe Tabelle (gemessen, macOS 27), darum
   braucht die Wahl zusätzlich `KBGetLayoutType(LMGetKbdType())`. Einen Wechsel der Belegung meldet macOS (Benachrichtigung
   über die Eingabequelle), einen der Tastatur nicht; darum liest `refresh()` auch beim Aktivwerden des Fensters neu.
+  Angemeldet wird ohne `kEventHotKeyExclusive`: Laut Header gelingt das auch, wenn ein anderes Programm die Kombination hat;
+  ein Fehlschlag (`failed`) sagt darum nichts über andere Programme.
   Tests melden nie eine echte Taste an (`tests/SilentHotkey.h`).
   Session-Nav macOS: `Meta+Tab` (Ctrl+Tab = Cmd+Tab gehört dem OS).
 - Einstellungen-Shortcut bewusst String „Ctrl+," statt `StandardKey.Preferences`

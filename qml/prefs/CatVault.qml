@@ -14,7 +14,7 @@ CatPage {
 
     property string vaultError: ""
     // Beim Wechsel auf diese Seite das Passwortfeld fokussieren, wenn gesperrt.
-    Component.onCompleted: { if (!Vault.unlocked) vpw.forceActiveFocus() }
+    Component.onCompleted: { if (!Vault.unlocked && !page.host.byArrow) vpw.forceActiveFocus() }
 
     PrefAnchor { settingKey: "vault.section"; page: page
     // --- Gesperrt / Anlegen ---

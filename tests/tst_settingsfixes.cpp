@@ -267,6 +267,7 @@ private slots:
         QTest::newRow("Umbruch nur am Ende") << "echo eins\n" << QByteArray("echo eins\r") << true;
         QTest::newRow("drei Zeilen") << "echo eins\necho zwei\r\necho drei" << QByteArray("echo eins\recho zwei\recho drei") << true;
         QTest::newRow("eingeschleustes Endzeichen") << "harmlos\x1b[201~\nrm -rf nichts" << QByteArray("harmlos\rrm -rf nichts") << true;
+        QTest::newRow("verschachteltes Endzeichen") << "harmlos\x1b[20\x1b[201~1~\nrm -rf nichts" << QByteArray("harmlos\rrm -rf nichts") << true;
         QTest::newRow("Endzeichen in einer Zeile") << "harmlos\x1b[201~danach" << QByteArray("harmlosdanach") << false;
     }
     /// Einfügen an alle ist in jeder Sitzung dasselbe wie Einfügen in sie allein: Rückfrage, Rahmen, Endzeichen, Merker.
@@ -586,12 +587,19 @@ private slots:
         start(QStringLiteral("de"), false);
         if (QTest::currentTestFailed()) return;
         QVERIFY(m_mcp->listening());
-        // Ausgeschaltet bleibt er beim Übernehmen aus.
+        // Ein neuer Port aus einer Datei oder Sicht ist nach einem Fehlschlag ebenso der nächste Versuch.
+        m_mcp->stop();
+        SettingsIo *io = m_main.settingsIo();
+        QCOMPARE(io->writeValues({{QStringLiteral("mcp/port"), int(port)}}).size(), 1);
+        QVERIFY(m_mcp->listening());
+        // Ausgeschaltet bleibt er beim Übernehmen aus, auch aus einer Datei.
         js(QStringLiteral("setMcpEnabled(false)"));
         openPrefs("agenten", "agenten.mcp");
         page = inPrefs("swMcp");
         while (page && page->metaObject()->indexOfMethod("applyMcpPort(QVariant)") < 0) page = qobject_cast<QQuickItem *>(page)->parentItem();
         apply(port);
+        QVERIFY(!m_mcp->listening());
+        io->writeValues({{QStringLiteral("mcp/port"), int(port)}});
         QVERIFY(!m_mcp->listening());
     }
     void resetTurnsItOnAgain_data()
@@ -636,6 +644,8 @@ private slots:
         QQuickItem *rail = inPrefs("prefsRail");
         QVERIFY(rail);
         rail->forceActiveFocus();
+        // Gesperrt setzt die Tresorseite den Fokus in ihr Passwortfeld; beim Durchgehen mit den Pfeilen darf sie das nicht.
+        SecretsVault::instance()->lock();
         // Was dasteht, von oben nach unten: die Titel der Kacheln.
         QStringList shown;
         QVariant v;

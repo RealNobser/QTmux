@@ -137,6 +137,8 @@ links neben der 1 (⌃^ auf deutschen Tastaturen) QTmux aus jedem Programm nach 
 aus. Bei US-Belegung ist es ⌃`. Trägt bei Ihrer Belegung eine andere Taste das Zeichen ` oder ^, gilt
 diese. Welche Kombination es ist, steht beim Schalter; dort steht auch, wenn macOS sie nicht annimmt.
 
+Verwendet ein anderes Programm dieselbe Kombination, reagieren in der Regel beide.
+
 Wechseln Sie die Tastaturbelegung, zieht QTmux sofort nach. Schließen Sie eine andere Tastatur an, zieht
 es nach, sobald Sie sie benutzt und danach zu QTmux gewechselt haben.
 

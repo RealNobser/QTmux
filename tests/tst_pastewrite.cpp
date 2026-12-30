@@ -96,6 +96,25 @@ private slots:
                           + QByteArray(kEnd));
     }
 
+    void nestedBreakoutIsStripped_data() {
+        QTest::addColumn<QByteArray>("payload");
+        QTest::addColumn<QByteArray>("rest");
+        QTest::newRow("einmal verschachtelt") << QByteArray("a\x1b[20\x1b[201~1~b") << QByteArray("ab");
+        QTest::newRow("zweimal verschachtelt") << QByteArray("a\x1b[2\x1b[20\x1b[201~1~01~b") << QByteArray("ab");
+        QTest::newRow("zwei hintereinander") << QByteArray("\x1b[201~\x1b[201~b") << QByteArray("b");
+        QTest::newRow("nur ähnlich") << QByteArray("\x1b[200~x\x1b[201") << QByteArray("\x1b[200~x\x1b[201");
+    }
+    void nestedBreakoutIsStripped() {
+        // Fällt der innere Marker heraus, darf aus den Resten kein neuer entstehen.
+        QFETCH(QByteArray, payload);
+        QFETCH(QByteArray, rest);
+        Rig rig;
+        rig.enableBracketedPaste();
+        rig.backend->captured.clear();
+        rig.sess.writePasted(payload);
+        QCOMPARE(rig.backend->captured, QByteArray(kStart) + rest + QByteArray(kEnd));
+    }
+
     void breakoutStrippedEvenWithoutMode() {
         // Auch ohne aktiven Modus wird entfernt: getippt ergäbe die Sequenz nur
         // eine bedeutungslose CSI — konsistentes Verhalten ist hier mehr wert.

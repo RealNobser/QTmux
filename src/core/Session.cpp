@@ -689,8 +689,15 @@ void Session::writePasted(const QByteArray &data) {
     // exakt der Zustand, den die Rahmung beseitigt, nur unsichtbar und nur bei
     // bestimmten Eingaben. Entfernt wird immer (auch ohne aktiven Modus 2004:
     // getippt ergäbe die Sequenz dort ohnehin nur eine bedeutungslose CSI).
-    QByteArray clean = data;
-    clean.replace(QByteArrayLiteral("\x1b[201~"), QByteArray());
+    // 🔑 Geprüft wird das ERGEBNIS, Byte für Byte: Einmaliges Ersetzen ließe aus „ESC[20 ESC[201~ 1~“ genau den Marker
+    // übrig, den es entfernen soll.
+    static const QByteArray endMark = QByteArrayLiteral("\x1b[201~");
+    QByteArray clean;
+    clean.reserve(data.size());
+    for (const char c : data) {
+        clean += c;
+        if (c == '~' && clean.endsWith(endMark)) clean.chop(endMark.size());
+    }
     // startPaste()/endPaste() senden die Marker über denselben FIFO wie die
     // Nutzlast (outputToPty → backend->write) — und NUR, wenn die Anwendung
     // DECSET 2004 aktiviert hat. Ohne den Modus ist das hier ein normales write().

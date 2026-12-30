@@ -122,7 +122,7 @@ CatPage {
                 title: qsTr("Quake-Modus")
                 description: Qt.platform.os === "osx"
                              ? (QuakeHotkey.failed
-                                ? qsTr("Strg+%1 ließ sich nicht anmelden. Vielleicht verwendet ein anderes Programm diese Kombination.").arg(page.quakeKey)
+                                ? qsTr("Strg+%1 ließ sich nicht anmelden, der Quake-Modus wirkt gerade nicht.").arg(page.quakeKey)
                                 : qsTr("Globaler Hotkey Strg+%1 blendet QTmux überall ein und aus.").arg(page.quakeKey))
                              : qsTr("Derzeit nur unter macOS verfügbar.")
                 rowEnabled: Qt.platform.os === "osx"

@@ -108,6 +108,7 @@ public:
         qtmux::TaskBookStore::setInstance(nullptr);
         qtmux::HierarchyStore::setInstance(nullptr);
     }
+    qtmux::SettingsIo *settingsIo() const { return m_settingsIo.get(); }
     SilentHotkey *quake() const { return m_quake.get(); }
     QObject *named(const char *id) const { return qmlContext(win)->objectForName(QString::fromLatin1(id)); }
 
