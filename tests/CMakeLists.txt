@@ -894,6 +894,10 @@ target_link_libraries(test_agentpresence PRIVATE qtmux_core Qt6::Test Qt6::Qml)
 qt_add_executable(test_session tst_session.cpp)
 target_link_libraries(test_session PRIVATE qtmux_core Qt6::Test)
 
+qt_add_executable(test_loginscript tst_loginscript.cpp)
+target_link_libraries(test_loginscript PRIVATE qtmux_core Qt6::Test)
+add_test(NAME test_loginscript COMMAND test_loginscript)
+
 qt_add_executable(test_pastewrite tst_pastewrite.cpp)
 target_link_libraries(test_pastewrite PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_pastewrite COMMAND test_pastewrite)
@@ -1590,6 +1594,15 @@ add_test(NAME test_silentloss COMMAND test_silentloss)
 set_tests_properties(test_silentloss PROPERTIES TIMEOUT 240 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 if(WIN32)
     set_target_properties(test_silentloss PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
+# QTMUX-254: Startzeilen, die auf den Menschen warten.
+qt_add_executable(test_loginheld tst_loginheld.cpp UnseenMain.h)
+target_link_libraries(test_loginheld PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+add_test(NAME test_loginheld COMMAND test_loginheld)
+set_tests_properties(test_loginheld PROPERTIES TIMEOUT 120 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    set_target_properties(test_loginheld PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
 # QTMUX-210: dieselben Dialoge mit einer Sicht von einem anderen Rechner, zwei getrennte Profile.

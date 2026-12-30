@@ -399,6 +399,46 @@ Item {
                 }
             }
 
+            // Startzeilen warten, weil QTmux die Anmeldung nicht erkennen kann (Windows, QTMUX-254): Der Mensch schickt sie selbst.
+            Rectangle {
+                id: loginHeld
+                objectName: "loginHeld"
+                visible: !!paneTerm.session && paneTerm.session.loginScriptHeld
+                z: 72
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 8
+                radius: 6
+                color: Theme.bgElevated
+                border.color: Theme.border
+                border.width: 1
+                width: Math.min(420, pane.width - 16)
+                height: loginHeldRow.implicitHeight + 16
+                ColumnLayout {
+                    id: loginHeldRow
+                    x: 10; y: 8
+                    width: parent.width - 20
+                    spacing: 6
+                    Text {
+                        Layout.fillWidth: true
+                        text: qsTr("Die Startzeilen warten, bis Sie angemeldet sind. Senden Sie sie erst, wenn der Rechner Befehle annimmt.")
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: Theme.textBright
+                        font.pixelSize: 11
+                    }
+                    UpdateButton {
+                        objectName: "loginHeldSend"
+                        Layout.maximumWidth: loginHeldRow.width
+                        text: qsTr("Startzeilen jetzt senden")
+                        singleHeight: 24
+                        wrapText: true
+                        focusPolicy: Qt.NoFocus   // die Tasten bleiben beim Terminal
+                        onClicked: paneTerm.session.sendLoginScriptNow()
+                    }
+                }
+            }
+
             // Maus-Hinweis: Hält die Anwendung die Maus (Vollbild-TUI mit Maus-Tracking,
             // z. B. ein Agent), markiert ein Ziehen DORT — QTmux hat dann gar keine
             // Auswahl, und Kopieren wirkt wirkungslos. Ohne diesen Hinweis findet man die

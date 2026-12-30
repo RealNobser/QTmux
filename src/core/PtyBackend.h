@@ -44,6 +44,7 @@ public:
     bool startedPlainShell() const { return m_plainShell; }
 
     bool hidesInput() const { return m_pty->hidesInput(); }
+    Pty::Mode terminalMode() const { return m_pty->mode(); }
 
     /// Ersatzprogramm nach dem Ende (QTMUX-166): Endet das Programm von selbst, wird
     /// `next` gefragt. Liefert es eine Zeile, startet das Backend sie im selben

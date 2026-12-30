@@ -9,10 +9,12 @@
 #include "TypedLine.h"
 #include "OwnerDraft.h"
 #include "PromptQueue.h"
+#include "Pty.h"
 #include "StallDetector.h"
 #include "AgentPresence.h"
 #include "CloseRule.h"
 #include <memory>
+#include <optional>
 
 #include "ITerminalBackend.h"
 
@@ -86,6 +88,9 @@ class Session : public QObject {
     Q_PROPERTY(QString gitBranch READ gitBranch NOTIFY gitBranchChanged)
     Q_PROPERTY(bool gitDetached READ gitDetached NOTIFY gitBranchChanged)
     // Anzahl eingereihter Prompts (QTMUX-90) — treibt das Zaehler-Abzeichen auf der Kachel.
+    /// Startzeilen einer SSH-Sitzung warten, und ob die Anmeldung vorbei ist, lässt sich nicht feststellen (Windows). Dann schickt
+    /// sie der erste gemeldete Prompt oder der Mensch (`sendLoginScriptNow`).
+    Q_PROPERTY(bool loginScriptHeld READ loginScriptHeld NOTIFY loginScriptHeldChanged)
     Q_PROPERTY(int queuedCount READ queuedCount NOTIFY queueChanged)
     // Vorrang der Eingabe des Menschen: Er hat in dieser Session getippt und noch nicht
     // abgeschickt. Solange das steht, wartet die Warteschlange, und MCP `send_text`/
@@ -380,6 +385,10 @@ public:
     /// Vor start() setzen. Gedacht für key-/agent-authentifizierte bzw. nicht-interaktive
     /// Verbindungen (bei einer Passwortabfrage könnte der Fallback-Timer zu früh senden).
     void setLoginScript(const QString &s);
+    bool loginScriptPending() const { return m_loginScriptPending; }
+    bool loginScriptHeld() const { return m_loginHeld; }
+    Q_INVOKABLE void sendLoginScriptNow() { runLoginScript(); }
+    void setTerminalModeForTest(Pty::Mode m) { m_modeForTest = m; }
 
     /// SSH-Passwort-Auto-Fill (QTMUX-22-Integration): das Geheimnis wird EINMAL an die
     /// erste erkannte Passwort-Eingabeaufforderung (`password:`) im Output gesendet —
@@ -528,6 +537,7 @@ signals:
     void progressChanged();
     void workingDirectoryChanged();
     void gitBranchChanged();
+    void loginScriptHeldChanged();
     void queueChanged();
     void ownerTypingChanged();
     void queueNoteChanged();
@@ -558,6 +568,9 @@ private:
     void noteResumeFailed();      // Ergebnis der Wiederherstellung: Fortsetzen gescheitert
     void clearRestoreOutcome();   // der wiederhergestellte Agent ist fort oder ersetzt
     InputGate inputGate() const;
+    Pty::Mode terminalMode() const;
+    void watchLogin();                          // SSH: Ist die Anmeldung vorbei?
+    void setLoginHeld(bool held);
     void armLoginScript();                      // Fallback-Timer beim ersten Output starten
     void runLoginScript();                      // Login-Script einmalig senden
     void scanForPasswordPrompt(const QByteArray &data);  // SSH-Passwort-Auto-Fill
@@ -631,6 +644,11 @@ private:
     QString m_loginScript;     // Auto-Befehle nach Verbindungsaufbau (QTMUX-23)
     bool m_loginScriptPending = false;  // Login-Script noch zu senden?
     bool m_loginArmed = false;          // Fallback-Timer bereits gestartet?
+    bool m_loginHeld = false;
+    QTimer *m_loginWatch = nullptr;     // läuft nur, solange Startzeilen auf die Anmeldung warten
+    QElapsedTimer m_rawSince;           // seit wann das Terminal im Rohbetrieb steht …
+    qint64 m_rawPid = 0;                // … und für welches Programm das gilt
+    std::optional<Pty::Mode> m_modeForTest;
     QString m_sshPassword;              // SSH-Passwort-Auto-Fill (nur entsperrt, flüchtig)
     bool m_sshPasswordPending = false;  // Passwort noch zu senden?
     QByteArray m_promptScan;            // gleitender Output-Puffer für die Prompt-Erkennung

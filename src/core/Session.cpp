@@ -18,6 +18,9 @@
 
 namespace qtmux {
 
+// So lange nach der ersten Ausgabe (SSH: nach der Anmeldung) gehen Startzeilen hinaus, wenn die Shell keinen Prompt meldet.
+static constexpr int kLoginDelayMs = 800;
+
 namespace {
 
 // Macht aus einem rohen Fenstertitel/Programmpfad einen lesbaren Namen:
@@ -541,8 +544,9 @@ void Session::onPromptMarker(char kind, int exitCode) {
         // er bleibt am Prompt sichtbar, erst das nächste Kommando (C) setzt ihn zurück.
         if (m_activity != Activity::Error) setActivity(Activity::Idle);
         // Shell-Integration meldet die erste Eingabebereitschaft → exakter Zeitpunkt
-        // fürs Login-Script (sicherer als der Fallback-Timer, z. B. nach Passwortabfrage).
-        runLoginScript();
+        // fürs Login-Script (sicherer als der Fallback-Timer, z. B. nach Passwortabfrage). Fragt ssh noch, ist es
+        // nicht der Prompt des Servers: dann wartet `watchLogin` weiter.
+        if (m_type != Type::Ssh || terminalMode() != Pty::Mode::Line) runLoginScript();
         break;
     default:
         break;
@@ -1046,12 +1050,51 @@ void Session::armLoginScript() {
     // läuft das Script schon dort (runLoginScript leert m_loginScriptPending).
     if (!m_loginScriptPending || m_loginArmed) return;
     m_loginArmed = true;
-    QTimer::singleShot(800, this, [this]() { runLoginScript(); });
+    if (m_type != Type::Ssh) {
+        QTimer::singleShot(kLoginDelayMs, this, [this]() { runLoginScript(); });
+        return;
+    }
+    // 🔴 Bei SSH kann die erste Ausgabe eine Frage sein (Hostschlüssel, Passwort, Code). Startzeilen gehen erst nach der Anmeldung
+    // hinaus (QTMUX-254).
+    m_loginWatch = new QTimer(this);
+    connect(m_loginWatch, &QTimer::timeout, this, &Session::watchLogin);
+    m_loginWatch->start(50);
+    watchLogin();
+}
+
+Pty::Mode Session::terminalMode() const {
+    if (m_modeForTest) return *m_modeForTest;
+    const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get());
+    return pty ? pty->terminalMode() : Pty::Mode::Unknown;
+}
+
+void Session::watchLogin() {
+    if (!m_loginScriptPending || state() == BackendState::Closed || state() == BackendState::Error) {
+        m_loginWatch->stop();
+        setLoginHeld(false);
+        return;
+    }
+    const Pty::Mode mode = terminalMode();
+    setLoginHeld(mode == Pty::Mode::Unknown);
+    // Nur ein Rohbetrieb, der ununterbrochen und für dieses Programm besteht: Nach einem Abbruch fragt ssh von vorn.
+    const qint64 pid = m_backend->processId();
+    if (mode != Pty::Mode::Raw) { m_rawSince.invalidate(); return; }
+    if (!m_rawSince.isValid() || pid != m_rawPid) { m_rawSince.start(); m_rawPid = pid; }
+    // „Anmeldung vorbei“ heißt nicht „Shell bereit“: dieselbe Frist wie bei einer lokalen Shell.
+    if (m_rawSince.elapsed() >= kLoginDelayMs) runLoginScript();
+}
+
+void Session::setLoginHeld(bool held) {
+    if (held == m_loginHeld) return;
+    m_loginHeld = held;
+    emit loginScriptHeldChanged();
 }
 
 void Session::runLoginScript() {
     if (!m_loginScriptPending) return;
     m_loginScriptPending = false;   // genau einmal senden
+    if (m_loginWatch) m_loginWatch->stop();
+    setLoginHeld(false);
     // Jede nicht-leere Zeile als Befehl + Enter (CR) senden. Direkt ans Backend,
     // nicht über write() — automatisierte Eingabe braucht keine Tipp-Beobachtung.
     QByteArray out;

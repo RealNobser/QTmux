@@ -61,6 +61,11 @@ public:
     /// gibt den Modus nicht heraus), eine Abfrage auf einem anderen Rechner (die lokale Seite von ssh
     /// steht dann zeichenweise) und Programme, die ihre Abfrage selbst zeichnen.
     bool hidesInput() const;
+    /// Betrieb des Terminals: zeilenweise (so fragt ssh vor der Anmeldung nach Hostschlüssel, Passwort und Code) oder roh (so steht
+    /// die lokale Seite von ssh ab der Anmeldung, auch bei einer geteilten Verbindung; gemessen an OpenSSH 10.6p1).
+    /// `Unknown`: nicht messbar, unter Windows immer.
+    enum class Mode { Unknown, Line, Raw };
+    Mode mode() const;
     /// Lebt die Prozessgruppe noch? Angehalten (Strg-Z) zaehlt als lebend.
     /// Windows: immer false.
     static bool processGroupAlive(qint64 pgid);

@@ -7207,53 +7207,53 @@ Nicht angetastet werden: die offenen Fenster und Sessions sowie der Secrets-Vaul
 <context>
     <name>Session</name>
     <message>
-        <location filename="../src/core/Session.cpp" line="419"/>
+        <location filename="../src/core/Session.cpp" line="422"/>
         <source>Agent steht seit %1 min still — evtl. verdeckter Systemdialog?</source>
         <translation>Agent steht seit %1 min still — evtl. verdeckter Systemdialog?</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="621"/>
+        <location filename="../src/core/Session.cpp" line="625"/>
         <source>unbekanntem Absender</source>
         <translation>unbekanntem Absender</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="625"/>
+        <location filename="../src/core/Session.cpp" line="629"/>
         <source>Von %1 — Nachricht wartet</source>
         <translation>Von %1 — Nachricht wartet</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="626"/>
+        <location filename="../src/core/Session.cpp" line="630"/>
         <source>Von %2 zuerst — %1 Nachrichten warten</source>
         <translation>Von %2 zuerst — %1 Nachrichten warten</translation>
     </message>
     <message>
         <location filename="../src/server/McpServer.cpp" line="316"/>
-        <location filename="../src/core/Session.cpp" line="650"/>
+        <location filename="../src/core/Session.cpp" line="654"/>
         <source>Nachricht zugestellt</source>
         <translation>Nachricht zugestellt</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="651"/>
+        <location filename="../src/core/Session.cpp" line="655"/>
         <source>Nachricht zugestellt — von %1</source>
         <translation>Nachricht zugestellt — von %1</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1136"/>
+        <location filename="../src/core/Session.cpp" line="1179"/>
         <source>── QTmux: Sitzung wiederhergestellt — Schnappschuss vom %1, der frühere Prozess ist beendet, darunter beginnt eine neue Shell ──</source>
         <translation>── QTmux: Sitzung wiederhergestellt — Schnappschuss vom %1, der frühere Prozess ist beendet, darunter beginnt eine neue Shell ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1141"/>
+        <location filename="../src/core/Session.cpp" line="1184"/>
         <source>── QTmux: Sitzung wiederhergestellt — der frühere Prozess ist beendet, es beginnt eine neue Shell ──</source>
         <translation>── QTmux: Sitzung wiederhergestellt — der frühere Prozess ist beendet, es beginnt eine neue Shell ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1153"/>
+        <location filename="../src/core/Session.cpp" line="1196"/>
         <source>── QTmux: Agent — Fortsetzung der letzten Unterhaltung angefordert ──</source>
         <translation>── QTmux: Agent — Fortsetzung der letzten Unterhaltung angefordert ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1156"/>
+        <location filename="../src/core/Session.cpp" line="1199"/>
         <source>── QTmux: Agent — startet ohne bisherige Unterhaltung ──</source>
         <translation>── QTmux: Agent — startet ohne bisherige Unterhaltung ──</translation>
     </message>
@@ -7261,13 +7261,13 @@ Nicht angetastet werden: die offenen Fenster und Sessions sowie der Secrets-Vaul
 <context>
     <name>Shells</name>
     <message>
-        <location filename="../src/core/Session.cpp" line="38"/>
+        <location filename="../src/core/Session.cpp" line="41"/>
         <location filename="../src/core/ShellRegistry.cpp" line="105"/>
         <source>Eingabeaufforderung (Clink)</source>
         <translation>Eingabeaufforderung (Clink)</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="60"/>
+        <location filename="../src/core/Session.cpp" line="63"/>
         <location filename="../src/core/ShellRegistry.cpp" line="88"/>
         <source>Eingabeaufforderung</source>
         <translation>Eingabeaufforderung</translation>
@@ -7598,11 +7598,21 @@ Nicht angetastet werden: die offenen Fenster und Sessions sowie der Secrets-Vaul
         <translation>Strg-Klick öffnen · Strg+Umschalt-Klick im Dateimanager anzeigen: %1</translation>
     </message>
     <message>
+        <location filename="../qml/SplitNode.qml" line="424"/>
+        <source>Die Startzeilen warten, bis Sie angemeldet sind. Senden Sie sie erst, wenn der Rechner Befehle annimmt.</source>
+        <translation>Die Startzeilen warten, bis Sie angemeldet sind. Senden Sie sie erst, wenn der Rechner Befehle annimmt.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SplitNode.qml" line="433"/>
+        <source>Startzeilen jetzt senden</source>
+        <translation>Startzeilen jetzt senden</translation>
+    </message>
+    <message>
         <source>-Klick zum Öffnen: </source>
         <translation type="vanished">-Klick zum Öffnen: </translation>
     </message>
     <message>
-        <location filename="../qml/SplitNode.qml" line="430"/>
+        <location filename="../qml/SplitNode.qml" line="470"/>
         <source>Die Anwendung steuert die Maus · Shift halten zum Markieren</source>
         <translation>Die Anwendung steuert die Maus · Shift halten zum Markieren</translation>
     </message>

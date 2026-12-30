@@ -295,6 +295,12 @@ bool Pty::hidesInput() const {
     return (t.c_lflag & ICANON) && !(t.c_lflag & ECHO);
 }
 
+Pty::Mode Pty::mode() const {
+    struct termios t {};
+    if (!d || d->masterFd < 0 || ::tcgetattr(d->masterFd, &t) != 0) return Mode::Unknown;
+    return (t.c_lflag & ICANON) ? Mode::Line : Mode::Raw;
+}
+
 bool Pty::processGroupAlive(qint64 pgid) {
     if (pgid <= 1) return false;
     // Signal 0 prueft nur die Zustellbarkeit. EPERM heisst: die Gruppe gibt es, sie

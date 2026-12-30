@@ -31,8 +31,10 @@ Verzeichnis sein.
 - **Passwort (Vault)** trägt ein Passwort aus dem Secrets-Vault von selbst ein. Der Vault muss dafür
   entsperrt sein. QTmux sendet das Passwort je Verbindung genau einmal, damit ein falsches Ihr Konto
   nicht sperrt.
-- **Befehle nach Verbindung** schickt QTmux ab, sobald die Shell bereit ist, eine Zeile nach der
-  anderen.
+- **Befehle nach Verbindung** schickt QTmux nach der Anmeldung ab, sobald die Shell bereit ist, eine
+  Zeile nach der anderen. In eine Frage von ssh nach Hostschlüssel, Passwort oder Code gehen sie nie.
+  Unter Windows kann QTmux die Anmeldung nur mit Shell-Integration auf dem anderen Rechner erkennen.
+  Ohne sie klicken Sie nach der Anmeldung auf „Startzeilen jetzt senden“.
 
 Verbinden können Sie auch über die Befehlspalette: Tippen Sie „Verbinden“ und den Namen.
 

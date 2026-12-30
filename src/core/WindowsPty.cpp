@@ -342,6 +342,7 @@ void Pty::terminate() {
 // der Shell-Integration aus (AgentPresence.h, Foreground::Unknown).
 qint64 Pty::foregroundProcessGroup() const { return -1; }
 bool Pty::hidesInput() const { return false; }   // ConPTY gibt den Eingabemodus nicht heraus
+Pty::Mode Pty::mode() const { return Mode::Unknown; }
 bool Pty::processGroupAlive(qint64) { return false; }
 QString Pty::processName(qint64) { return {}; }
 

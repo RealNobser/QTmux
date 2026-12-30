@@ -3028,6 +3028,12 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
 - SSH-Passwort-Auto-Fill: Prompt-Scan auf `password:`, **genau einmal** senden (kein
   Lockout); Login-Scripts einmal am ersten OSC-133-Prompt bzw. Fallback-Timer 800 ms —
   beides NICHT beim Restore.
+- 🔴 **Startzeilen nie in eine Frage von ssh (QTMUX-254, `Session::watchLogin`):** Die erste Ausgabe von ssh kann die Frage nach
+  Hostschlüssel, Passwort oder Code sein, darum gehen Startzeilen erst nach der Anmeldung hinaus. Signal ist der Betrieb des lokalen Terminals (`Pty::mode`): zeilenweise, solange ssh fragt, roh ab der
+  Anmeldung, auch bei `-J` und geteilter Verbindung (gemessen, OpenSSH 10.6p1 unter macOS). Es heißt „Anmeldung vorbei“, nicht
+  „Shell bereit“. Fällt es zurück, beginnt die Frist neu. **Grenzen:** Fragen, die der Server erst in der Sitzung stellt (Menü,
+  `sudo` im Profil), sind so nicht zu erkennen. Windows gibt den Betrieb nicht heraus: Dort schickt sie nur ein gemeldeter
+  Prompt oder der Mensch (Knopf am Pane, `loginScriptHeld`). Tests `test_loginscript`, `test_loginheld`.
 - Profile: `ConnectionProfileRegistry` (QSettings, Upsert über Name); Registry kennt
   keine Sessions — Starten macht QML (`window.connectProfile`).
 - Hotkeys: `HotkeyRegistry` (Gui-frei, nur Overrides persistiert, Multi-Chord);
