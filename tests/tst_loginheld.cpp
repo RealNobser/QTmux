@@ -48,7 +48,7 @@ private slots:
         QSKIP("Das nachgestellte ssh ist ein Shell-Skript.");
 #endif
         QFile f(m_dir.filePath(QStringLiteral("ssh")));
-        QVERIFY(f.open(QIODevice::WriteOnly) && f.write("#!/bin/sh\nprintf 'Password: '\nexec cat -v\n") > 0);
+        QVERIFY(f.open(QIODevice::WriteOnly) && f.write("#!/bin/sh\nprintf \"me@a.example.org's password: \"\nexec cat -v\n") > 0);
         f.close();
         QVERIFY(f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
         qputenv("PATH", QFile::encodeName(m_dir.path()) + ':' + qgetenv("PATH"));
@@ -84,7 +84,7 @@ private slots:
         s->setTerminalModeForTest(Pty::Mode::Unknown);
         QTRY_VERIFY(part("loginHeld"));
         QTest::qWait(1000);
-        QVERIFY2(s->screenText().contains(QStringLiteral("Password")) && !s->screenText().contains(QStringLiteral("make")), qPrintable(s->screenText()));
+        QVERIFY2(s->screenText().contains(QStringLiteral("password")) && !s->screenText().contains(QStringLiteral("make")), qPrintable(s->screenText()));
         shot(QStringLiteral("startzeilen-warten-") + lang);
         QQuickItem *focus = m_main.win->activeFocusItem(), *b = part("loginHeldSend");
         QVERIFY(b);

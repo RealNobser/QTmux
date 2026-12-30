@@ -3043,7 +3043,8 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   fragt; Hinweis am Pane über `passwordByHand`), bei `ssh -G` ohne Ergebnis, bei einem Hostschlüssel, den die Konfiguration ohne Rückfrage neu angenommen hat (auch, wenn
   `LogLevel` oder `VerifyHostKeyDNS` das verschweigt; ob ein Mensch oder ein Agent „yes“ geschickt hat, unterscheidet QTmux nicht), und bei Fragen mit anderem Wortlaut (`LDAP Password:`). ⚠️ `ssh -G` führt `Match exec` aus der
   Konfiguration ein weiteres Mal aus. **Windows** (Betrieb nicht lesbar): Dort trägt QTmux das
-  Passwort nicht ein, der Mensch tippt es (Hinweis am Pane und im Profil). **SFTP** (`SftpClient::onLoginQuestion`) folgt denselben Regeln; dort kann niemand tippen, darum
+  Passwort nicht ein, der Mensch tippt es (Hinweis am Pane und im Profil). Der Hinweis am Pane erscheint nur, wenn die Frage
+  einen Rechner nennt; ein bloßes `Password:` kann auch von einem Programm auf dem Server stammen. **SFTP** (`SftpClient::onLoginQuestion`) folgt denselben Regeln; dort kann niemand tippen, darum
   endet jeder andere Fall mit einem Satz im Dialog, eine unbekannte Frage nach einer Sekunde. Unbekannte
   Hostschlüssel nimmt der SFTP-Browser nicht selbst an: Es gilt die Konfiguration des Menschen, mit derselben `known_hosts` wie in der SSH-Sitzung. Das
   Passwort geht nur an einen Schlüssel, der vor der Verbindung bekannt war, auch bei `StrictHostKeyChecking no` oder `accept-new` (`hostKeys`,
