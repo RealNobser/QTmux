@@ -3020,7 +3020,8 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
 
 ### Verbindungen, Vault, Profile
 - **SSH/SFTP über System-Clients im PTY** (Auth/known_hosts „funktionieren einfach";
-  SFTP: interaktives `sftp` bis zum `sftp> `-Prompt getrieben).
+  SFTP: interaktives `sftp` bis zum `sftp> `-Prompt getrieben). Ein Rechnername wird nie als Option
+  gelesen: Vor dem Ziel steht bei beiden `--`.
 - **SecretsVault:** Pure-Qt-Krypto (PBKDF2-HMAC-SHA512, 210k Iterationen; HMAC-SHA256-
   CTR-Keystream, Encrypt-then-MAC) — bewusste dependency-free-Abwägung, kein AES.
   **Vault-Verwaltung ist NIE über MCP exponiert** (Sicherheitsgrenze); Profile speichern

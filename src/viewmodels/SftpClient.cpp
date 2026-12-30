@@ -88,7 +88,8 @@ void SftpClient::connectTo(const QString &host, int port, const QString &user,
     // Ob ssh einen unbekannten Hostschlüssel annimmt, entscheidet die Konfiguration des Menschen, wie in einer SSH-Sitzung. Was ssh dazu
     // meldet, braucht QTmux in jedem Fall: Das Passwort geht nur an einen Schlüssel, der schon vorher bekannt war.
     args << QStringLiteral("-o") << QStringLiteral("LogLevel=INFO");
-    args << (user.isEmpty() ? host : user + QLatin1Char('@') + host);
+    // `--`: Ein Rechnername wird nie als Option gelesen (wie in SshBackend::targetArguments).
+    args << QStringLiteral("--") << (user.isEmpty() ? host : user + QLatin1Char('@') + host);
 
     m_cmd = Cmd::Connect;
     m_buf.clear();

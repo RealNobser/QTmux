@@ -246,6 +246,21 @@ private slots:
         QVERIFY(errors.first().first().toString().contains(QStringLiteral("Windows")));
         QCOMPARE(got(), QByteArray());
     }
+    // Ein Rechnername wird nie als Option gelesen: Er steht als Letztes, hinter `--`.
+    void theHostIsNeverAnOption()
+    {
+        script(QStringLiteral("sftp"), QStringLiteral("for a; do echo \"$a\"; done >> '%1'\n").arg(m_dir.filePath(QStringLiteral("got"))));
+        for (const auto &[host, user, target] : {std::tuple{"web", "", "web"}, {"-web", "", "-web"}, {"web", "-me", "-me@web"}}) {
+            QFile::remove(m_dir.filePath(QStringLiteral("got")));
+            SftpClient c;
+            QSignalSpy errors(&c, &SftpClient::error);
+            c.connectTo(QString::fromLatin1(host), 2222, QString::fromLatin1(user), QStringLiteral("/k"), QString());
+            QTRY_COMPARE(errors.size(), 1);   // das Programm ist zu Ende
+            const QByteArrayList args = got().trimmed().split('\n');
+            QVERIFY2(args.size() > 2 && args.indexOf("--") == args.size() - 2, got().constData());
+            QCOMPARE(args.last(), QByteArray(target));
+        }
+    }
     // Ein neuer Versuch, während der alte noch nach dem Ziel fragt: Die Antwort für den alten zählt nicht. Käme sie an, wäre der
     // Rechner hier ein anderer, und seine Frage bliebe unbeantwortet.
     void aNewAttempt()
