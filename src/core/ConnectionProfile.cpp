@@ -74,6 +74,18 @@ void ConnectionProfileRegistry::saveProfile(const QVariantMap &data) {
     emit changed();
 }
 
+bool ConnectionProfileRegistry::storeProfile(const QString &original, const QVariantMap &data) {
+    const ConnectionProfile p = fromMap(data);
+    if (p.name.isEmpty()) return false;
+    if (p.name != original && indexOf(p.name) >= 0) return false;
+    const int at = original.isEmpty() ? -1 : indexOf(original);
+    if (at >= 0) m_profiles[at] = p;
+    else m_profiles.append(p);
+    persist();
+    emit changed();
+    return true;
+}
+
 void ConnectionProfileRegistry::removeProfile(const QString &name) {
     const int i = indexOf(name);
     if (i < 0) return;
@@ -109,10 +121,21 @@ void ConnectionProfileRegistry::load() {
         if (!p.name.isEmpty()) m_profiles.append(p);
     }
     s.endArray();
+    // Frühere Fassungen ließen Blöcke gelöschter Profile hinter der gezählten Liste stehen; sie gingen mit in den Export. Ohne
+    // die Zahl ist nicht zu erkennen, was gilt, dann bleibt alles stehen.
+    if (!s.contains(QStringLiteral("profiles/size"))) return;
+    s.beginGroup(QStringLiteral("profiles"));
+    for (const QString &g : s.childGroups()) {
+        bool isIndex = false;
+        const int i = g.toInt(&isIndex);
+        if (isIndex && i > n) s.remove(g);
+    }
+    s.endGroup();
 }
 
 void ConnectionProfileRegistry::persist() const {
     QSettings s;
+    s.remove(QStringLiteral("profiles"));   // sonst bliebe der letzte Block einer kürzer gewordenen Liste stehen
     s.beginWriteArray(QStringLiteral("profiles"), m_profiles.size());
     for (int i = 0; i < m_profiles.size(); ++i) {
         const ConnectionProfile &p = m_profiles.at(i);

@@ -18,22 +18,30 @@ AppDialog {
 
     property bool secret: false
     property string entry: ""
+    property bool failed: false   // Der Tresor ließ sich nicht schreiben; der Eintrag ist noch da.
 
     function askProfile(name) { ask(false, name) }
     function askSecret(name) { ask(true, name) }
     function ask(isSecret, name) {
         secret = isSecret
         entry = name
+        failed = false
         body.toTop()
         open()
         cancelButton.forceActiveFocus(Qt.TabFocusReason)
     }
     function confirm() {
         if (settling || !visible) return
-        const s = secret, name = entry
-        close()
-        if (s) Vault.removeSecret(name)
-        else Profiles.removeProfile(name)
+        if (!secret) {
+            const name = entry
+            close()
+            Profiles.removeProfile(name)
+        } else if (Vault.removeSecret(entry) || !Vault.writeFailed()) {
+            close()
+        } else {
+            failed = true
+            settle()
+        }
     }
     Connections { target: Profiles; function onChanged() { if (!dlg.secret) dlg.close() } }
     Connections {
@@ -78,10 +86,11 @@ AppDialog {
             }
             Text {
                 Layout.fillWidth: true
-                text: qsTr("Das lässt sich nicht rückgängig machen.")
+                text: dlg.failed ? qsTr("Der Vault ließ sich nicht speichern. Das Geheimnis ist nicht gelöscht.")
+                                 : qsTr("Das lässt sich nicht rückgängig machen.")
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                color: Theme.textDim
+                color: dlg.failed ? Theme.danger : Theme.textDim
                 font.pixelSize: 12
             }
         }

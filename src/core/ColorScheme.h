@@ -32,6 +32,7 @@ class ColorSchemeRegistry : public QObject {
     Q_PROPERTY(QString lightScheme READ lightScheme WRITE setLightScheme NOTIFY selectionChanged)
     Q_PROPERTY(QString current READ current NOTIFY changed)   // aktiver Schema-Name (read-only)
     Q_PROPERTY(QStringList names READ names NOTIFY listChanged)
+    Q_PROPERTY(int importedCount READ importedCount NOTIFY listChanged)   // eingelesene, also nicht mitgelieferte
 public:
     /// Prozessweite Instanz (geteilt zwischen Core und QML).
     static ColorSchemeRegistry *instance();
@@ -42,6 +43,7 @@ public:
     void setLightScheme(const QString &name);  // Auswahl für den Hell-Modus
     QString current() const { return activeName(); }   // aktiver Name je nach Modus
     QStringList names() const;
+    int importedCount() const;
 
     /// Effektiven Modus setzen (von Theme aus mode/OS abgeleitet). Wechselt dadurch das
     /// aktive Schema, wird changed() emittiert (Session + Theme zeichnen neu).

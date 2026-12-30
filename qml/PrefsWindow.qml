@@ -432,7 +432,7 @@ Window {
                         }
                         AppMenuItem {
                             text: qsTr("Alle Einstellungen zurücksetzen …")
-                            onTriggered: resetAllDialog.open()
+                            onTriggered: root.askResetAll()
                         }
                     }
                 }
@@ -676,17 +676,24 @@ Window {
         }
     }
 
-    function resetPage() {
+    // Gefragt wird, wenn dabei etwas verloren geht, das der Mensch selbst angelegt hat (ResetAskDialog.qml), vor „alles“ immer.
+    function resetPage() { askReset("page", root.category) }
+    function askResetAll() { askReset("all", "") }
+    function askReset(what, category) {
+        if (what === "page" && resetAsk.lossesOf(what, category).length === 0) { resetCategoryNow(category); return }
+        resetAsk.ask(what, category, root.categoryLabel(category))
+    }
+    function resetCategoryNow(category) {
         // Die Seite „Updates“ setzt der gemeinsame Ablauf zurück (Vorgaben der Familie,
         // dazu Benutzername und Sitzungspasswort) — nicht nur ihre exportierbaren Schlüssel.
-        if (root.category === "updates") {
+        if (category === "updates") {
             Updates.restoreDefaults()
-            root.ioStatus = qsTr("%1 zurückgesetzt").arg(root.categoryLabel(root.category))
+            root.ioStatus = qsTr("%1 zurückgesetzt").arg(root.categoryLabel(category))
             return
         }
-        const keys = SettingsIo.resetCategory(root.category)
+        const keys = SettingsIo.resetCategory(category)
         root.ioStatus = keys.length > 0
-            ? qsTr("%1 zurückgesetzt: %2 Einstellungen").arg(root.categoryLabel(root.category)).arg(keys.length)
+            ? qsTr("%1 zurückgesetzt: %2 Einstellungen").arg(root.categoryLabel(category)).arg(keys.length)
             : qsTr("Nichts zurückzusetzen — diese Seite steht auf den Standardwerten.")
     }
 
@@ -698,25 +705,19 @@ Window {
     readonly property alias deleteEntryDialog: deleteEntry
     DeleteEntryDialog { id: deleteEntry; objectName: "deleteEntryDialog" }
 
-    AppDialog {
-        id: resetAllDialog
-        title: qsTr("Alle Einstellungen zurücksetzen?")
-        standardButtons: Dialog.Ok | Dialog.Cancel
-        width: 460
-        onAccepted: {
-            const keys = SettingsIo.resetAll()
-            Updates.restoreDefaults()
-            root.ioStatus = qsTr("%1 Einstellungen zurückgesetzt.").arg(keys.length)
-        }
-        contentItem: Text {
-            textFormat: Text.PlainText
-            text: qsTr("Alle Einstellungen gehen auf die Werkseinstellung zurück — Design, "
-                     + "Sprache, Terminal, Kürzel, Farbschemata und Verbindungsprofile.\n\n"
-                     + "Nicht angetastet werden: die offenen Fenster und Sessions sowie der "
-                     + "Secrets-Vault (der liegt verschlüsselt außerhalb der Einstellungen).")
-            color: Theme.textBright
-            font.pixelSize: 13
-            wrapMode: Text.WordWrap
+    readonly property alias resetAskDialog: resetAsk
+    ResetAskDialog {
+        id: resetAsk
+        objectName: "resetAskDialog"
+        roleSetup: root.roleSetup
+        onConfirmed: (what, category) => {
+            if (what === "template") root.roleSetup.resetRoleSetTemplate()
+            else if (what === "page") root.resetCategoryNow(category)
+            else {
+                const keys = SettingsIo.resetAll()
+                Updates.restoreDefaults()
+                root.ioStatus = qsTr("%1 Einstellungen zurückgesetzt.").arg(keys.length)
+            }
         }
     }
 

@@ -221,7 +221,7 @@ CatPage {
                     objectName: "templateReset"
                     text: qsTr("Auf Auslieferung zurücksetzen")
                     enabled: page.customized
-                    onClicked: page.setup.resetRoleSetTemplate()
+                    onClicked: page.host.askReset("template", "rollensatz")
                 }
             }
             Text {

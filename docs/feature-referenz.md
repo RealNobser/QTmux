@@ -708,6 +708,17 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   (`SettingsIo::resetOnlyKeys`), Export, Import und gespeicherte Sicht kennen den Schlüssel nicht. Test `test_settingsfixes`.
 - **Löschen fragt (QTMUX-252):** `qml/dialogs/DeleteEntryDialog.qml` für Verbindungsprofil und Geheimnis. Beide Listen kennen
   Einträge nur am Namen, darum schließt JEDE Änderung ihrer Liste die Frage; Enter bricht immer ab.
+- **Nichts Selbstangelegtes geht still verloren (QTMUX-253, Test `test_silentloss`):**
+  - *Zurücksetzen:* `PrefsWindow.askReset` fragt mit `ResetAskDialog.qml`, wenn `lossesOf` etwas nennt (Profile, eingelesene
+    Farbschemata, eigene Kürzel, Vorlage des Rollensatzes), vor „alles“ immer. Auch die Knöpfe auf den Seiten gehen diesen Weg.
+    **Wer eine Kategorie um etwas Selbstangelegtes erweitert, ergänzt `lossesOf`.** Ändert sich etwas davon, schließt die Frage.
+  - *Namen:* `ConnectionProfileRegistry::storeProfile` und `SecretsVault::addSecret` lehnen einen vergebenen Namen ab; die Dialoge
+    sperren „OK“ schon beim Tippen (`AppDialog.okAllowed`). Groß- und Kleinschreibung unterscheidet Namen, Leerzeichen am Rand nicht.
+  - *Tresor schreiben:* `QSaveFile`, und bei einem Fehlschlag gilt auch im Speicher wieder der alte Stand (`writeFailed`). 🔴 Bis
+    1.14.0 leerte `QFile` mit `Truncate` die Datei vor dem Schreiben, und das Ergebnis prüfte niemand: Auf einer vollen Platte
+    war der ganze Tresor verloren und der Vorgang galt als gelungen (nachgestellt mit einer Größengrenze je Prozess).
+  - *Ablage der Profile:* `beginWriteArray` lässt Blöcke hinter einer kürzer gewordenen Liste stehen. `persist` räumt darum die
+    Gruppe vorher aus, `load` die Reste früherer Fassungen. Sonst nahm der Export Rechner und Benutzer gelöschter Profile mit.
 - **Zurücksetzen / Export / Import (Design 1a, Stufe 6):** `SettingsIo`
   ([src/viewmodels/SettingsIo.h](../src/viewmodels/SettingsIo.h), Context-Property `SettingsIo`)
   plus die zwei Textknöpfe in der Kopfzeile. Export als JSON mit Kopf

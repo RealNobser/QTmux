@@ -6,6 +6,7 @@
 #include <QStandardPaths>
 #include <QDir>
 #include <QFile>
+#include <QSaveFile>
 #include <QJsonDocument>
 #include <QJsonObject>
 
@@ -128,6 +129,11 @@ bool SecretsVault::constTimeEquals(const QByteArray &a, const QByteArray &b) {
 // --- Persistenz -------------------------------------------------------------
 
 bool SecretsVault::persist() {
+    m_writeFailed = !writeFile();
+    return !m_writeFailed;
+}
+
+bool SecretsVault::writeFile() {
     if (!m_unlocked) return false;
     // Geheimnisse als JSON-Objekt serialisieren.
     QJsonObject obj;
@@ -150,11 +156,11 @@ bool SecretsVault::persist() {
 
     const QString path = filePath();
     QDir().mkpath(QFileInfo(path).absolutePath());
-    QFile f(path);
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
+    // 🔑 QSaveFile: Die alte Datei gilt, bis die neue ganz geschrieben ist. Vorher leerte eine volle Platte den ganzen Tresor.
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly)) return false;
     f.write(QJsonDocument(file).toJson(QJsonDocument::Indented));
-    f.close();
-    return true;
+    return f.commit();
 }
 
 // --- Öffentliche API --------------------------------------------------------
@@ -224,6 +230,7 @@ void SecretsVault::lock() {
 }
 
 bool SecretsVault::changeMasterPassword(const QString &oldPw, const QString &newPw) {
+    m_writeFailed = false;
     if (!m_unlocked || newPw.isEmpty()) return false;
     // Altes Passwort verifizieren, indem wir die Schlüssel neu ableiten und mit den
     // aktuellen vergleichen (wir sind entsperrt, m_encKey/m_macKey sind die echten).
@@ -234,9 +241,18 @@ bool SecretsVault::changeMasterPassword(const QString &oldPw, const QString &new
     if (!ok) return false;
 
     // Neues Salt + Schlüssel, dann neu verschlüsseln/persistieren.
+    QByteArray salt = m_salt, enc = m_encKey, mac = m_macKey;
     m_salt = randomBytes(kSaltLen);
     deriveKeys(newPw, m_salt, m_iter, m_encKey, m_macKey);
-    return persist();
+    const bool saved = persist();
+    if (!saved) {
+        m_salt.swap(salt);
+        m_encKey.swap(enc);
+        m_macKey.swap(mac);
+    }
+    enc.fill(0);
+    mac.fill(0);
+    return saved;
 }
 
 QString SecretsVault::secret(const QString &name) const {
@@ -247,20 +263,35 @@ bool SecretsVault::hasSecret(const QString &name) const {
     return m_unlocked && m_secrets.contains(name);
 }
 
-bool SecretsVault::setSecret(const QString &name, const QString &value) {
-    if (!m_unlocked || name.isEmpty()) return false;
-    m_secrets.insert(name, value);
-    if (!persist()) return false;
+bool SecretsVault::replaceSecrets(QMap<QString, QString> next) {
+    m_secrets.swap(next);
+    if (!persist()) {
+        m_secrets.swap(next);
+        return false;
+    }
     emit changed();
     return true;
 }
 
+bool SecretsVault::setSecret(const QString &name, const QString &value) {
+    m_writeFailed = false;
+    if (!m_unlocked || name.isEmpty()) return false;
+    QMap<QString, QString> next = m_secrets;
+    next.insert(name, value);
+    return replaceSecrets(std::move(next));
+}
+
+bool SecretsVault::addSecret(const QString &name, const QString &value) {
+    m_writeFailed = false;
+    return !hasSecret(name) && setSecret(name, value);
+}
+
 bool SecretsVault::removeSecret(const QString &name) {
+    m_writeFailed = false;
     if (!m_unlocked) return false;
-    if (m_secrets.remove(name) == 0) return false;
-    if (!persist()) return false;
-    emit changed();
-    return true;
+    QMap<QString, QString> next = m_secrets;
+    if (next.remove(name) == 0) return false;
+    return replaceSecrets(std::move(next));
 }
 
 } // namespace qtmux

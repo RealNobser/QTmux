@@ -63,8 +63,11 @@ Auf einem Mac schreibt diese Seite `Ctrl` für die Befehlstaste ⌘ und `Meta` f
 ## Zurücksetzen
 
 **Zurücksetzen** oben rechts setzt nach Wahl die aktuelle Seite oder alles auf die Vorgaben. Ihre
-offenen Fenster und Sessions und der Secrets-Vault bleiben unberührt. „Alle Einstellungen zurücksetzen …“
-löscht aber auch Ihre Verbindungsprofile und eigene Farbschemata.
+offenen Fenster und Sessions und der Secrets-Vault bleiben unberührt.
+
+Löscht das Zurücksetzen etwas, das Sie selbst angelegt haben, fragt QTmux vorher und nennt es:
+Verbindungsprofile, eingelesene Farbschemata, eigene Tastenkürzel und Ihre Vorlage des Rollensatzes. Vor
+„Alle Einstellungen zurücksetzen …“ fragt es immer.
 
 ## Export und Import
 

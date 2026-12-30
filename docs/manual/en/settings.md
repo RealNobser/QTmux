@@ -62,8 +62,11 @@ On a Mac, this page writes `Ctrl` for the Command key ⌘ and `Meta` for the Con
 ## Reset
 
 **Reset** at the top right sets either the current page or everything back to the defaults. Your open windows
-and sessions and the Secrets Vault are not touched. But “Reset all settings …” also deletes your connection
-profiles and your own color schemes.
+and sessions and the Secrets Vault are not touched.
+
+If a reset deletes something you created yourself, QTmux asks first and names it: connection profiles,
+imported color schemes, your own shortcuts and your role set template. It always asks before “Reset all
+settings …”.
 
 ## Export and import
 

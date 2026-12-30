@@ -53,7 +53,11 @@ public:
     /// Geheimnis anlegen/aktualisieren (Upsert). Erfordert entsperrten Vault; persistiert.
     Q_INVOKABLE bool setSecret(const QString &name, const QString &value);
     /// Geheimnis entfernen. Erfordert entsperrten Vault; persistiert.
+    /// Legt an; gibt es den Namen schon, geschieht nichts: false.
+    Q_INVOKABLE bool addSecret(const QString &name, const QString &value);
     Q_INVOKABLE bool removeSecret(const QString &name);
+    /// Scheiterte die letzte Änderung am Schreiben der Datei? Dann gilt weiter der gespeicherte Stand, hier wie auf der Platte.
+    Q_INVOKABLE bool writeFailed() const { return m_writeFailed; }
 
 signals:
     void changed();        // Geheimnis-Liste/Existenz geändert
@@ -64,6 +68,8 @@ private:
 
     QString filePath() const;
     bool persist();                          // m_secrets verschlüsselt schreiben
+    bool writeFile();
+    bool replaceSecrets(QMap<QString, QString> next);   // schreiben, sonst den alten Stand behalten
     static void deriveKeys(const QString &password, const QByteArray &salt, int iter,
                            QByteArray &encKey, QByteArray &macKey);
     static QByteArray keystreamXor(const QByteArray &data, const QByteArray &encKey,
@@ -74,6 +80,7 @@ private:
     static bool constTimeEquals(const QByteArray &a, const QByteArray &b);
 
     bool m_unlocked = false;
+    bool m_writeFailed = false;
     int m_iter = 210000;       // PBKDF2-Iterationen (aktuelle Vault-Parameter)
     QByteArray m_salt;         // KDF-Salt (pro Vault/Passwort)
     QByteArray m_encKey;       // abgeleitet, nur im entsperrten Zustand

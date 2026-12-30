@@ -26,6 +26,19 @@ Dialog {
     // Popup über dem Dialog steht, sperrt Qt das Kürzel (gemessen mit Qt 6.10.3 und 6.11.2).
     property bool ownEnter: false
     property bool enterWaits: false
+    // Darf „OK“ gerade? Sperrt den Standardknopf und Enter. Wer über ein eigenes Feld annimmt, fragt es selbst.
+    property bool okAllowed: true
+    function showOkAllowed() {
+        const ok = dlg.standardButton(Dialog.Ok)
+        if (!ok) return
+        ok.enabled = dlg.okAllowed
+        ok.opacity = dlg.okAllowed ? 1 : 0.4   // der Stil „Basic“ zeigt einen gesperrten Knopf sonst wie einen freien
+    }
+    onOkAllowedChanged: showOkAllowed()
+    // Aus `onAccepted`, wenn nichts gespeichert wurde: Das Getippte bleibt stehen. Erst im nächsten Durchgang, denn während
+    // `accepted` läuft, schließt der Dialog noch (gemessen: ein `open()` dort bleibt wirkungslos).
+    function reopen() { Qt.callLater(() => dlg.open()) }
+    Component.onCompleted: showOkAllowed()
     // Während der Sperrzeit löst eine eigene Enter-Regel nur aus, was sichtbar den Fokus trägt und frei ist
     // (etwa „Abbrechen“ oder eine Auswahlliste). `enterIsSafe`: Enter führt hier gerade nichts
     // Unwiderrufliches aus (es lehnt ab oder zeigt nur den Plan) und gilt sofort.
@@ -41,7 +54,7 @@ Dialog {
         objectName: "dialogEnter"
         sequences: ["Return", "Enter"]
         autoRepeat: false
-        enabled: dlg.visible && !dlg.enterWaits && (dlg.ownEnter || dlg.hasAccept)
+        enabled: dlg.visible && !dlg.enterWaits && (dlg.ownEnter || (dlg.hasAccept && dlg.okAllowed))
         onActivated: {
             if (!dlg.ownEnter) dlg.accept()
             else if (dlg.enterCounts()) dlg.enterPressed()

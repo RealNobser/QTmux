@@ -4,6 +4,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QSettings>
+
+#include <algorithm>
 #include <QUrl>
 #include <QVariantList>
 #include <QXmlStreamReader>
@@ -145,6 +147,10 @@ QStringList ColorSchemeRegistry::names() const {
     QStringList n;
     for (const ColorScheme &s : m_schemes) n << s.name;
     return n;
+}
+
+int ColorSchemeRegistry::importedCount() const {
+    return int(std::count_if(m_schemes.cbegin(), m_schemes.cend(), [](const ColorScheme &s) { return !s.builtin; }));
 }
 
 const ColorScheme &ColorSchemeRegistry::scheme(const QString &name) const {

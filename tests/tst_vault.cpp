@@ -6,6 +6,11 @@
 
 #include "SecretsVault.h"
 
+#ifdef Q_OS_UNIX
+#include <csignal>
+#include <sys/resource.h>
+#endif
+
 using namespace qtmux;
 
 // Tests für den verschlüsselten Secrets-Vault (QTMUX-22). QSettings-/QStandardPaths-
@@ -81,6 +86,34 @@ private slots:
         QVERIFY(!v->unlock(QStringLiteral("master-pw")));   // altes PW gilt nicht mehr
         QVERIFY(v->unlock(QStringLiteral("neu-pw")));
         QCOMPARE(v->secret(QStringLiteral("ssh/prod")), QStringLiteral("hunter2"));
+    }
+
+    void aFullDiskKeepsTheOldVault() {
+        // Voll wie eine Platte: Der Prozess darf keine Datei über 64 Byte schreiben (QTMUX-253).
+#ifdef Q_OS_UNIX
+        auto *v = SecretsVault::instance();
+        QVERIFY(v->isUnlocked() || v->unlock(QStringLiteral("neu-pw")));
+        const QStringList before = v->secretNames();
+        QVERIFY(!before.isEmpty());
+        struct rlimit was{};
+        QCOMPARE(getrlimit(RLIMIT_FSIZE, &was), 0);
+        const auto handler = std::signal(SIGXFSZ, SIG_IGN);
+        struct rlimit tiny = was;
+        tiny.rlim_cur = 64;
+        const bool limited = setrlimit(RLIMIT_FSIZE, &tiny) == 0;
+        const bool saved = v->setSecret(QStringLiteral("voll"), QStringLiteral("x"));
+        setrlimit(RLIMIT_FSIZE, &was);
+        std::signal(SIGXFSZ, handler);
+        QVERIFY(limited);
+        QVERIFY(!saved);
+        QCOMPARE(v->secretNames(), before);
+        v->lock();
+        QVERIFY(v->unlock(QStringLiteral("neu-pw")));
+        QCOMPARE(v->secretNames(), before);
+        QCOMPARE(v->secret(QStringLiteral("ssh/prod")), QStringLiteral("hunter2"));
+#else
+        QSKIP("Größengrenze je Prozess gibt es nur unter Unix");
+#endif
     }
 
     void tamperDetected() {

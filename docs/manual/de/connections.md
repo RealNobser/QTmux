@@ -39,7 +39,8 @@ Verbinden können Sie auch über die Befehlspalette: Tippen Sie „Verbinden“ 
 Nach einem Neustart baut QTmux SSH-Verbindungen neu auf. Passwort und Startbefehle gibt es dabei nicht
 von selbst ein.
 
-Der Papierkorb löscht ein Profil, nachdem QTmux mit dessen Namen nachgefragt hat.
+Der Papierkorb löscht ein Profil, nachdem QTmux mit dessen Namen nachgefragt hat. Jeder Name gilt nur
+einmal; ist er vergeben, lässt sich das Profil erst unter einem anderen speichern.
 
 ## Dateien übertragen (SFTP)
 
@@ -66,7 +67,8 @@ Beim ersten Mal legen Sie ein Master-Passwort fest.
 > Geheimnisse verloren.
 
 Der Papierkorb löscht ein Geheimnis, nachdem QTmux mit dessen Namen nachgefragt hat. Zurückholen lässt es
-sich danach nicht.
+sich danach nicht. Lässt sich der Vault nicht speichern, etwa weil die Platte voll ist, sagt QTmux es, und
+es gilt weiter der gespeicherte Stand.
 
 Der Vault bleibt offen, bis Sie auf **Sperren** klicken oder QTmux beenden. Die Statusleiste zeigt
 „Vault offen“ oder „Vault zu“. Agenten kommen über die [Fernsteuerung](mcp.md) nie an seinen Inhalt.

@@ -195,8 +195,9 @@ CatPage {
     }
 
     Button {
+        objectName: "resetAllKeys"
         text: qsTr("Alle Kürzel zurücksetzen")
-        onClicked: Hotkeys.resetAll()
+        onClicked: page.host.askReset("page", "hotkeys")
     }
 
     Text {

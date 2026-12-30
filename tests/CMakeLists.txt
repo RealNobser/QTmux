@@ -1583,6 +1583,15 @@ if(WIN32)
     set_target_properties(test_quakekey test_settingsfixes PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
+# QTMUX-253: Verbindungen, Geheimnisse, Farbschemata, Kürzel und Vorlage gehen nie still verloren.
+qt_add_executable(test_silentloss tst_silentloss.cpp UnseenMain.h)
+target_link_libraries(test_silentloss PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+add_test(NAME test_silentloss COMMAND test_silentloss)
+set_tests_properties(test_silentloss PROPERTIES TIMEOUT 240 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    set_target_properties(test_silentloss PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
 # QTMUX-210: dieselben Dialoge mit einer Sicht von einem anderen Rechner, zwei getrennte Profile.
 qt_add_executable(test_viewstravel tst_viewstravel.cpp UnseenMain.h)
 target_link_libraries(test_viewstravel PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)

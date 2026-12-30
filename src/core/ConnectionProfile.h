@@ -52,6 +52,9 @@ public:
     /// Legt ein Profil an oder aktualisiert das gleichnamige (Upsert über `name`).
     Q_INVOKABLE void saveProfile(const QVariantMap &data);
     /// Entfernt das Profil mit diesem Namen.
+    /// Aus dem Editor: legt an (`original` leer) oder ersetzt das Profil `original` an seiner Stelle, auch unter neuem Namen. Gehört
+    /// der Name schon einem anderen, geschieht nichts: false.
+    Q_INVOKABLE bool storeProfile(const QString &original, const QVariantMap &data);
     Q_INVOKABLE void removeProfile(const QString &name);
 
     /// Liest die Profile erneut aus QSettings (nach Reset/Import, Stufe 6) — siehe

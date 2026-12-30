@@ -521,6 +521,7 @@ qt_add_qml_module(qtmux_app
         qml/dialogs/ProjectDeleteDialog.qml
         qml/dialogs/CloseAskDialog.qml
         qml/dialogs/DeleteEntryDialog.qml
+        qml/dialogs/ResetAskDialog.qml
         qml/dialogs/ViewSaveDialog.qml
         qml/dialogs/ViewsDialog.qml
         qml/dialogs/ViewLines.qml

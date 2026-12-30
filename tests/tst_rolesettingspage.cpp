@@ -113,7 +113,8 @@ class TestRoleSettingsPage : public QObject {
                 palette.text: Theme.textBright
                 palette.windowText: Theme.textBright
                 palette.buttonText: Theme.textBright
-                QtObject { id: bridge; property var roleSetup: testSetup; property string pendingSetting: "" }
+                QtObject { id: bridge; property var roleSetup: testSetup; property string pendingSetting: ""
+                    function askReset(what, category) { if (what === "template") testSetup.resetRoleSetTemplate() } }
                 CatRollensatz { objectName: "page"; anchors.fill: parent; host: bridge }
             })qml").replace("CatRollensatz", type).replace("host: bridge }", p.rights ? "host: bridge; rights: testRights }" : "host: bridge }"));
         QVERIFY(!p.engine->rootObjects().isEmpty());

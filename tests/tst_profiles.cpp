@@ -14,7 +14,69 @@ private slots:
     void initTestCase() {
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("QTmux"));
-        QCoreApplication::setApplicationName(QStringLiteral("QTmuxProfilesTest"));
+        QCoreApplication::setApplicationName(QStringLiteral("QTmuxProfilesTest-%1").arg(QCoreApplication::applicationPid()));
+        QSettings().clear();
+    }
+    void cleanupTestCase() { QSettings().clear(); }
+
+    // Vom gelöschten Profil bleibt nichts in der Ablage, denn der Export nimmt alles unter `profiles/` (QTMUX-253). Auf der
+    // Ablage des Systems, nicht auf einer INI-Datei.
+    void nothingOfADeletedProfileStays_data() {
+        QTest::addColumn<int>("gone");
+        QTest::newRow("erstes") << 0;
+        QTest::newRow("mittleres") << 1;
+        QTest::newRow("letztes") << 2;
+    }
+    void nothingOfADeletedProfileStays() {
+        QFETCH(int, gone);
+        auto *reg = ConnectionProfileRegistry::instance();
+        const auto add = [reg](const QString &n) {
+            reg->saveProfile({{"name", n}, {"type", 1}, {"host", n + ".example.org"}, {"user", "benutzer-" + n}, {"loginScript", "befehl-" + n}});
+        };
+        const QStringList all{"eins", "zwei", "drei"};
+        for (const QString &n : all) add(n);
+        reg->removeProfile(all.at(gone));
+        const auto stored = [] {
+            QSettings s;
+            s.sync();
+            QStringList out;
+            for (const QString &k : s.allKeys())
+                if (k.startsWith("profiles/")) out << k + '=' + s.value(k).toString();
+            return out.join('\n');
+        };
+        QVERIFY2(!stored().contains(all.at(gone)), qPrintable(stored()));
+        QCOMPARE(stored().count("/name="), 2);
+        add(QStringLiteral("vier"));
+        QCOMPARE(stored().count("/name="), 3);
+        reg->reload();
+        QCOMPARE(reg->profiles().size(), 3);
+        for (const QString &n : {all.at((gone + 1) % 3), all.at((gone + 2) % 3), QStringLiteral("vier")})
+            QCOMPARE(reg->profile(n).value("host").toString(), n + ".example.org");
+        while (!reg->profiles().isEmpty()) reg->removeProfile(reg->profiles().first().name);
+        QCOMPARE(stored().count("/name="), 0);
+    }
+    // Was eine frühere Fassung liegen ließ, verschwindet beim Laden; was gilt, bleibt.
+    void leftoversOfAnOlderVersionGo() {
+        auto *reg = ConnectionProfileRegistry::instance();
+        {
+            QSettings s;
+            s.setValue("profiles/size", 1);
+            for (int i : {1, 2, 10}) {
+                s.setValue(QStringLiteral("profiles/%1/name").arg(i), QStringLiteral("p%1").arg(i));
+                s.setValue(QStringLiteral("profiles/%1/host").arg(i), QStringLiteral("h%1").arg(i));
+            }
+        }
+        reg->reload();
+        QCOMPARE(reg->profiles().size(), 1);
+        QSettings s;
+        QVERIFY(s.contains("profiles/1/host") && !s.contains("profiles/2/host") && !s.contains("profiles/10/name"));
+        // Ohne die Zahl ist nicht zu erkennen, was gilt: nichts wegwerfen.
+        s.remove("profiles/size");
+        s.sync();
+        reg->reload();
+        QVERIFY(QSettings().contains("profiles/1/host"));
+        QSettings().remove("profiles");
+        reg->reload();
     }
 
     void upsertPersistRemove() {

@@ -3750,6 +3750,11 @@ ApplicationWindow {
         property string originalName: ""
         // Gewähltes Vault-Geheimnis für die SSH-Passwortabfrage (Name, nicht der Wert).
         property string pwSecret: ""
+        // Ein vergebener Name ersetzt nie das andere Profil (QTMUX-253).
+        readonly property string newName: pName.text.trim()
+        readonly property bool nameTaken: newName.length > 0 && newName !== originalName
+                                          && Profiles.profiles.some(p => p.name === newName)
+        okAllowed: newName.length > 0 && !nameTaken
 
         function openNew() {
             originalName = ""
@@ -3776,13 +3781,8 @@ ApplicationWindow {
             open()
         }
         onAccepted: {
-            var name = pName.text.trim()
-            if (name.length === 0) return
-            // Beim Umbenennen das alte Profil entfernen (Upsert läuft über den Namen).
-            if (originalName.length > 0 && originalName !== name)
-                Profiles.removeProfile(originalName)
-            Profiles.saveProfile({
-                name: name, type: pType.currentIndex,
+            const saved = Profiles.storeProfile(originalName, {
+                name: newName, type: pType.currentIndex,
                 host: pHost.text, port: parseInt(pPort.text) || 22,
                 user: pUser.text, identity: pIdentity.text,
                 passwordSecret: pwSecret,
@@ -3790,6 +3790,7 @@ ApplicationWindow {
                 serialPort: pSerialPort.text, baud: parseInt(pBaud.editText) || 115200,
                 loginScript: pLogin.text
             })
+            if (!saved) reopen()
         }
 
         ColumnLayout {
@@ -3803,6 +3804,16 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Text { text: qsTr("Name"); color: Theme.textBright }
                 TextField { id: pName; Layout.fillWidth: true; placeholderText: qsTr("z. B. Prod-Server") }
+                Item { visible: profileEditDialog.nameTaken }
+                Text {
+                    visible: profileEditDialog.nameTaken
+                    Layout.fillWidth: true
+                    text: qsTr("Ein Verbindungsprofil mit diesem Namen gibt es schon.")
+                    textFormat: Text.PlainText
+                    color: Theme.warn
+                    font.pixelSize: 11
+                    wrapMode: Text.WordWrap
+                }
                 Text { text: qsTr("Typ"); color: Theme.textBright }
                 AppComboBox {
                     id: pType
@@ -4096,21 +4107,51 @@ ApplicationWindow {
         title: qsTr("Geheimnis")
         standardButtons: Dialog.Ok | Dialog.Cancel
         property bool editing: false
-        function openNew() { editing = false; sName.text = ""; sValue.text = ""; sReveal.checked = false; open() }
-        function openEdit(name) { editing = true; sName.text = name; sValue.text = Vault.secret(name); sReveal.checked = false; open() }
+        // Ein vergebener Name ersetzt nie das andere Geheimnis (QTMUX-253).
+        readonly property string newName: sName.text.trim()
+        readonly property bool nameTaken: !editing && Vault.names.indexOf(newName) >= 0
+        property string problem: ""
+        okAllowed: newName.length > 0 && !nameTaken
+        function openNew() { problem = ""; editing = false; sName.text = ""; sValue.text = ""; sReveal.checked = false; open() }
+        function openEdit(name) { problem = ""; editing = true; sName.text = name; sValue.text = Vault.secret(name); sReveal.checked = false; open() }
         onOpened: (editing ? sValue : sName).forceActiveFocus()
-        onAccepted: if (sName.text.trim().length > 0) Vault.setSecret(sName.text.trim(), sValue.text)
+        onAccepted: {
+            problem = ""
+            if (editing ? Vault.setSecret(sName.text, sValue.text) : Vault.addSecret(newName, sValue.text)) return
+            if (!Vault.unlocked) problem = qsTr("Nicht gespeichert: Der Vault ist gesperrt.")
+            else if (Vault.writeFailed()) problem = qsTr("Der Vault ließ sich nicht speichern. Es gilt weiter der gespeicherte Stand.")
+            reopen()
+        }
         ColumnLayout {
             anchors.fill: parent
             spacing: 10
             GridLayout {
                 columns: 2; columnSpacing: 10; rowSpacing: 8; Layout.fillWidth: true
                 Text { text: qsTr("Name"); color: Theme.textBright }
-                TextField { id: sName; Layout.fillWidth: true; readOnly: secretEditDialog.editing; placeholderText: qsTr("z. B. ssh/prod"); onAccepted: secretEditDialog.accept() }
+                TextField { id: sName; Layout.fillWidth: true; readOnly: secretEditDialog.editing; placeholderText: qsTr("z. B. ssh/prod"); onAccepted: if (secretEditDialog.okAllowed) secretEditDialog.accept() }
+                Item { visible: secretEditDialog.nameTaken }
+                Text {
+                    visible: secretEditDialog.nameTaken
+                    Layout.fillWidth: true
+                    text: qsTr("Ein Geheimnis mit diesem Namen gibt es schon.")
+                    textFormat: Text.PlainText
+                    color: Theme.warn
+                    font.pixelSize: 11
+                    wrapMode: Text.WordWrap
+                }
                 Text { text: qsTr("Wert"); color: Theme.textBright }
-                TextField { id: sValue; Layout.fillWidth: true; echoMode: sReveal.checked ? TextInput.Normal : TextInput.Password; placeholderText: qsTr("Passwort / Token / Passphrase"); onAccepted: secretEditDialog.accept() }
+                TextField { id: sValue; Layout.fillWidth: true; echoMode: sReveal.checked ? TextInput.Normal : TextInput.Password; placeholderText: qsTr("Passwort / Token / Passphrase"); onAccepted: if (secretEditDialog.okAllowed) secretEditDialog.accept() }
             }
             CheckBox { id: sReveal; text: qsTr("Wert anzeigen") }
+            Text {
+                visible: secretEditDialog.problem.length > 0
+                Layout.fillWidth: true
+                text: secretEditDialog.problem
+                textFormat: Text.PlainText
+                color: Theme.danger
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
+            }
         }
     }
 
@@ -4135,7 +4176,9 @@ ApplicationWindow {
                     vaultChangePwDialog.err = ""
                     if (cpNew.text.length === 0) vaultChangePwDialog.err = qsTr("Bitte ein neues Passwort eingeben.")
                     else if (cpNew.text !== cpConfirm.text) vaultChangePwDialog.err = qsTr("Die neuen Passwörter stimmen nicht überein.")
-                    else if (!Vault.changeMasterPassword(cpOld.text, cpNew.text)) vaultChangePwDialog.err = qsTr("Das aktuelle Master-Passwort ist falsch.")
+                    else if (!Vault.changeMasterPassword(cpOld.text, cpNew.text)) vaultChangePwDialog.err = Vault.writeFailed()
+                                                  ? qsTr("Der Vault ließ sich nicht speichern. Es gilt weiter das bisherige Master-Passwort.")
+                                                  : qsTr("Das aktuelle Master-Passwort ist falsch.")
                     else vaultChangePwDialog.close()
                 }
             }
