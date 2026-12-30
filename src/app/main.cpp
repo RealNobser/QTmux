@@ -452,6 +452,8 @@ int main(int argc, char *argv[])
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &taskBookStore,
                      [&taskBookStore] { taskBookStore.saveNow(); });
 
+    // Vor der Engine: Die Einstellungsseite bindet an den Hotkey, er muss sie überleben.
+    qtmux::GlobalHotkey quakeHotkey;
     QQmlApplicationEngine engine;
     // Farbschema-Registry als globale Context-Property verfügbar machen (dieselbe
     // Instanz, die Core/Session nutzen) → QML wählt/importiert, Core wendet an.
@@ -487,7 +489,6 @@ int main(int argc, char *argv[])
 
     // Globaler Quake-Hotkey (Taste: GlobalHotkey.h) als Context-Property; QML schaltet ihn je nach
     // Einstellung und reagiert auf `activated` (Fenster ein-/ausblenden).
-    qtmux::GlobalHotkey quakeHotkey;
     engine.rootContext()->setContextProperty(QStringLiteral("QuakeHotkey"), &quakeHotkey);
 
     // Plugin-System (QTMUX-8): Plugins VOR dem QML-Laden einsammeln, damit das
