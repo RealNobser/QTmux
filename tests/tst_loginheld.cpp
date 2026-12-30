@@ -200,6 +200,7 @@ private slots:
         QTest::addColumn<QSize>("size");
         for (const char *lang : {"de", "en"}) {
             QTest::addRow("%s, kleinstes Fenster", lang) << lang << QSize(720, 620);
+            QTest::addRow("%s, schmal", lang) << lang << QSize(420, 620);
             QTest::addRow("%s, 1280 × 800 bei 200 %%", lang) << lang << QSize(640, 370);   // was Menüleiste und Rahmen lassen
         }
     }
@@ -256,7 +257,7 @@ private slots:
         QTRY_VERIFY(js(QStringLiteral("sftpClient.keyAlarm")).toBool());
         QVERIFY(js(QStringLiteral("sftpDialog.lastError")).toString().contains(QStringLiteral("ein-rechner")));
         check(js(QStringLiteral("sftpDialog.lastError")).toString(), QStringLiteral("severe"));
-        shot(QStringLiteral("sftp-%1-%2-warnung").arg(lang).arg(size.height()));
+        shot(QStringLiteral("sftp-%1-%2-warnung").arg(lang).arg(size.width()));
         js(QStringLiteral("sftpClient.connectTo('', 22, '', '', '')"));
         QVERIFY(!js(QStringLiteral("sftpClient.keyAlarm")).toBool());
         int n = 0;
@@ -271,7 +272,7 @@ private slots:
         for (const QString &text : std::as_const(all)) {
             js(QStringLiteral("sftpClient.error(%1)").arg(QString::fromUtf8(QJsonDocument(QJsonArray{text}).toJson(QJsonDocument::Compact)) + QStringLiteral("[0]")));
             check(text, QStringLiteral("warn"));
-            if (size.height() == 620) shot(QStringLiteral("sftp-%1-%2").arg(lang).arg(++n, 2, 10, u'0'));
+            if (size.height() == 620) shot(QStringLiteral("sftp-%1-%2-%3").arg(lang).arg(size.width()).arg(++n, 2, 10, u'0'));
         }
         QVERIFY2(bad.isEmpty(), qPrintable(bad.join(u'\n')));
         js(QStringLiteral("sftpDialog.close()"));
@@ -321,7 +322,7 @@ private slots:
         seen.removeDuplicates();
         QCOMPARE(seen.size(), 5);
         QVERIFY2(bad.isEmpty(), qPrintable(bad.join(u'\n')));
-        shot(QStringLiteral("pane-%1-%2").arg(lang).arg(size.height()));
+        shot(QStringLiteral("pane-%1-%2").arg(lang).arg(size.width()));
     }
 
     // Und im Profil-Dialog: Die Knöpfe bleiben im Bild, jeder Satz ist mit Bild ab zu erreichen.
@@ -344,7 +345,7 @@ private slots:
             QVERIFY(row && body);
             QVERIFY(window.contains(inScene(row)));
             QVERIFY(inScene(body).bottom() <= inScene(row).top() + 0.5);
-            shot(QStringLiteral("profil-%1-%2-%3").arg(lang).arg(size.height()).arg(windows ? "windows" : "sonst"));
+            shot(QStringLiteral("profil-%1-%2-%3").arg(lang).arg(size.width()).arg(windows ? "windows" : "sonst"));
             for (const char *name : {"passwordRule", "loginScriptRule"}) {
                 QQuickItem *t = part(name);
                 QVERIFY(t);

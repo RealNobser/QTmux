@@ -67,6 +67,7 @@ public:
     static QString foreign(const QString &text, int most);
 
     bool passwordPending() const { return m_passwordPending; }
+    bool holdsPassword() const { return !m_password.isEmpty(); }   // noch im Speicher?
     void setOptionsForTest(const QStringList &o) { m_options = o; }
     void setTerminalModeForTest(Pty::Mode m) { m_modeForTest = m; }
 

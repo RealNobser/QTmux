@@ -3052,7 +3052,7 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   Warnung vor einem geänderten Schlüssel rot (`keyAlarm`); den Platz gibt die Dateiliste her, damit kein Knopf wandert. Im Statusfeld stehen nur kurze Zustände.
   Text aus fremder Ausgabe geht vorher durch `SftpClient::foreign` (eine Zeile, ohne Steuerzeichen, begrenzt). Im niedrigen Fenster rollen der Profil-Dialog und im winzigen
   Pane die Hinweise zur Anmeldung. Tests `test_loginscript`, `test_sftplogin`, `test_loginheld`.
-- Profile: `ConnectionProfileRegistry` (QSettings, Upsert über Name); Registry kennt
+- Profile: `ConnectionProfileRegistry` (QSettings); der Editor speichert über `storeProfile`, das ein anderes Profil gleichen Namens nie ersetzt. Die Registry kennt
   keine Sessions — Starten macht QML (`window.connectProfile`).
 - Hotkeys: `HotkeyRegistry` (Gui-frei, nur Overrides persistiert, Multi-Chord);
   während des Aufnahme-Dialogs alle App-Shortcuts deaktivieren.

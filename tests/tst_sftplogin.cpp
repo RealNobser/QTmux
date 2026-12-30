@@ -56,6 +56,7 @@ private slots:
         QTest::newRow("Passwort") << me << target << once << QString();
         QTest::newRow("Schlüssel") << me << QString() << QByteArray() << QString();
         QTest::newRow("Banner") << me << QStringLiteral("printf \"me@10.0.0.1's password: \"; sleep 0.4; echo\n") + target << once << QString();
+        QTest::newRow("Banner, dann Schlüssel") << me << QStringLiteral("printf \"me@10.0.0.1's password: \"; sleep 0.8; echo\n") << QByteArray() << QString();
         QTest::newRow("falsches Passwort") << me << target + QStringLiteral("echo 'Permission denied, please try again.'\n") + target << once << "abgelehnt";
         QTest::newRow("Zwischenrechner") << me + QStringLiteral("proxyjump gate\\n") << ask(QStringLiteral("me@gate's password: ")) + target << QByteArray() << "Zwischenrechner";
         QTest::newRow("ProxyCommand") << me + QStringLiteral("proxycommand nc x 22\\n") << target << QByteArray() << "Zwischenrechner";
@@ -209,27 +210,34 @@ private slots:
     void neverWhenUnreadable()
     {
         script(QStringLiteral("ssh"), QStringLiteral("printf 'user me\\nhostname 10.0.0.1\\n'"));
-        script(QStringLiteral("sftp"), ask(QStringLiteral("me@10.0.0.1's password: ")));
+        script(QStringLiteral("sftp"), QStringLiteral("echo Willkommen; sleep 1; ") + ask(QStringLiteral("me@10.0.0.1's password: ")));
         SftpClient c;
         c.setTerminalModeForTest(Pty::Mode::Unknown);
         QSignalSpy errors(&c, &SftpClient::error);
         c.connectTo(QStringLiteral("web"), 22, QString(), QString(), QStringLiteral("tresor"));
+        QVERIFY(c.holdsPassword());
+        QTRY_VERIFY(!c.holdsPassword());
+        QVERIFY(errors.isEmpty());   // schon mit der ersten Ausgabe gelöscht, nicht erst mit der Frage
         QTRY_COMPARE(errors.size(), 1);
         QVERIFY(errors.first().first().toString().contains(QStringLiteral("Windows")));
         QCOMPARE(got(), QByteArray());
     }
-    // Ein neuer Versuch, während der alte noch fragt: Die Antwort für den alten zählt nicht.
+    // Ein neuer Versuch, während der alte noch nach dem Ziel fragt: Die Antwort für den alten zählt nicht. Käme sie an, wäre der
+    // Rechner hier ein anderer, und seine Frage bliebe unbeantwortet.
     void aNewAttempt()
     {
-        script(QStringLiteral("ssh"), QStringLiteral("sleep 0.6; printf 'user me\\nhostname 10.0.0.1\\n'"));
+        script(QStringLiteral("ssh"), QStringLiteral("case \"$*\" in *alt*) sleep 0.8; printf 'user me\\nhostname x\\nproxyjump g\\n';; *) sleep 1.2; printf 'user me\\nhostname 10.0.0.1\\n';; esac"));
         script(QStringLiteral("sftp"), ask(QStringLiteral("me@10.0.0.1's password: ")) + browser());
         SftpClient c;
-        c.connectTo(QStringLiteral("web"), 22, QString(), QString(), QStringLiteral("eins"));
+        QStringList errors;
+        connect(&c, &SftpClient::error, this, [&](const QString &m) { errors << m; });
+        c.connectTo(QStringLiteral("alt"), 22, QString(), QString(), QStringLiteral("eins"));
         QTest::qWait(300);
         c.close();
         QTest::qWait(100);
         c.connectTo(QStringLiteral("web"), 22, QString(), QString(), QStringLiteral("zwei"));
-        QTRY_VERIFY(c.isConnected());
+        QTRY_VERIFY(c.isConnected() || !errors.isEmpty());
+        QCOMPARE(errors, QStringList());
         QTRY_VERIFY(!c.isBusy());
         QVERIFY(got().startsWith("<zwei>\n") && !got().contains("eins"));
     }

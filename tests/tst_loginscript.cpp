@@ -8,6 +8,17 @@
 
 using namespace qtmux;
 
+struct FakeBackend : ITerminalBackend {
+    bool restless = true;   // bei jedem Hinsehen ein anderes Programm
+    mutable qint64 pid = 1;
+    QByteArray written;
+    bool start(int, int) override { setState(BackendState::Running); return true; }
+    void write(const QByteArray &data) override { written += data; }
+    void resize(int, int) override {}
+    void terminate() override {}
+    qint64 processId() const override { return restless ? ++pid : pid; }
+};
+
 // Startzeilen einer SSH-Sitzung (Login-Skript des Profils, Startzeile eines wiederhergestellten Agenten) gehen nie in eine Frage,
 // die ssh vor der Anmeldung stellt (QTMUX-254). ssh ist hier nachgestellt: Solange es fragt, steht das Terminal im Zeilenbetrieb,
 // nach der Anmeldung schaltet es auf Rohbetrieb (an OpenSSH 10.6p1 gemessen).
@@ -64,6 +75,7 @@ private slots:
         QTest::newRow("ConPTY, danach eine Zeile") << QByteArray("me@web's password: \x1b[4;1HLast login") << "-";
         QTest::newRow("Banner") << QByteArray("Reset your password: https://example.org\r\n") << "-";
         QTest::newRow("Banner, Zeilenende") << QByteArray("me@web's password:\r\n") << "-";
+        QTest::newRow("Text dahinter") << QByteArray("me@web's password: is needed") << "-";
         QTest::newRow("sudo") << QByteArray("[sudo] password for me: ") << "-";
         QTest::newRow("Passphrase") << QByteArray("Enter passphrase for key '/k/password: x': ") << "-";
         QTest::newRow("Ablauf") << QByteArray("Enter me@web's old password: ") << "Enter me@web";
@@ -109,6 +121,7 @@ private slots:
         QTest::newRow("Frage in zwei Zeilen, Sprungrechner") << jump << askFor(QStringLiteral("(me@gate) x\\nme@10.0.0.1's password: ")) + kShell << QStringList{"vomtor"} << QStringList{"vomtor"} << 2;
         QTest::newRow("Sprungrechner ohne Namen") << jump << askFor(QStringLiteral("Password: ")) + kShell << QStringList{"vomtor"} << QStringList{"vomtor"} << 2;
         QTest::newRow("Konfiguration nicht lesbar") << QString() << target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 3;
+        QTest::newRow("ohne Namen, Konfiguration nicht lesbar") << QString() << askFor(QStringLiteral("Password: ")) + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 3;
         const QString added = QStringLiteral("echo \"Warning: Permanently added 'web' (ED25519) to the list of known hosts.\"; ");
         const QString asks = QStringLiteral("echo \"The authenticity of host 'web (10.0.0.1)' can't be established.\"; ");
         QTest::newRow("neuer Schlüssel, ohne Frage angenommen, nicht speicherbar") << me << "echo 'Failed to add the host to the list of known hosts (/k).'; " + asks + target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 4;
@@ -188,10 +201,13 @@ private slots:
         s.attachBackend(ssh(QStringLiteral("user me\\nhostname 10.0.0.1\\n"), QStringLiteral("printf 'DA\\n'; read a; ") + askFor(QStringLiteral("me@10.0.0.1's password: ")) + kShell), Session::Type::Ssh, 80, 24);
         s.start(80, 24);
         QTRY_VERIFY(s.screenText().contains(QStringLiteral("DA")));
+        // Schon vor der Frage ist es nicht mehr im Speicher; dass eines da war, weiß die Sitzung noch, für den Hinweis.
+        QVERIFY(s.sshPasswordPending() && !s.holdsSshPassword());
         QCOMPARE(s.passwordByHand(), Session::ByHand::No);
         s.writeFromUser("yes\r");   // etwa die Antwort zum Hostschlüssel; der Hinweis kommt trotzdem
         QTRY_COMPARE(s.passwordByHand(), Session::ByHand::Windows);
         QVERIFY(!s.sshPasswordPending());
+        QVERIFY(!s.holdsSshPassword());
         QTest::qWait(600);
         QVERIFY(!s.screenText().contains(QStringLiteral("GOT")));
         s.writeFromUser("selbst\r");
@@ -335,6 +351,22 @@ private slots:
         QTest::qWait(300);
         QVERIFY2(!s.screenText().contains(QStringLiteral("make")), qPrintable(s.screenText()));   // die Frist beginnt neu
         QTRY_VERIFY(s.screenText().contains(QStringLiteral("make^M")));
+        s.shutdown();
+    }
+    // Ein anderes Programm im selben Terminal, ohne dass der Rohbetrieb dazwischen endet: Die Frist beginnt neu.
+    void anotherProgramStartsOver()
+    {
+        auto *b = new FakeBackend;
+        Session s;
+        s.setTerminalModeForTest(Pty::Mode::Raw);
+        s.setLoginScript(QStringLiteral("make"));
+        s.attachBackend(b, Session::Type::Ssh, 80, 24);
+        s.start(80, 24);
+        emit b->dataReceived("x");
+        QTest::qWait(1600);   // zwei Fristen lang
+        QCOMPARE(b->written, QByteArray());
+        b->restless = false;
+        QTRY_VERIFY(b->written.contains("make"));
         s.shutdown();
     }
     // Lässt sich der Betrieb nicht lesen (Windows), geht nichts von selbst hinaus; der Mensch schickt es, oder der Prompt kommt.

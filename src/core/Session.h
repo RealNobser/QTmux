@@ -389,6 +389,7 @@ public:
     /// Verbindungen (bei einer Passwortabfrage könnte der Fallback-Timer zu früh senden).
     void setLoginScript(const QString &s);
     bool sshPasswordPending() const { return m_sshPasswordPending; }
+    bool holdsSshPassword() const { return !m_sshPassword.isEmpty(); }   // noch im Speicher?
     bool loginScriptPending() const { return m_loginScriptPending; }
     enum class ByHand { No, Windows, ViaAnother, Unsure, NewKey, SilentKeys };   // … · Zwischenrechner · Rechner nicht zuzuordnen · Hostschlüssel war nicht bekannt · nicht zu erkennen
     Q_ENUM(ByHand)
