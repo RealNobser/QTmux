@@ -172,6 +172,21 @@ private slots:
         QCOMPARE(errors.first().size(), 300);
         QVERIFY2(errors.first().contains(QStringLiteral("[31m<b>x")) && !errors.first().contains(QChar(0x1b)), qPrintable(errors.first()));
     }
+    // Trennt der Rechner nach einem Fehler, steht nicht weiter der Fehler da.
+    void theEndOfTheConnection()
+    {
+        script(QStringLiteral("sftp"), QStringLiteral("while printf 'sftp> '; read c; do case \"$c\" in pwd) echo 'Remote working directory: /home/me';; cd*) echo 'No such file'; printf 'sftp> '; sleep 0.5; exit 0;; esac; done"));
+        SftpClient c;
+        QStringList errors;
+        connect(&c, &SftpClient::error, this, [&](const QString &m) { errors << m; });
+        c.connectTo(QStringLiteral("web"), 22, QString(), QString(), QString());
+        QTRY_VERIFY(c.isConnected() && !c.isBusy());
+        c.cd(QStringLiteral("weg"));
+        QTRY_COMPARE(errors.size(), 2);
+        QVERIFY(errors.first().contains(QStringLiteral("weg")));
+        QCOMPARE(errors.last(), QStringLiteral("Verbindung geschlossen."));
+        QVERIFY(!c.isConnected());
+    }
     // Nach der Anmeldung bekommt eine Ausgabe, die wie die Frage aussieht, nichts.
     void nothingAfterTheLogin()
     {
@@ -209,15 +224,20 @@ private slots:
     }
     void neverWhenUnreadable()
     {
+        const QString go = m_dir.filePath(QStringLiteral("go"));
+        QFile::remove(go);
         script(QStringLiteral("ssh"), QStringLiteral("printf 'user me\\nhostname 10.0.0.1\\n'"));
-        script(QStringLiteral("sftp"), QStringLiteral("echo Willkommen; sleep 1; ") + ask(QStringLiteral("me@10.0.0.1's password: ")));
+        script(QStringLiteral("sftp"), QStringLiteral("echo Willkommen; while [ ! -e '%1' ]; do sleep 0.1; done; ").arg(go) + ask(QStringLiteral("me@10.0.0.1's password: ")));
         SftpClient c;
         c.setTerminalModeForTest(Pty::Mode::Unknown);
         QSignalSpy errors(&c, &SftpClient::error);
         c.connectTo(QStringLiteral("web"), 22, QString(), QString(), QStringLiteral("tresor"));
         QVERIFY(c.holdsPassword());
         QTRY_VERIFY(!c.holdsPassword());
-        QVERIFY(errors.isEmpty());   // schon mit der ersten Ausgabe gelöscht, nicht erst mit der Frage
+        QCOMPARE(errors.size(), 0);   // schon mit der ersten Ausgabe gelöscht, nicht erst mit der Frage
+        QFile f(go);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.close();
         QTRY_COMPARE(errors.size(), 1);
         QVERIFY(errors.first().first().toString().contains(QStringLiteral("Windows")));
         QCOMPARE(got(), QByteArray());

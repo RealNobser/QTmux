@@ -3757,6 +3757,8 @@ ApplicationWindow {
         readonly property bool nameTaken: newName.length > 0 && newName !== originalName
                                           && Profiles.profiles.some(p => p.name === newName)
         okAllowed: newName.length > 0 && !nameTaken
+        onAboutToShow: profileBody.toTop()
+        onOpened: pName.forceActiveFocus()   // sonst stünde er, wo er zuletzt war, womöglich weiter unten
 
         function openNew() {
             originalName = ""
@@ -3799,6 +3801,7 @@ ApplicationWindow {
             anchors.fill: parent
             // Im niedrigen Fenster rollt der Inhalt, statt die Sätze unten abzuschneiden.
             DialogBody {
+                id: profileBody
                 objectName: "profileBody"
                 spacing: 10
                 pages: !pLogin.activeFocus

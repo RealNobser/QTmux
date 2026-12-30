@@ -415,6 +415,11 @@ Item {
                 clip: interactive
                 boundsBehavior: Flickable.StopAtBounds
                 onContentHeightChanged: contentY = 0
+                // Rollt die Fläche, nimmt sie dem Terminal darunter den Klick ab; das Pane wird trotzdem aktiv.
+                TapHandler {
+                    enabled: loginHints.interactive
+                    onTapped: { win.setActivePaneById(pane.paneId, paneTerm); paneTerm.forceActiveFocus() }
+                }
                 ScrollBar.vertical: ScrollBar { policy: loginHints.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
                 Column {
                     id: loginHintColumn

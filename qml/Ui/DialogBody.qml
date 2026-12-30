@@ -67,7 +67,10 @@ Item {
         if (!item || !flick.interactive) return
         if (typeof item.pressed === "boolean" && item.focusReason === Qt.MouseFocusReason) return
         let inside = false
-        for (let p = item; p; p = p.parent) if (p === column) { inside = true; break }
+        for (let p = item; p; p = p.parent) {
+            if (p === column) { inside = true; break }
+            if (p !== item && p instanceof Flickable) item = p   // Feld, das selbst rollt: sein Rahmen zählt, nicht der lange Inhalt
+        }
         if (!inside) return
         const top = item.mapToItem(column, 0, 0).y - 4, bottom = top + item.height + 8
         if (top < flick.contentY) flick.contentY = Math.max(0, top)

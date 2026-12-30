@@ -317,6 +317,11 @@ private slots:
                 QQuickItem *b = part("loginHeldSend");
                 if (!b || !inScene(area).adjusted(-0.5, -0.5, 0.5, 0.5).contains(inScene(b))) bad << QStringLiteral("%1: der Knopf ist nicht zu erreichen, %2 bis %3 in %4 bis %5").arg(why).arg(b ? inScene(b).top() : -1).arg(b ? inScene(b).bottom() : -1).arg(inScene(area).top()).arg(inScene(area).bottom());
                 area->setProperty("contentY", 0);
+                // Ein Klick auf den Text gehört dem Pane darunter.
+                js(QStringLiteral("activeTerminal.focus = false"));
+                QVERIFY(!js(QStringLiteral("activeTerminal.activeFocus")).toBool());
+                QTest::mouseClick(m_main.win, Qt::LeftButton, {}, inScene(area).center().toPoint());
+                if (!QTest::qWaitFor([&] { return js(QStringLiteral("activeTerminal.activeFocus")).toBool(); }, 1000)) bad << QStringLiteral("%1: der Klick kommt nicht an").arg(why);
             }
         }
         seen.removeDuplicates();
@@ -344,6 +349,9 @@ private slots:
             QQuickItem *body = part("profileBody");
             QVERIFY(row && body);
             QVERIFY(window.contains(inScene(row)));
+            // Er beginnt oben, auch wenn er beim letzten Mal gerollt war.
+            auto *first = js(QStringLiteral("pName")).value<QQuickItem *>();
+            QVERIFY(first && inScene(body).adjusted(-1, -1, 1, 1).contains(inScene(first)));
             QVERIFY(inScene(body).bottom() <= inScene(row).top() + 0.5);
             shot(QStringLiteral("profil-%1-%2-%3").arg(lang).arg(size.width()).arg(windows ? "windows" : "sonst"));
             for (const char *name : {"passwordRule", "loginScriptRule"}) {
@@ -352,6 +360,15 @@ private slots:
                 for (int i = 0; i < 8 && !cut(t, inScene(body)).isEmpty(); ++i) QTest::keyClick(m_main.win, Qt::Key_PageDown);
                 QVERIFY2(cut(t, inScene(body)).isEmpty(), qPrintable(QString::fromLatin1(name) + QStringLiteral(": ") + cut(t, inScene(body))));
             }
+            // Langes Startskript, innen ans Ende gerollt: Beim Zurückkehren steht das Feld im Bild.
+            js(QStringLiteral("pLogin.text = 'zeile\\n'.repeat(40); pLogin.forceActiveFocus(); pLogin.cursorPosition = pLogin.length"));
+            QVERIFY(sceneStill(m_main.win));
+            js(QStringLiteral("pName.forceActiveFocus()"));
+            QTRY_VERIFY(inScene(body).adjusted(-1, -1, 1, 1).contains(inScene(first)));
+            js(QStringLiteral("pLogin.forceActiveFocus()"));
+            auto *field = js(QStringLiteral("pLogin.parent.parent")).value<QQuickItem *>();
+            QVERIFY(field && field->inherits("QQuickFlickable"));
+            QTRY_VERIFY2(inScene(body).adjusted(-1, -1, 1, 1).contains(inScene(field)), qPrintable(QStringLiteral("%1 in %2").arg(inScene(field).top()).arg(inScene(body).top())));
             QMetaObject::invokeMethod(dialog, "close");
             QTRY_VERIFY(!dialog->property("visible").toBool());
         }

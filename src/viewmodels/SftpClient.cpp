@@ -320,6 +320,7 @@ void SftpClient::onFinished(int) {
         emit error(detail.isEmpty() ? tr("Verbindung fehlgeschlagen.") : foreign(detail, 300));
     } else {
         setStatus(tr("Verbindung geschlossen."));
+        emit error(tr("Verbindung geschlossen."));   // löst eine ältere Meldung ab
     }
 }
 
