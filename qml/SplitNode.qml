@@ -420,6 +420,8 @@ Item {
                     width: parent.width - 20
                     text: parent.why === 1 ? qsTr("Passwort bitte selbst eingeben. Unter Windows trägt QTmux es nicht ein.")
                           : parent.why === 2 ? qsTr("Passwort bitte selbst eingeben, die Verbindung läuft über einen Zwischenrechner.")
+                          : parent.why === 4 ? qsTr("Passwort bitte selbst eingeben. Der Schlüssel dieses Rechners war vorher nicht bekannt, bitte vergleichen Sie ihn.")
+                          : parent.why === 5 ? qsTr("Passwort bitte selbst eingeben. Ihre ssh-Konfiguration nimmt neue Schlüssel an, ohne es zu melden.")
                           : qsTr("Passwort bitte selbst eingeben. QTmux konnte die Frage dem Rechner aus dem Profil nicht zuordnen.")
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap

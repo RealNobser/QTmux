@@ -40,8 +40,7 @@ void SftpClient::connectTo(const QString &host, int port, const QString &user,
     m_host = host;
 
     dropPassword();
-    // Passwort nur „pending", wenn kein Schlüssel angegeben ist (sonst Key/Agent-Auth).
-    m_passwordPending = !password.isEmpty() && identity.isEmpty();
+    m_passwordPending = !password.isEmpty();
     if (m_passwordPending) m_password = password;
     m_passwordSent = false;
     m_closing = false;
@@ -55,7 +54,7 @@ void SftpClient::connectTo(const QString &host, int port, const QString &user,
     ssh.setIdentityFile(identity);
     ssh.setOptionsForTest(m_options);
     // Mit denselben Angaben, mit denen sftp ssh ruft: Die Konfiguration kann nach der Art der Sitzung unterscheiden (`Match sessiontype`).
-    m_targetArgs = QStringList{QStringLiteral("-oPermitLocalCommand=no"), QStringLiteral("-oClearAllForwardings=yes"), QStringLiteral("-s")}
+    m_targetArgs = QStringList{QStringLiteral("-oPermitLocalCommand=no"), QStringLiteral("-oClearAllForwardings=yes"), QStringLiteral("-oLogLevel=INFO"), QStringLiteral("-s")}
                    + ssh.targetArguments() + QStringList{QStringLiteral("sftp")};
     m_connected = false;
     m_entries.clear();
@@ -111,6 +110,11 @@ void SftpClient::onData(const QByteArray &data) {
         if (terminalMode() == Pty::Mode::Unknown) { m_password.fill(QChar(0)); m_password.clear(); }   // wird dort nie gesendet
         onLoginQuestion();
     }
+    // Vor der Anmeldung zählt nur die offene Zeile: Im Banner des Rechners kann dasselbe stehen.
+    if (m_cmd == Cmd::Connect) {
+        if (sshquestion::openLine(m_buf.right(512)) == QLatin1String("sftp> ")) handlePrompt();
+        return;
+    }
     // Ein Befehl gilt als fertig, sobald der nächste sftp>-Prompt erscheint.
     if (m_buf.contains("sftp> ")) handlePrompt();
 }
@@ -124,6 +128,8 @@ void SftpClient::onLoginQuestion() {
             fail(unknownKeyText());
         else if (other == sshquestion::Other::Passphrase)
             fail(tr("Ihr Schlüssel ist mit einer Passphrase geschützt. Laden Sie ihn zuerst in den ssh-agent."));
+        else
+            watchForOtherQuestion();
         return;
     }
     // ssh verbirgt die Eingabe, wenn es nach einem Passwort fragt.
@@ -140,6 +146,10 @@ void SftpClient::onLoginQuestion() {
     }
     if (m_hostKeys.changed) { fail(changedKeyText()); return; }
     if (m_hostKeys.unknown) { fail(unknownKeyText()); return; }
+    if (m_targetState == TargetState::Known && !m_target.proxied && m_target.silentKeys) {
+        fail(tr("Ihre ssh-Konfiguration nimmt neue Schlüssel an, ohne es zu melden. QTmux sendet das Passwort dann nicht. Melden Sie sich mit einem Schlüssel an."));
+        return;
+    }
     switch (m_targetState) {
     case TargetState::NotAsked:
         m_targetState = TargetState::Asking;
@@ -173,6 +183,17 @@ void SftpClient::onLoginQuestion() {
 }
 
 Pty::Mode SftpClient::terminalMode() const { return m_modeForTest ? *m_modeForTest : m_pty.mode(); }
+
+// Eine offene Zeile, die niemand beantwortet (Code, PIN, anderer Wortlaut). Kurz gewartet, denn auch eine bekannte Frage kommt in Stücken an.
+void SftpClient::watchForOtherQuestion() {
+    const QString line = sshquestion::openLine(m_buf.right(512)).trimmed();
+    if (line.isEmpty()) return;
+    QTimer::singleShot(1000, this, [this, attempt = m_attempt, size = m_buf.size(), line]() {
+        if (attempt != m_attempt || m_cmd != Cmd::Connect || size != m_buf.size()) return;
+        if (m_pty.hidesInput() || line.endsWith(QLatin1Char(':')) || line.endsWith(QLatin1Char('?')))
+            fail(tr("Der Rechner stellt eine Frage, die der SFTP-Browser nicht beantworten kann. Melden Sie sich mit einem Schlüssel an."));
+    });
+}
 
 QString SftpClient::keyHost() const { return m_hostKeys.host.isEmpty() ? m_host : m_hostKeys.host; }
 

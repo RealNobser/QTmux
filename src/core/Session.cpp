@@ -580,11 +580,11 @@ void Session::start(int cols, int rows) {
 void Session::write(const QByteArray &data) {
     if (!data.isEmpty()) m_inputSinceAgentLaunch = true;
     observeInput(data);
-    // Tippt jemand in eine verdeckte Frage, beantwortet er sie selbst; wo sich der Betrieb nicht lesen lässt, gilt das für jede Eingabe.
+    // Tippt jemand in eine verdeckte Frage, beantwortet er sie selbst. Wo sich der Betrieb nicht lesen lässt, ist das Passwort schon fort.
     if (m_passwordByHand != ByHand::No && !data.isEmpty() && terminalMode() == Pty::Mode::Unknown) setPasswordByHand(ByHand::No);
     if (m_sshPasswordPending && !data.isEmpty()) {
         const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get());
-        if (terminalMode() == Pty::Mode::Unknown || (pty && pty->hidesInput())) dropSshPassword();
+        if (pty && pty->hidesInput()) dropSshPassword();
     }
     if (m_backend) m_backend->write(data);
 }
@@ -1047,6 +1047,9 @@ void Session::scanForPasswordPrompt(const QByteArray &data) {
     }
     // Gleitenden Puffer der letzten Ausgabe halten (die Frage kann über mehrere Reads zerteilt ankommen).
     m_promptScan.append(data);
+    const auto keys = sshquestion::hostKeys(m_promptScan);
+    m_keyAsked |= keys.asked;
+    m_keyNew |= keys.unknown && !m_keyAsked;
     if (m_promptScan.size() > 512) m_promptScan = m_promptScan.right(512);
     const auto question = sshquestion::openQuestion(m_promptScan);
     if (!question) return;
@@ -1054,6 +1057,7 @@ void Session::scanForPasswordPrompt(const QByteArray &data) {
     // ssh verbirgt die Eingabe, wenn es nach einem Passwort fragt; ein Banner tut das nicht.
     if (mode == Pty::Mode::Line && !(pty && pty->hidesInput())) return;
     if (mode == Pty::Mode::Unknown) {
+        if (question->host.isEmpty()) return;   // so fragt auch ein Programm auf dem Server
         dropSshPassword();
         setPasswordByHand(ByHand::Windows);
         return;
@@ -1062,9 +1066,10 @@ void Session::scanForPasswordPrompt(const QByteArray &data) {
         // Wer das Ziel ist und ob ein Sprungrechner davorsteht, weiß nur die Konfiguration von ssh.
         if (m_targetState == TargetState::NotAsked) askSshForTarget();
         if (m_targetState == TargetState::Asking) return;
-        if (m_targetState != TargetState::Known || !sshquestion::meansTarget(*question, m_target)) {
+        const bool silent = m_targetState == TargetState::Known && m_target.silentKeys;
+        if (m_keyNew || silent || m_targetState != TargetState::Known || !sshquestion::meansTarget(*question, m_target)) {
             dropSshPassword();
-            setPasswordByHand(m_targetState == TargetState::Known && m_target.proxied ? ByHand::ViaAnother : ByHand::Unsure);
+            setPasswordByHand(m_targetState == TargetState::Known && m_target.proxied ? ByHand::ViaAnother : m_keyNew ? ByHand::NewKey : silent ? ByHand::SilentKeys : ByHand::Unsure);
             return;
         }
     }
@@ -1107,7 +1112,7 @@ void Session::armLoginScript() {
     // Einmalig nach dem ersten Output einen Fallback-Timer starten: feuert das
     // Login-Script auch ohne Shell-Integration. Kommt vorher ein OSC-133-Prompt,
     // läuft das Script schon dort (runLoginScript leert m_loginScriptPending).
-    if ((!m_loginScriptPending && !m_sshPasswordPending) || m_loginArmed) return;
+    if ((!m_loginScriptPending && !m_sshPasswordPending && m_passwordByHand == ByHand::No) || m_loginArmed) return;
     m_loginArmed = true;
     if (!runsSsh()) {
         QTimer::singleShot(kLoginDelayMs, this, [this]() { runLoginScript(); });
@@ -1137,6 +1142,8 @@ void Session::watchLogin() {
         return;
     }
     const Pty::Mode mode = terminalMode();
+    // Nicht lesbar: Dann ändert sich hier von selbst nur noch das Ende der Sitzung.
+    if (const int pause = mode == Pty::Mode::Unknown ? 500 : 50; m_loginWatch->interval() != pause) m_loginWatch->setInterval(pause);
     // ssh als Programm einer lokalen Sitzung kann ohne Terminal laufen (`ssh -T`), dann kommt der Rohbetrieb nie.
     setLoginHeld(m_loginScriptPending && (mode == Pty::Mode::Unknown || (mode == Pty::Mode::Line && m_type != Type::Ssh)));
     // Nur ein Rohbetrieb, der ununterbrochen und für dieses Programm besteht: Nach einem Abbruch fragt ssh von vorn.

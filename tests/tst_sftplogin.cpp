@@ -72,6 +72,10 @@ private slots:
         QTest::newRow("bekannt, neue Adresse") << me << QStringLiteral("echo \"Warning: Permanently added the ED25519 host key for IP address '10.0.0.1' to the list of known hosts.\"\n") + target << once << QString();
         QTest::newRow("neu, streng") << me << QStringLiteral("echo 'No ED25519 host key is known for web and you have requested strict checking.'; echo 'Host key verification failed.'; exit 255\n") << QByteArray() << "„web“";
         QTest::newRow("geändert") << me << QStringLiteral("echo '@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @'; echo 'Host key verification failed.'; exit 255\n") << QByteArray() << "Warnung: „web“";
+        QTest::newRow("Schlüssel aus dem DNS") << me + QStringLiteral("verifyhostkeydns true\\n") << target << QByteArray() << "ohne es zu melden";
+        QTest::newRow("Code nach dem Passwort") << me << target + ask(QStringLiteral("(me@web) Verification code: ")) << once << "nicht beantworten";
+        QTest::newRow("sichtbare Frage") << me << QStringLiteral("printf 'Token? '; read a; echo \"<$a>\" >> '%1'\n").arg(m_dir.filePath(QStringLiteral("got"))) << QByteArray() << "nicht beantworten";
+        QTest::newRow("Prompt im Banner") << me << QStringLiteral("echo 'sftp> '; echo 'sftp> x'; sleep 0.3\n") + target << once << QString();
         QTest::newRow("Passphrase") << me << ask(QStringLiteral("Enter passphrase for key '/k/id': ")) << QByteArray() << "ssh-agent";
         QTest::newRow("anderer Rechner") << me << ask(QStringLiteral("me@10.0.0.2's password: ")) << QByteArray() << "nicht gesendet";
         QTest::newRow("Konfiguration nicht lesbar") << QString() << target << QByteArray() << "nicht gesendet";

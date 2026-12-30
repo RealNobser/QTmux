@@ -26,12 +26,13 @@ QByteArray plain(const QByteArray &raw)
     }
     return out.left(text);
 }
+}  // namespace
+
 QString openLine(const QByteArray &raw)
 {
     const QByteArray tail = plain(raw);
     return QString::fromUtf8(tail.mid(qMax(tail.lastIndexOf('\n'), tail.lastIndexOf('\r')) + 1));
 }
-}  // namespace
 
 HostKeys hostKeys(const QByteArray &output)
 {
@@ -39,13 +40,19 @@ HostKeys hostKeys(const QByteArray &output)
     // „Permanently added the … host key for IP address“ meint einen bekannten Schlüssel, darum das Anführungszeichen.
     k.unknown = output.contains("Permanently added '") || output.contains("Failed to add the host to the list of known hosts")
                 || output.contains(" host key is known for ");
+    // Was nach der Meldung kommt, kann schon vom Server stammen (Banner) und zählt nicht als Frage.
+    const qsizetype question = output.indexOf("The authenticity of host '");
+    k.asked = question >= 0;
+    for (const char *taken : {"Permanently added '", "Failed to add the host to the list of known hosts"})
+        if (const qsizetype at = output.indexOf(taken); at >= 0 && at < question) k.asked = false;
     k.changed = output.contains("REMOTE HOST IDENTIFICATION HAS CHANGED");
     // Über einen Zwischenrechner kann es dessen Schlüssel sein, darum der Name aus der Meldung und nicht der aus dem Profil.
-    static const QRegularExpression name(QStringLiteral("The authenticity of host '([^' ]+)|Permanently added '([^']+)'|host key is known for (\\S+) and|Host key for (\\S+) has changed"));
-    for (auto it = name.globalMatch(QString::fromUtf8(output)); it.hasNext();) {
-        const auto m = it.next();
-        k.host = m.captured(m.lastCapturedIndex());
-    }
+    static const QRegularExpression asked(QStringLiteral("The authenticity of host '([^' \\r\\n]{1,200})"));
+    static const QRegularExpression said(QStringLiteral("Permanently added '([^'\\r\\n]{1,200})'|host key is known for (\\S{1,200}) and|Host key for (\\S{1,200}) has changed"));
+    const QString text = QString::fromUtf8(output);
+    // Die erste Meldung ist die von ssh, was folgt, kann vom Server sein; gefragt wird je Rechner auf dem Weg, dort zählt die letzte Frage.
+    if (const auto m = said.match(text); m.hasMatch()) k.host = m.captured(m.lastCapturedIndex());
+    for (auto it = asked.globalMatch(text); it.hasNext();) k.host = it.next().captured(1);
     return k;
 }
 
@@ -71,6 +78,7 @@ std::optional<Password> openQuestion(const QByteArray &raw)
 std::optional<Target> parseConfig(const QByteArray &sshG)
 {
     Target t;
+    bool accepts = false, quiet = false, dns = false;
     for (const QByteArray &raw : sshG.split('\n')) {
         const QByteArray line = raw.trimmed();
         const qsizetype gap = line.indexOf(' ');
@@ -81,8 +89,12 @@ std::optional<Target> parseConfig(const QByteArray &sshG)
         else if (key == "hostname") t.hostName = value;
         else if (key == "hostkeyalias") t.keyAlias = value;
         else if (key == "proxyjump" && value != u"none") t.proxied = true;
+        else if (key == "stricthostkeychecking") accepts = value != u"ask" && value != u"true" && value != u"yes";
+        else if (key == "verifyhostkeydns") dns = value == u"true" || value == u"yes";
+        else if (key == "loglevel") quiet = value == u"QUIET" || value == u"FATAL" || value == u"ERROR";
         else if (key == "proxycommand" && value != u"none") t.proxied = true;
     }
+    t.silentKeys = (accepts && quiet) || dns;
     if (t.user.isEmpty() || t.hostName.isEmpty()) return std::nullopt;
     return t;
 }

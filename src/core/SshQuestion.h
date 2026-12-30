@@ -12,6 +12,9 @@ class QObject;
 /// Fragt ssh gerade nach dem Passwort des Rechners aus dem Profil? Reine Regeln für das Passwort aus dem Tresor (QTMUX-254).
 namespace qtmux::sshquestion {
 
+/// Die letzte, noch offene Zeile der Ausgabe, ohne Steuerfolgen.
+QString openLine(const QByteArray &tail);
+
 struct Password {
     QString user, host;   // wie ssh sie nennt; leer, wenn die Frage niemanden nennt
 };
@@ -25,6 +28,7 @@ Other openOther(const QByteArray &tail);
 /// Was ssh über die Hostschlüssel gemeldet hat (braucht mindestens `LogLevel=INFO`).
 struct HostKeys {
     bool unknown = false;   // war vor der Verbindung nicht bekannt, gleich ob ssh ihn angenommen hat
+    bool asked = false;     // ssh hat vorher gefragt, er wurde also in dieser Sitzung bestätigt
     bool changed = false;   // anderer Schlüssel als der gespeicherte
     QString host;           // wessen Schlüssel, wie ssh den Rechner nennt; leer, wenn noch nicht gemeldet
 };
@@ -34,6 +38,7 @@ HostKeys hostKeys(const QByteArray &output);
 struct Target {
     QString user, hostName, keyAlias;
     bool proxied = false;   // Sprungrechner oder ProxyCommand
+    bool silentKeys = false;   // nimmt neue Hostschlüssel an, ohne es zu melden (leises LogLevel, VerifyHostKeyDNS)
 };
 std::optional<Target> parseConfig(const QByteArray &sshG);
 

@@ -7223,22 +7223,22 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation>Message delivered — from %1</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1244"/>
+        <location filename="../src/core/Session.cpp" line="1251"/>
         <source>── QTmux: Sitzung wiederhergestellt — Schnappschuss vom %1, der frühere Prozess ist beendet, darunter beginnt eine neue Shell ──</source>
         <translation>── QTmux: session restored — snapshot from %1, the previous process has ended, a fresh shell starts below ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1249"/>
+        <location filename="../src/core/Session.cpp" line="1256"/>
         <source>── QTmux: Sitzung wiederhergestellt — der frühere Prozess ist beendet, es beginnt eine neue Shell ──</source>
         <translation>── QTmux: session restored — the previous process has ended, a fresh shell starts ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1261"/>
+        <location filename="../src/core/Session.cpp" line="1268"/>
         <source>── QTmux: Agent — Fortsetzung der letzten Unterhaltung angefordert ──</source>
         <translation>── QTmux: agent — resume of the last conversation requested ──</translation>
     </message>
     <message>
-        <location filename="../src/core/Session.cpp" line="1264"/>
+        <location filename="../src/core/Session.cpp" line="1271"/>
         <source>── QTmux: Agent — startet ohne bisherige Unterhaltung ──</source>
         <translation>── QTmux: agent — starting without a previous conversation ──</translation>
     </message>
@@ -7594,16 +7594,26 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
     </message>
     <message>
         <location filename="../qml/SplitNode.qml" line="423"/>
+        <source>Passwort bitte selbst eingeben. Der Schlüssel dieses Rechners war vorher nicht bekannt, bitte vergleichen Sie ihn.</source>
+        <translation>Please enter the password yourself. The key of this computer was not known before, please compare it.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SplitNode.qml" line="424"/>
+        <source>Passwort bitte selbst eingeben. Ihre ssh-Konfiguration nimmt neue Schlüssel an, ohne es zu melden.</source>
+        <translation>Please enter the password yourself. Your ssh configuration accepts new keys without reporting it.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SplitNode.qml" line="425"/>
         <source>Passwort bitte selbst eingeben. QTmux konnte die Frage dem Rechner aus dem Profil nicht zuordnen.</source>
         <translation>Please enter the password yourself. QTmux couldn&apos;t match the question to the computer from the profile.</translation>
     </message>
     <message>
-        <location filename="../qml/SplitNode.qml" line="453"/>
+        <location filename="../qml/SplitNode.qml" line="455"/>
         <source>Die Startzeilen warten, bis Sie angemeldet sind. Senden Sie sie erst, wenn der Rechner Befehle annimmt.</source>
         <translation>The start lines are waiting until you have logged in. Send them only when the computer accepts commands.</translation>
     </message>
     <message>
-        <location filename="../qml/SplitNode.qml" line="462"/>
+        <location filename="../qml/SplitNode.qml" line="464"/>
         <source>Startzeilen jetzt senden</source>
         <translation>Send start lines now</translation>
     </message>
@@ -7612,7 +7622,7 @@ Left untouched: the open windows and sessions, and the secrets vault (which is s
         <translation type="vanished">-click to open: </translation>
     </message>
     <message>
-        <location filename="../qml/SplitNode.qml" line="499"/>
+        <location filename="../qml/SplitNode.qml" line="501"/>
         <source>Die Anwendung steuert die Maus · Shift halten zum Markieren</source>
         <translation>The application controls the mouse · hold Shift to select</translation>
     </message>
@@ -11538,75 +11548,77 @@ Click: stop MCP server · Right-click: settings</translation>
         <translation>No host given.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="78"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="77"/>
         <source>Verbinde mit %1 …</source>
         <translation>Connecting to %1 …</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="81"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="80"/>
         <source>sftp konnte nicht gestartet werden.</source>
         <translation>Could not start sftp.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="88"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="87"/>
         <source>Zeitüberschreitung beim Verbindungsaufbau.</source>
         <translation>Connection timed out.</translation>
     </message>
     <message>
-        <source>ssh kennt den Schlüssel eines Rechners auf dem Weg noch nicht. Verbinden Sie sich zuerst einmal per SSH und bestätigen Sie ihn dort.</source>
-        <translation type="vanished">ssh doesn&apos;t know the key of a computer on the way yet. Connect once by SSH first and confirm it there.</translation>
-    </message>
-    <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="126"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="130"/>
         <source>Ihr Schlüssel ist mit einer Passphrase geschützt. Laden Sie ihn zuerst in den ssh-agent.</source>
         <translation>Your key is protected by a passphrase. Load it into the ssh-agent first.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="133"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="139"/>
         <source>Der Rechner fragt nach einem Passwort. Unter Windows trägt QTmux es nicht ein. Melden Sie sich mit einem Schlüssel an.</source>
         <translation>The computer asks for a password. On Windows, QTmux doesn&apos;t enter it. Log in with a key.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="136"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="142"/>
         <source>Der Rechner hat das Passwort abgelehnt.</source>
         <translation>The computer rejected the password.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="138"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="144"/>
         <source>Der Rechner fragt nach einem Passwort. Im Profil steht keins, oder der Vault ist gesperrt.</source>
         <translation>The computer asks for a password. The profile has none, or the vault is locked.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="157"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="150"/>
+        <source>Ihre ssh-Konfiguration nimmt neue Schlüssel an, ohne es zu melden. QTmux sendet das Passwort dann nicht. Melden Sie sich mit einem Schlüssel an.</source>
+        <translation>Your ssh configuration accepts new keys without reporting it. QTmux doesn&apos;t send the password then. Log in with a key.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="167"/>
         <source>Die Verbindung läuft über einen Zwischenrechner, dort trägt QTmux kein Passwort ein. Melden Sie sich mit einem Schlüssel an.</source>
         <translation>The connection goes through a jump host, where QTmux doesn&apos;t enter a password. Log in with a key.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="163"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="173"/>
         <source>QTmux konnte nicht feststellen, ob die Frage vom richtigen Rechner kommt. Das Passwort wurde nicht gesendet.</source>
         <translation>QTmux couldn&apos;t tell whether the question comes from the right computer. The password was not sent.</translation>
     </message>
     <message>
-        <source>Der Rechner meldet sich mit einem anderen Schlüssel als bisher. Vielleicht wurde er neu eingerichtet, vielleicht lenkt jemand die Verbindung um. Fragen Sie nach, wer ihn betreut, bevor Sie etwas ändern.</source>
-        <translation type="vanished">The computer reports a different key than before. It may have been set up anew, or someone may be redirecting the connection. Ask whoever looks after it before you change anything.</translation>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="194"/>
+        <source>Der Rechner stellt eine Frage, die der SFTP-Browser nicht beantworten kann. Melden Sie sich mit einem Schlüssel an.</source>
+        <translation>The computer asks a question that the SFTP browser can&apos;t answer. Log in with a key.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="180"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="201"/>
         <source>Der Schlüssel von „%1“ ist noch nicht bestätigt. Verbinden Sie sich zuerst einmal per SSH und vergleichen Sie ihn dort.</source>
         <translation>The key of “%1” has not been confirmed yet. Connect once by SSH first and compare it there.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="184"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="205"/>
         <source>Warnung: „%1“ meldet sich mit einem anderen Schlüssel als bisher. Vielleicht wurde der Rechner neu eingerichtet, vielleicht lenkt jemand die Verbindung um. Fragen Sie nach, wer ihn betreut, bevor Sie etwas ändern.</source>
         <translation>Warning: “%1” reports a different key than before. The computer may have been set up anew, or someone may be redirecting the connection. Ask whoever looks after it before you change anything.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="214"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="235"/>
         <source>Verbunden.</source>
         <translation>Connected.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/viewmodels/SftpClient.cpp" line="234"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="255"/>
         <source>%n Einträge</source>
         <translation>
             <numerusform>%n entry</numerusform>
@@ -11614,48 +11626,48 @@ Click: stop MCP server · Right-click: settings</translation>
         </translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="238"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="259"/>
         <source>Verzeichniswechsel fehlgeschlagen: %1</source>
         <translation>Could not change directory: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="247"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="268"/>
         <source>Download fehlgeschlagen.</source>
         <translation>Download failed.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="248"/>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="249"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="269"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="270"/>
         <source>Heruntergeladen: %1</source>
         <translation>Downloaded: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="252"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="273"/>
         <source>Upload fehlgeschlagen.</source>
         <translation>Upload failed.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="253"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="274"/>
         <source>Hochgeladen: %1</source>
         <translation>Uploaded: %1</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="278"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="299"/>
         <source>Verbindung fehlgeschlagen.</source>
         <translation>Connection failed.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="280"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="301"/>
         <source>Verbindung geschlossen.</source>
         <translation>Connection closed.</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="314"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="335"/>
         <source>Lade herunter: %1 …</source>
         <translation>Downloading: %1 …</translation>
     </message>
     <message>
-        <location filename="../src/viewmodels/SftpClient.cpp" line="326"/>
+        <location filename="../src/viewmodels/SftpClient.cpp" line="347"/>
         <source>Lade hoch: %1 …</source>
         <translation>Uploading: %1 …</translation>
     </message>

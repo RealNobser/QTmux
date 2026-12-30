@@ -390,7 +390,7 @@ public:
     void setLoginScript(const QString &s);
     bool sshPasswordPending() const { return m_sshPasswordPending; }
     bool loginScriptPending() const { return m_loginScriptPending; }
-    enum class ByHand { No, Windows, ViaAnother, Unsure };   // Terminalbetrieb nicht lesbar · Zwischenrechner · Rechner nicht zuzuordnen
+    enum class ByHand { No, Windows, ViaAnother, Unsure, NewKey, SilentKeys };   // … · Zwischenrechner · Rechner nicht zuzuordnen · Hostschlüssel war nicht bekannt · nicht zu erkennen
     Q_ENUM(ByHand)
     ByHand passwordByHand() const { return m_passwordByHand; }
     int passwordByHandInt() const { return int(m_passwordByHand); }
@@ -668,6 +668,7 @@ private:
     enum class TargetState { NotAsked, Asking, Known, Unknown };
     TargetState m_targetState = TargetState::NotAsked;
     sshquestion::Target m_target;
+    bool m_keyAsked = false, m_keyNew = false;   // Hostschlüssel: vom Menschen bestätigt · ohne ihn neu angenommen
     QByteArray m_promptScan;            // gleitender Output-Puffer für die Prompt-Erkennung
     bool m_titleFromAgent = false;
     QString m_titleBeforeAgent;         // Titel, den die Shell vor dem Agenten trug

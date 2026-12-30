@@ -86,6 +86,7 @@ private:
     QString keyHost() const;
     QString unknownKeyText() const;
     QString changedKeyText() const;
+    void watchForOtherQuestion();
     void dropPassword();
     void fail(const QString &message);                  // Verbindung aufgeben und sagen, warum
     void startCommand(Cmd c, const QByteArray &line);   // Befehl senden (leer = nur warten)

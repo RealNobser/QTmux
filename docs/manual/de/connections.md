@@ -32,8 +32,8 @@ Verzeichnis sein.
   entsperrt sein. QTmux sendet das Passwort je Verbindung genau einmal, damit ein falsches Ihr Konto
   nicht sperrt, und nur während der Anmeldung an dem Rechner aus dem Profil. Läuft die
   Verbindung über einen Zwischenrechner (Sprungrechner), geben Sie alle Passwörter selbst ein; ein
-  Hinweis im Terminal sagt es Ihnen.
-  Unter Windows trägt QTmux das Passwort nicht ein, Sie geben es dort im Terminal ein.
+  Hinweis im Terminal sagt es Ihnen. Dasselbe gilt, wenn ssh einen neuen
+  Rechner ohne Rückfrage annimmt. Unter Windows trägt QTmux das Passwort nicht ein, Sie geben es dort im Terminal ein.
 - **Befehle nach Verbindung** schickt QTmux nach der Anmeldung ab, sobald die Shell bereit ist, eine
   Zeile nach der anderen. In eine Frage von ssh nach Hostschlüssel, Passwort oder Code gehen sie nie.
   Unter Windows kann QTmux die Anmeldung nur mit Shell-Integration auf dem anderen Rechner erkennen.
