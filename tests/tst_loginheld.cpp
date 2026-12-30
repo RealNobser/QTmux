@@ -316,6 +316,13 @@ private slots:
             if (size.height() == 620) shot(QStringLiteral("sftp-%1-%2-%3").arg(lang).arg(size.width()).arg(++n, 2, 10, u'0'));
         }
         QVERIFY2(bad.isEmpty(), qPrintable(bad.join(u'\n')));
+        // Die Meldung galt dem vorigen Versuch: Beginnt der nächste, ist sie fort.
+        QVERIFY(part("sftpNote"));
+        QVERIFY(QFile::remove(go));   // das nachgestellte sftp wartet
+        js(QStringLiteral("sftpClient.connectTo('ein-rechner.abteilung.example.org', 22, 'me', '', '')"));
+        QVERIFY(js(QStringLiteral("sftpClient.busy")).toBool());
+        QCOMPARE(js(QStringLiteral("sftpDialog.lastError")).toString(), QString());
+        QTRY_VERIFY(!part("sftpNote"));
         js(QStringLiteral("sftpDialog.close()"));
         QTRY_VERIFY(!dialog->property("visible").toBool());
     }
@@ -381,9 +388,15 @@ private slots:
         if (QTest::currentTestFailed()) return;
         const QRectF window(QPointF(0, 0), QSizeF(size));
         for (const bool windows : {false, true}) {
+            // Vom letzten Mal steht er womöglich weiter unten. Schon das erste Bild zeigt den Anfang, nicht erst der Fokus rollt ihn her.
+            auto *flick = js(QStringLiteral("profileBody.children[0]")).value<QQuickItem *>();
+            QVERIFY(flick && flick->inherits("QQuickFlickable"));
+            flick->setProperty("contentY", 60);
+            QCOMPARE(flick->property("contentY").toReal(), 60.0);
             js(QStringLiteral("profileEditDialog.onWindows = %1; profileEditDialog.openEdit({name: 'x', type: 1, host: 'a.example.org', passwordSecret: 'x'})").arg(windows ? "true" : "false"));
             auto *dialog = js(QStringLiteral("profileEditDialog")).value<QObject *>();
             QVERIFY(dialog);
+            QCOMPARE(flick->property("contentY").toReal(), 0.0);
             QTRY_VERIFY(dialog->property("opened").toBool());
             QVERIFY(sceneStill(m_main.win));
             auto *row = dialog->property("footer").value<QQuickItem *>();

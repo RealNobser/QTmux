@@ -88,6 +88,57 @@ private slots:
         QCOMPARE(written, QByteArray("pwd\n"));
     }
 
+    // Was ein Rechner nennt, steht in jedem Satz ohne Steuerzeichen und begrenzt da.
+    void foreignTextInTheSentences()
+    {
+        const QString name = QStringLiteral("bö\u202Ese\x1b[2J"), clean = QStringLiteral("„bö se [2J“");
+        const auto connecting = [](SftpClient &c, const QString &host, QStringList &errors) {
+            c.setWireForTest([](const QByteArray &) {});
+            connect(&c, &SftpClient::error, &c, [&errors](const QString &m) { errors << m; });
+            c.connectTo(host, 22, QStringLiteral("me"), QString(), QString());
+        };
+        const auto asks = [](const QString &host) {
+            return QStringLiteral("The authenticity of host '%1' can't be established.\r\nAre you sure you want to continue connecting (yes/no/[fingerprint])? ").arg(host).toUtf8();
+        };
+        {
+            SftpClient c; QStringList errors;
+            connecting(c, QStringLiteral("10.0.0.1"), errors);
+            c.receiveForTest(asks(name));
+            QCOMPARE(errors.size(), 1);
+            QVERIFY2(errors.first().contains(clean), qPrintable(errors.first()));
+        }
+        {
+            SftpClient c; QStringList errors;
+            connecting(c, QStringLiteral("10.0.0.1"), errors);
+            c.receiveForTest(asks(QString(150, u'x')));
+            QCOMPARE(errors.size(), 1);
+            QVERIFY2(errors.first().contains(u'„' + QString(99, u'x') + QStringLiteral("…“")), qPrintable(errors.first()));
+        }
+        {   // Nennt ssh keinen Namen, steht der aus dem Profil da.
+            SftpClient c; QStringList errors;
+            connecting(c, name, errors);
+            c.receiveForTest("WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!\r\nme@10.0.0.1's password: ");
+            QCOMPARE(errors.size(), 1);
+            QVERIFY2(errors.first().startsWith(QStringLiteral("Warnung: ") + clean), qPrintable(errors.first()));
+        }
+        {   // Der Name eines Ordners kommt vom Rechner.
+            SftpClient c; QStringList errors;
+            connecting(c, QStringLiteral("10.0.0.1"), errors);
+            c.receiveForTest("sftp> ");
+            c.receiveForTest("Remote working directory: /srv\r\nsftp> ");
+            c.receiveForTest("sftp> ");
+            QVERIFY(c.isConnected() && !c.isBusy());
+            c.cd(name);
+            c.receiveForTest("Couldn't stat remote file: No such file or directory\r\nsftp> ");
+            QCOMPARE(errors.size(), 1);
+            QVERIFY2(errors.first().endsWith(QStringLiteral(": /srv/bö se [2J")), qPrintable(errors.first()));
+            c.cd(QString(300, u'x'));
+            c.receiveForTest("Couldn't stat remote file: No such file or directory\r\nsftp> ");
+            QCOMPARE(errors.size(), 2);
+            QVERIFY2(errors.last().endsWith(QStringLiteral(": /srv/") + QString(194, u'x') + u'…'), qPrintable(errors.last()));
+        }
+    }
+
     // Ohne Shell-Integration schickt sie der Mensch, und nur einmal.
     void theLinesWaitForTheHuman()
     {
