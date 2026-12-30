@@ -5,6 +5,9 @@
 #include <QVariantList>
 #include <qqmlintegration.h>
 
+#include <functional>
+#include <optional>
+
 #include "Pty.h"
 #include "SshQuestion.h"
 
@@ -70,6 +73,9 @@ public:
     bool holdsPassword() const { return !m_password.isEmpty(); }   // noch im Speicher?
     void setOptionsForTest(const QStringList &o) { m_options = o; }
     void setTerminalModeForTest(Pty::Mode m) { m_modeForTest = m; }
+    /// Kein Programm starten: Was hinausginge, bekommt `out`; was ankommt, gibt der Test mit `receiveForTest` vor.
+    void setWireForTest(std::function<void(const QByteArray &)> out) { m_wire = std::move(out); }
+    void receiveForTest(const QByteArray &data) { onData(data); }
 
 signals:
     void connectedChanged();
@@ -87,6 +93,7 @@ private:
     enum class Cmd { None, Connect, Pwd, List, Cd, Download, Upload };
 
     void onData(const QByteArray &data);
+    void send(const QByteArray &data);
     void onFinished(int exitCode);
     void onLoginQuestion();                             // fragt ssh nach einem Passwort?
     Pty::Mode terminalMode() const;
@@ -119,6 +126,7 @@ private:
     QStringList m_targetArgs;  // für `ssh -G`
     QStringList m_options;
     std::optional<Pty::Mode> m_modeForTest;
+    std::function<void(const QByteArray &)> m_wire;   // nur im Test gesetzt
     sshquestion::HostKeys m_hostKeys;
     QString m_host;
     int m_attempt = 0;         // Antworten und Fristen eines früheren Versuchs zählen nicht

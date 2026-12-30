@@ -94,7 +94,7 @@ void SftpClient::connectTo(const QString &host, int port, const QString &user,
     m_buf.clear();
     setBusy(true);
     setStatus(tr("Verbinde mit %1 …").arg(host));
-    if (!m_pty.start(QStringLiteral("sftp"), args, 80, 24)) {
+    if (!m_wire && !m_pty.start(QStringLiteral("sftp"), args, 80, 24)) {
         setBusy(false);
         emit error(tr("sftp konnte nicht gestartet werden."));
         return;
@@ -111,7 +111,7 @@ void SftpClient::startCommand(Cmd c, const QByteArray &line) {
     m_cmd = c;
     m_buf.clear();
     setBusy(true);
-    if (!line.isEmpty()) m_pty.write(line + '\n');
+    if (!line.isEmpty()) send(line + '\n');
 }
 
 void SftpClient::onData(const QByteArray &data) {
@@ -196,8 +196,13 @@ void SftpClient::onLoginQuestion() {
     dropPassword();
     m_passwordSent = true;
     m_buf.clear();
-    m_pty.write(pw);
+    send(pw);
     pw.fill(0);
+}
+
+void SftpClient::send(const QByteArray &data) {
+    if (m_wire) m_wire(data);
+    else m_pty.write(data);
 }
 
 Pty::Mode SftpClient::terminalMode() const { return m_modeForTest ? *m_modeForTest : m_pty.mode(); }

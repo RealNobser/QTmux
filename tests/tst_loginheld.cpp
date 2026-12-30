@@ -1,11 +1,13 @@
 // QTMUX-254, am ECHTEN Main.qml: Kann QTmux nicht erkennen, ob die Anmeldung vorbei ist (Windows), warten die Startzeilen einer
 // SSH-Sitzung, und der Mensch schickt sie mit einem Knopf. `ssh` ist ein Skript im Testordner, es verbindet sich mit nichts.
+// Unter Windows läuft nur `theButton`, der ohne Programm auskommt.
 #include "SceneStill.h"
 #include "Session.h"
 #include "SessionModel.h"
 #include "Theme.h"
 #include "UiTestEnv.h"
 #include "UnseenMain.h"
+#include "WireBackend.h"
 
 #include <QDir>
 #include <QFile>
@@ -92,17 +94,56 @@ class TestLoginHeld : public QObject {
 private slots:
     void initTestCase()
     {
-#ifndef Q_OS_UNIX
-        QSKIP("Das nachgestellte ssh ist ein Shell-Skript.");
-#endif
+        m_main.prepare(QStringLiteral("QTmux-Test-loginheld-%1").arg(QCoreApplication::applicationPid()));
+#ifdef Q_OS_UNIX
         QFile f(m_dir.filePath(QStringLiteral("ssh")));
         QVERIFY(f.open(QIODevice::WriteOnly) && f.write("#!/bin/sh\nprintf \"me@a.example.org's password: \"\nexec cat -v\n") > 0);
         f.close();
         QVERIFY(f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
         qputenv("PATH", QFile::encodeName(m_dir.path()) + ':' + qgetenv("PATH"));
-        m_main.prepare(QStringLiteral("QTmux-Test-loginheld-%1").arg(QCoreApplication::applicationPid()));
+#endif
+    }
+    void init()
+    {
+#ifndef Q_OS_UNIX
+        if (qstrcmp(QTest::currentTestFunction(), "theButton") != 0) QSKIP("Das nachgestellte ssh ist ein Shell-Skript.");
+#endif
     }
     void cleanup() { m_main.stop(); }
+
+    // Hinweis und Knopf am Pane, auf jedem System: Ein Klick schickt die Startzeilen genau einmal, das Passwort nie.
+    void theButton()
+    {
+        m_main.start(QStringLiteral("de"));
+        if (QTest::currentTestFailed()) return;
+        m_main.win->resize(1000, 600);
+        m_main.win->show();
+        QVERIFY(QTest::qWaitForWindowExposed(m_main.win));
+        auto *model = m_main.win->findChild<SessionModel *>();
+        QVERIFY(model);
+        QTRY_COMPARE(model->count(), 1);
+        Session *s = model->sessions().first();
+        auto *b = new WireBackend;
+        s->setLoginScript(QStringLiteral("make"));
+        s->setSshPassword(QStringLiteral("tresor"));
+        s->attachBackend(b, Session::Type::Ssh, 80, 24);
+        s->start(80, 24);
+        QVERIFY(!part("loginHeld") && !part("passwordByHand"));
+        emit b->dataReceived("me@a.example.org's password: ");
+        QTRY_VERIFY(part("loginHeld") && part("passwordByHand"));
+        QVERIFY(sceneStill(m_main.win));
+        QTest::qWait(1000);
+        QCOMPARE(b->written, QByteArray());
+        QQuickItem *send = part("loginHeldSend");
+        QVERIFY(send);
+        const QPoint at = inScene(send).center().toPoint();
+        QTest::mouseClick(m_main.win, Qt::LeftButton, {}, at);
+        QTRY_VERIFY(!part("loginHeld"));
+        QCOMPARE(b->written, QByteArray("make\r"));
+        QTest::mouseClick(m_main.win, Qt::LeftButton, {}, at);   // der Knopf ist fort
+        QTest::qWait(1000);
+        QCOMPARE(b->written, QByteArray("make\r"));
+    }
 
     void theHumanSendsTheLines_data()
     {

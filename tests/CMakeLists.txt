@@ -560,6 +560,13 @@ target_include_directories(test_sftplogin PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..
 target_link_libraries(test_sftplogin PRIVATE qtmux_core Qt6::Test Qt6::Qml)
 add_test(NAME test_sftplogin COMMAND test_sftplogin)
 
+# QTMUX-254: dieselben Regeln, wo sich der Betrieb des Terminals nicht lesen lässt; ohne Programm, also auch unter Windows.
+qt_add_executable(test_loginunreadable tst_loginunreadable.cpp WireBackend.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels/SftpClient.cpp)
+target_include_directories(test_loginunreadable PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src/viewmodels)
+target_link_libraries(test_loginunreadable PRIVATE qtmux_core Qt6::Test Qt6::Qml)
+add_test(NAME test_loginunreadable COMMAND test_loginunreadable)
+
 # Plugin-System (QTMUX-8): lädt das echte Echo-Demo-Plugin aus <build>/plugins —
 # der Pfad kommt per Test-Env QTMUX_PLUGIN_DIR, das Plugin muss vorher gebaut sein.
 qt_add_executable(test_plugins tst_plugins.cpp)
@@ -1603,7 +1610,7 @@ if(WIN32)
 endif()
 
 # QTMUX-254: Startzeilen, die auf den Menschen warten.
-qt_add_executable(test_loginheld tst_loginheld.cpp UnseenMain.h)
+qt_add_executable(test_loginheld tst_loginheld.cpp UnseenMain.h WireBackend.h)
 target_link_libraries(test_loginheld PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
 target_compile_definitions(test_loginheld PRIVATE QTMUX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
 add_test(NAME test_loginheld COMMAND test_loginheld)

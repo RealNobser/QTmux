@@ -31,6 +31,7 @@ SLOW = {
     "test_overviewmain_second": 70,
     "test_closeask": 82,
     "test_startlock": 14,           # estimated from macOS
+    "test_loginunreadable": 13,     # 13 s on macOS, nearly all of it waiting by design
     "test_historykept": 33,
     "test_viewsmain": 54,           # run 52039393189
     "test_viewstravel": 80,         # estimated: 44 s on macOS, others take up to twice as long here
