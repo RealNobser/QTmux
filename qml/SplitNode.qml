@@ -399,6 +399,35 @@ Item {
                 }
             }
 
+            // QTmux trägt das Passwort des Profils hier nicht ein (QTMUX-254); ohne diesen Satz wartete man darauf.
+            Rectangle {
+                objectName: "passwordByHand"
+                readonly property int why: paneTerm.session ? paneTerm.session.passwordByHand : 0
+                visible: why > 0
+                z: 72
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: loginHeld.visible ? loginHeld.top : parent.bottom
+                anchors.bottomMargin: 8
+                radius: 6
+                color: Theme.bgElevated
+                border.color: Theme.border
+                border.width: 1
+                width: Math.min(420, pane.width - 16)
+                height: byHandText.implicitHeight + 16
+                Text {
+                    id: byHandText
+                    x: 10; y: 8
+                    width: parent.width - 20
+                    text: parent.why === 1 ? qsTr("Passwort bitte selbst eingeben. Unter Windows trägt QTmux es nicht ein.")
+                          : parent.why === 2 ? qsTr("Passwort bitte selbst eingeben, die Verbindung läuft über einen Zwischenrechner.")
+                          : qsTr("Passwort bitte selbst eingeben. QTmux konnte die Frage dem Rechner aus dem Profil nicht zuordnen.")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: Theme.textBright
+                    font.pixelSize: 11
+                }
+            }
+
             // Startzeilen warten, weil QTmux die Anmeldung nicht erkennen kann (Windows, QTMUX-254): Der Mensch schickt sie selbst.
             Rectangle {
                 id: loginHeld

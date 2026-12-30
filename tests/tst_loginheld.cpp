@@ -93,6 +93,54 @@ private slots:
         QTRY_VERIFY(!part("loginHeld"));
         QCOMPARE(m_main.win->activeFocusItem(), focus);   // weitertippen geht im Terminal
     }
+
+    void theHumanLearnsIt_data() { theHumanSendsTheLines_data(); }
+    // Am Pane und im Profil steht, wann man das Passwort selbst eingibt.
+    void theHumanLearnsIt()
+    {
+        QFETCH(QString, lang);
+        QFETCH(int, width);
+        m_main.start(lang);
+        if (QTest::currentTestFailed()) return;
+        m_main.win->resize(width, 700);
+        m_main.win->show();
+        QVERIFY(QTest::qWaitForWindowExposed(m_main.win));
+        auto *model = m_main.win->findChild<SessionModel *>();
+        QTRY_COMPARE(model->count(), 1);
+        const auto run = [&](const QString &js) {
+            QQmlExpression e(qmlContext(m_main.win), m_main.win, js);
+            e.evaluate();
+            QVERIFY2(!e.hasError(), qPrintable(e.error().toString()));
+        };
+        run(QStringLiteral("openWindowWithSession(sessions.createSshSession('a.example.org', 22, '', '', 'make', 'nur-ein-test'), '')"));
+        if (QTest::currentTestFailed()) return;
+        QTRY_COMPARE(model->count(), 2);
+        Session *s = model->sessions().last();
+        s->setTerminalModeForTest(Pty::Mode::Unknown);
+        QTRY_VERIFY(part("passwordByHand") && part("loginHeld"));
+        QCOMPARE(s->passwordByHand(), Session::ByHand::Windows);
+        QQuickItem *hint = part("passwordByHand"), *held = part("loginHeld");
+        QVERIFY(hint->y() + hint->height() <= held->y());   // beide lesbar
+        shot(QStringLiteral("passwort-selbst-") + lang);
+        s->writeFromUser("x");
+        QTRY_VERIFY(!part("passwordByHand"));
+
+        for (const bool windows : {false, true}) {
+            run(QStringLiteral("profileEditDialog.onWindows = %1; profileEditDialog.openEdit({name: 'x', type: 1, host: 'a.example.org', passwordSecret: 'x'})").arg(windows ? "true" : "false"));
+            if (QTest::currentTestFailed()) return;
+            QQmlExpression e(qmlContext(m_main.win), m_main.win, QStringLiteral("profileEditDialog"));
+            QObject *dialog = e.evaluate().value<QObject *>();
+            QVERIFY(dialog);
+            QTRY_VERIFY(dialog->property("opened").toBool());
+            QQuickItem *rule = itemNamed(dialog->property("contentItem").value<QQuickItem *>(), QStringLiteral("passwordRule"));
+            QVERIFY(rule);
+            QCOMPARE(rule->property("text").toString().contains(QStringLiteral("Windows")), windows);
+            QVERIFY(rule->property("contentHeight").toReal() <= rule->height() + 0.5);
+            shot(QStringLiteral("profil-passwort-%1-%2").arg(windows ? "windows" : "sonst", lang));
+            QMetaObject::invokeMethod(dialog, "close");
+            QTRY_VERIFY(!dialog->property("visible").toBool());
+        }
+    }
 };
 
 int main(int argc, char **argv)

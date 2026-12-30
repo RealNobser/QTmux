@@ -2,8 +2,12 @@
 
 #include <QByteArray>
 #include <QString>
+#include <QStringList>
 
+#include <functional>
 #include <optional>
+
+class QObject;
 
 /// Fragt ssh gerade nach dem Passwort des Rechners aus dem Profil? Reine Regeln für das Passwort aus dem Tresor (QTMUX-254).
 namespace qtmux::sshquestion {
@@ -20,6 +24,9 @@ struct Target {
     bool proxied = false;   // Sprungrechner oder ProxyCommand
 };
 std::optional<Target> parseConfig(const QByteArray &sshG);
+
+/// Fragt ssh (`ssh -G …`), wer mit diesen Argumenten gemeint ist, ohne eine Verbindung. `done` kommt genau einmal, solange `owner` lebt.
+void resolve(QObject *owner, const QStringList &arguments, std::function<void(std::optional<Target>)> done);
 
 /// Kommt die Frage sicher vom Ziel? Über einen Sprungrechner oder ein ProxyCommand nie: Der Text allein belegt nicht, wer fragt.
 bool meansTarget(const Password &question, const Target &target);

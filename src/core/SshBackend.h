@@ -27,6 +27,9 @@ public:
     /// Ziel und Schalter, ohne `-t`; mit `-G` davor sagt ssh, was seine Konfiguration daraus macht.
     QStringList targetArguments() const;
 
+    /// Weitere Schalter vor allen anderen; nur für Tests (`-F` mit eigener Datei statt der des Menschen).
+    void setOptionsForTest(const QStringList &o) { m_options = o; }
+
     bool start(int cols, int rows) override;
 
 private:
@@ -34,6 +37,7 @@ private:
     int m_port = 22;
     QString m_user;
     QString m_identity;
+    QStringList m_options;
 };
 
 } // namespace qtmux

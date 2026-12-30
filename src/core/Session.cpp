@@ -12,7 +12,6 @@
 
 #include <QUuid>
 #include <QCoreApplication>
-#include <QProcess>
 #include <QHash>
 #include <QTimer>
 #include <QStringList>
@@ -551,6 +550,7 @@ void Session::onPromptMarker(char kind, int exitCode) {
         if (!runsSsh() || terminalMode() != Pty::Mode::Line) runLoginScript();
         // Ein Prompt heißt angemeldet. Wo sich der Betrieb nicht lesen lässt (Windows), endet hier auch die Zeit des Passworts.
         if (m_sshPasswordPending && terminalMode() != Pty::Mode::Line) dropSshPassword();
+        if (terminalMode() == Pty::Mode::Unknown) setPasswordByHand(ByHand::No);
         break;
     default:
         break;
@@ -581,6 +581,7 @@ void Session::write(const QByteArray &data) {
     if (!data.isEmpty()) m_inputSinceAgentLaunch = true;
     observeInput(data);
     // Tippt jemand in eine verdeckte Frage, beantwortet er sie selbst; wo sich der Betrieb nicht lesen lässt, gilt das für jede Eingabe.
+    if (m_passwordByHand != ByHand::No && !data.isEmpty() && terminalMode() == Pty::Mode::Unknown) setPasswordByHand(ByHand::No);
     if (m_sshPasswordPending && !data.isEmpty()) {
         const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get());
         if (terminalMode() == Pty::Mode::Unknown || (pty && pty->hidesInput())) dropSshPassword();
@@ -1039,6 +1040,11 @@ void Session::scanForPasswordPrompt(const QByteArray &data) {
     if (!m_sshPasswordPending) return;
     const Pty::Mode mode = terminalMode();
     if (mode == Pty::Mode::Raw) { dropSshPassword(); return; }   // angemeldet: Was jetzt fragt, ist nicht mehr ssh
+    if (mode == Pty::Mode::Unknown && !m_sshPassword.isEmpty()) {
+        // Ob die Anmeldung noch läuft, ist nicht zu erkennen (Windows): Gesendet wird nie, also auch nichts behalten.
+        m_sshPassword.fill(QChar(0));
+        m_sshPassword.clear();
+    }
     // Gleitenden Puffer der letzten Ausgabe halten (die Frage kann über mehrere Reads zerteilt ankommen).
     m_promptScan.append(data);
     if (m_promptScan.size() > 512) m_promptScan = m_promptScan.right(512);
@@ -1047,12 +1053,20 @@ void Session::scanForPasswordPrompt(const QByteArray &data) {
     const auto *pty = qobject_cast<const PtyBackend *>(m_backend.get());
     // ssh verbirgt die Eingabe, wenn es nach einem Passwort fragt; ein Banner tut das nicht.
     if (mode == Pty::Mode::Line && !(pty && pty->hidesInput())) return;
-    // Ohne lesbaren Betrieb muss die Frage den Rechner nennen: „Password:“ allein fragt auch ein Programm auf dem Server.
-    if (mode == Pty::Mode::Unknown && question->host.isEmpty()) return;
+    if (mode == Pty::Mode::Unknown) {
+        dropSshPassword();
+        setPasswordByHand(ByHand::Windows);
+        return;
+    }
     if (qobject_cast<const SshBackend *>(m_backend.get())) {
         // Wer das Ziel ist und ob ein Sprungrechner davorsteht, weiß nur die Konfiguration von ssh.
         if (m_targetState == TargetState::NotAsked) askSshForTarget();
-        if (m_targetState != TargetState::Known || !sshquestion::meansTarget(*question, m_target)) return;
+        if (m_targetState == TargetState::Asking) return;
+        if (m_targetState != TargetState::Known || !sshquestion::meansTarget(*question, m_target)) {
+            dropSshPassword();
+            setPasswordByHand(m_targetState == TargetState::Known && m_target.proxied ? ByHand::ViaAnother : ByHand::Unsure);
+            return;
+        }
     }
 
     // Genau einmal senden (kein erneutes Senden bei Fehlversuch → kein Lockout).
@@ -1071,20 +1085,17 @@ void Session::dropSshPassword() {
 
 void Session::askSshForTarget() {
     m_targetState = TargetState::Asking;
-    auto *p = new QProcess(this);
-    const auto done = [this, p](bool ok) {
-        if (m_targetState != TargetState::Asking) return;
-        const auto t = ok ? sshquestion::parseConfig(p->readAllStandardOutput()) : std::nullopt;
+    sshquestion::resolve(this, qobject_cast<const SshBackend *>(m_backend.get())->targetArguments(), [this](std::optional<sshquestion::Target> t) {
         m_targetState = t ? TargetState::Known : TargetState::Unknown;
         if (t) m_target = *t;
-        p->deleteLater();
         scanForPasswordPrompt({});   // steht die Frage noch da?
-    };
-    connect(p, &QProcess::finished, this, [done](int code, QProcess::ExitStatus st) { done(code == 0 && st == QProcess::NormalExit); });
-    connect(p, &QProcess::errorOccurred, this, [done](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) done(false); });
-    p->setStandardInputFile(QProcess::nullDevice());
-    QTimer::singleShot(5000, p, &QProcess::kill);   // die Konfiguration kann Programme ausführen (`Match exec`)
-    p->start(QStringLiteral("ssh"), QStringList{QStringLiteral("-G")} + qobject_cast<const SshBackend *>(m_backend.get())->targetArguments());
+    });
+}
+
+void Session::setPasswordByHand(ByHand why) {
+    if (why == m_passwordByHand) return;
+    m_passwordByHand = why;
+    emit passwordByHandChanged();
 }
 
 bool Session::runsSsh() const {
@@ -1119,9 +1130,10 @@ Pty::Mode Session::terminalMode() const {
 void Session::watchLogin() {
     const bool over = state() == BackendState::Closed || state() == BackendState::Error;
     if (over) dropSshPassword();
-    if (over || (!m_loginScriptPending && !m_sshPasswordPending)) {
+    if (over || (!m_loginScriptPending && !m_sshPasswordPending && m_passwordByHand == ByHand::No)) {
         m_loginWatch->stop();
         setLoginHeld(false);
+        setPasswordByHand(ByHand::No);
         return;
     }
     const Pty::Mode mode = terminalMode();
@@ -1131,6 +1143,7 @@ void Session::watchLogin() {
     const qint64 pid = m_backend->processId();
     if (mode != Pty::Mode::Raw) { m_rawSince.invalidate(); return; }
     dropSshPassword();
+    setPasswordByHand(ByHand::No);
     if (!m_rawSince.isValid() || pid != m_rawPid) { m_rawSince.start(); m_rawPid = pid; }
     // „Anmeldung vorbei“ heißt nicht „Shell bereit“: dieselbe Frist wie bei einer lokalen Shell.
     if (m_rawSince.elapsed() >= kLoginDelayMs) runLoginScript();

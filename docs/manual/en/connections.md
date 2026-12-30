@@ -30,8 +30,8 @@ Save connections you need often as a profile: **File › Manage Connections …*
 - **Password (vault)** fills in a password from the Secrets Vault by itself. The vault has to be unlocked
   for that. QTmux sends the password exactly once per connection, so a wrong one doesn't lock your account,
   and only during the login to the computer from the profile. If the connection goes through a
-  jump host, you enter all passwords yourself. On Windows, you also enter the password yourself if you typed something before, such as the answer
-  to the question about the host key.
+  jump host, you enter all passwords yourself; a note in the terminal tells you so. On Windows,
+  QTmux doesn't enter the password; you type it in the terminal.
 - **Commands after connect** are sent after the login, as soon as the shell is ready, one line after the
   other. They never go into a question from ssh about the host key, the password or a code. On Windows,
   QTmux can only detect the login if the other computer has the shell integration. Without it, click
@@ -53,6 +53,9 @@ SSH profiles also have an **SFTP** button.
 
 Double-click opens a folder, ↑ goes up one level. **Download** saves the selected file on your computer,
 **Upload …** sends a file to the folder shown. It always handles single files, not whole folders.
+
+The rules above also apply to the password here. You can't type it in the SFTP browser: on Windows and
+through a jump host, you therefore need to log in with a key.
 
 > When you connect to a computer for the very first time, the SFTP browser accepts its key without asking.
 > If you want to compare it, connect once by SSH first.

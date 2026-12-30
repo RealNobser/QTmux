@@ -253,12 +253,21 @@ void TestSession::sshPasswordAutoFillOnPrompt() {
     sess.setActive(true);
     sess.start(80, 24);
 
+#ifdef Q_OS_WIN
+    const int waits = 30;
+#else
+    const int waits = 100;
+#endif
     bool found = false;
-    for (int attempt = 0; attempt < 100 && !found; ++attempt) {
+    for (int attempt = 0; attempt < waits && !found; ++attempt) {
         QTest::qWait(100);
         if (sess.screenText().contains("PWGOT:hunter2")) found = true;
     }
+#ifdef Q_OS_WIN
+    QVERIFY(!found);   // dort tippt der Mensch (QTMUX-254)
+#else
     QVERIFY(found);
+#endif
     sess.shutdown();
 }
 

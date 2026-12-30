@@ -3040,9 +3040,10 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   dem Profil meint. Wen ssh meint, sagt `ssh -G` (Benutzer, `HostName`, `HostKeyAlias`); gefragt wird es erst, wenn eine Passwortfrage offen
   steht, höchstens fünf Sekunden lang. Mit dem Rohbetrieb verschwindet das Passwort aus der Sitzung, gesendet oder nicht, ebenso, sobald jemand in die
   verdeckte Frage tippt. Im Zweifel antwortet der Mensch: immer bei Sprungrechner oder `ProxyCommand` (der Text der Frage belegt nicht, wer
-  fragt), bei `ssh -G` ohne Ergebnis und bei Fragen mit anderem Wortlaut (`LDAP Password:`). ⚠️ `ssh -G` führt `Match exec` aus der
-  Konfiguration ein weiteres Mal aus. **Windows** (Betrieb nicht lesbar): Die Frage muss den Rechner nennen, und die Zeit endet mit dem ersten
-  gemeldeten Prompt oder der ersten Eingabe, auch mit dem `yes` zum Hostschlüssel.
+  fragt; Hinweis am Pane über `passwordByHand`), bei `ssh -G` ohne Ergebnis und bei Fragen mit anderem Wortlaut (`LDAP Password:`). ⚠️ `ssh -G` führt `Match exec` aus der
+  Konfiguration ein weiteres Mal aus. **Windows** (Betrieb nicht lesbar): Dort trägt QTmux das
+  Passwort nicht ein, der Mensch tippt es (Hinweis am Pane und im Profil). **SFTP** (`SftpClient::onLoginQuestion`) folgt denselben Regeln; dort kann niemand tippen, darum
+  endet jeder andere Fall sofort mit einem Satz im Dialog statt nach 25 s. Tests `test_loginscript`, `test_sftplogin`, `test_loginheld`.
 - Profile: `ConnectionProfileRegistry` (QSettings, Upsert über Name); Registry kennt
   keine Sessions — Starten macht QML (`window.connectProfile`).
 - Hotkeys: `HotkeyRegistry` (Gui-frei, nur Overrides persistiert, Multi-Chord);

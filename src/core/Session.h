@@ -91,6 +91,8 @@ class Session : public QObject {
     // Anzahl eingereihter Prompts (QTMUX-90) — treibt das Zaehler-Abzeichen auf der Kachel.
     /// Startzeilen einer SSH-Sitzung warten, und ob die Anmeldung vorbei ist, lässt sich nicht feststellen (Windows). Dann schickt
     /// sie der erste gemeldete Prompt oder der Mensch (`sendLoginScriptNow`).
+    /// Das Profil nennt ein Passwort, ssh fragt danach, und QTmux trägt es nicht ein, der Mensch tippt es. Der Wert nennt den Grund.
+    Q_PROPERTY(int passwordByHand READ passwordByHandInt NOTIFY passwordByHandChanged)
     Q_PROPERTY(bool loginScriptHeld READ loginScriptHeld NOTIFY loginScriptHeldChanged)
     Q_PROPERTY(int queuedCount READ queuedCount NOTIFY queueChanged)
     // Vorrang der Eingabe des Menschen: Er hat in dieser Session getippt und noch nicht
@@ -388,6 +390,10 @@ public:
     void setLoginScript(const QString &s);
     bool sshPasswordPending() const { return m_sshPasswordPending; }
     bool loginScriptPending() const { return m_loginScriptPending; }
+    enum class ByHand { No, Windows, ViaAnother, Unsure };   // Terminalbetrieb nicht lesbar · Zwischenrechner · Rechner nicht zuzuordnen
+    Q_ENUM(ByHand)
+    ByHand passwordByHand() const { return m_passwordByHand; }
+    int passwordByHandInt() const { return int(m_passwordByHand); }
     bool loginScriptHeld() const { return m_loginHeld; }
     Q_INVOKABLE void sendLoginScriptNow() { runLoginScript(); }
     void setTerminalModeForTest(Pty::Mode m) { m_modeForTest = m; }
@@ -540,6 +546,7 @@ signals:
     void workingDirectoryChanged();
     void gitBranchChanged();
     void loginScriptHeldChanged();
+    void passwordByHandChanged();
     void queueChanged();
     void ownerTypingChanged();
     void queueNoteChanged();
@@ -576,6 +583,7 @@ private:
     void dropSshPassword();
     void askSshForTarget();                     // `ssh -G`, einmal je Sitzung
     void setLoginHeld(bool held);
+    void setPasswordByHand(ByHand why);
     void armLoginScript();                      // Fallback-Timer beim ersten Output starten
     void runLoginScript();                      // Login-Script einmalig senden
     void scanForPasswordPrompt(const QByteArray &data);  // SSH-Passwort-Auto-Fill
@@ -650,6 +658,7 @@ private:
     bool m_loginScriptPending = false;  // Login-Script noch zu senden?
     bool m_loginArmed = false;          // Fallback-Timer bereits gestartet?
     bool m_loginHeld = false;
+    ByHand m_passwordByHand = ByHand::No;
     QTimer *m_loginWatch = nullptr;     // läuft nur, solange Startzeilen auf die Anmeldung warten
     QElapsedTimer m_rawSince;           // seit wann das Terminal im Rohbetrieb steht …
     qint64 m_rawPid = 0;                // … und für welches Programm das gilt

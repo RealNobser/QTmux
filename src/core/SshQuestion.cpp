@@ -1,6 +1,9 @@
 #include "SshQuestion.h"
 
+#include <QObject>
+#include <QProcess>
 #include <QRegularExpression>
+#include <QTimer>
 
 namespace qtmux::sshquestion {
 
@@ -55,6 +58,21 @@ std::optional<Target> parseConfig(const QByteArray &sshG)
     }
     if (t.user.isEmpty() || t.hostName.isEmpty()) return std::nullopt;
     return t;
+}
+
+void resolve(QObject *owner, const QStringList &arguments, std::function<void(std::optional<Target>)> done)
+{
+    auto *p = new QProcess(owner);
+    const auto end = [p, done](bool ok) {
+        const auto t = ok ? parseConfig(p->readAllStandardOutput()) : std::nullopt;
+        p->deleteLater();
+        done(t);
+    };
+    QObject::connect(p, &QProcess::finished, owner, [end](int code, QProcess::ExitStatus st) { end(code == 0 && st == QProcess::NormalExit); });
+    QObject::connect(p, &QProcess::errorOccurred, owner, [end](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) end(false); });
+    p->setStandardInputFile(QProcess::nullDevice());
+    QTimer::singleShot(5000, p, &QProcess::kill);   // die Konfiguration kann Programme ausführen (`Match exec`)
+    p->start(QStringLiteral("ssh"), QStringList{QStringLiteral("-G")} + arguments);
 }
 
 bool meansTarget(const Password &q, const Target &t)

@@ -1007,6 +1007,7 @@ ApplicationWindow {
         if (!p || p.type !== 1) return
         var pw = (p.passwordSecret && Vault.unlocked) ? Vault.secret(p.passwordSecret) : ""
         sftpDialog.targetLabel = (p.user ? p.user + "@" : "") + (p.host || "")
+        sftpDialog.lastError = ""
         sftpDialog.open()
         sftpClient.connectTo(p.host, p.port || 22, p.user, p.identity, pw)
     }
@@ -3748,6 +3749,7 @@ ApplicationWindow {
 
         // Ursprungsname: leer = neues Profil; gesetzt = Bearbeiten (Upsert-/Umbenenn-Schlüssel).
         property string originalName: ""
+        property bool onWindows: Qt.platform.os === "windows"   // im Test umgestellt
         // Gewähltes Vault-Geheimnis für die SSH-Passwortabfrage (Name, nicht der Wert).
         property string pwSecret: ""
         // Ein vergebener Name ersetzt nie das andere Profil (QTMUX-253).
@@ -3860,7 +3862,15 @@ ApplicationWindow {
                         onActivated: (i) => profileEditDialog.pwSecret = (i > 0 ? opts[i] : "")
                     }
                     Text {
-                        visible: !Vault.unlocked
+                        objectName: "passwordRule"
+                        Layout.fillWidth: true
+                        text: profileEditDialog.onWindows
+                              ? qsTr("Unter Windows trägt QTmux das Passwort nicht ein. Geben Sie es im Terminal selbst ein.")
+                              : qsTr("Läuft die Verbindung über einen Zwischenrechner, geben Sie das Passwort im Terminal selbst ein.")
+                        color: Theme.textDim; font.pixelSize: 11; wrapMode: Text.WordWrap
+                    }
+                    Text {
+                        visible: !Vault.unlocked && !profileEditDialog.onWindows
                         Layout.fillWidth: true
                         text: qsTr("Vault gesperrt – beim Verbinden entsperren, sonst kein Auto-Fill.")
                         color: Theme.textDim; font.pixelSize: 11; wrapMode: Text.WordWrap
