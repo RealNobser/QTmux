@@ -101,6 +101,8 @@ class TestCloseAsk : public QObject {
     }
     Session *session(int sid) const { return m_sessions->sessionById(sid); }
     void idle() { for (Session *s : m_sessions->sessions()) s->setPresenceProbeForTest(Foreground::Shell, false); }
+    /// Was die Rückfrage je Sitzung über das Laufende weiß, für eine rote Zeile.
+    QString works() const { return js(QStringLiteral("closeAskDialog.now.rows.map(r => r.work).join()")).toString(); }
     bool asking() const { return m_ask->property("visible").toBool(); }
     bool quitting() const { return m_quit->property("visible").toBool(); }
     bool opened() const { return QTest::qWaitFor([&] { return m_ask->property("opened").toBool(); }); }
@@ -632,9 +634,35 @@ private slots:
         // Ohne Zutun zieht er ebenso nach.
         js(QStringLiteral("splitPane(Qt.Vertical, false)"));
         QTRY_COMPARE(listed().size(), 4);
+        const QString before = works();
         agree();
-        QTRY_COMPARE(m_sessions->count(), 1);
+        QTRY_VERIFY2(m_sessions->count() == 1, qPrintable(QStringLiteral("%1 Sitzungen, Arbeit %2 -> %3; %4").arg(m_sessions->count()).arg(before, works(), state(Qt::Key_unknown))));
         QCOMPARE(m_windows->count(), 1);
+    }
+    // Gleich nach dem Start ist oft noch nicht feststellbar, was läuft. Das gilt schon als laufend: Zeigt sich dann, dass etwas
+    // läuft, ist nichts schlimmer geworden, und der Klick gilt (unter Last blieb das Fenster sonst offen). Aus „nichts läuft“ schon.
+    void unknownTurnsBusy_data()
+    {
+        QTest::addColumn<int>("before");
+        QTest::addColumn<bool>("closes");
+        QTest::newRow("nicht feststellbar") << int(Foreground::Unknown) << true;
+        QTest::newRow("am Prompt") << int(Foreground::Shell) << false;
+    }
+    void unknownTurnsBusy()
+    {
+        QFETCH(int, before);
+        QFETCH(bool, closes);
+        start(true, 0);
+        twoWindows();
+        const auto all = [&](Foreground f) { for (Session *s : m_sessions->sessions()) s->setPresenceProbeForTest(f, false); };
+        all(Foreground(before));
+        go(QStringLiteral("tile-x"));
+        QVERIFY(opened());
+        QVERIFY(dialogsSettled(m_ask));
+        all(Foreground::Other);
+        QMetaObject::invokeMethod(m_ask, "confirm");
+        QCOMPARE(m_sessions->count(), closes ? 1 : 3);
+        QCOMPARE(asking(), !closes);
     }
     // Ein Pane war gemeint und stand allein: Kommt eines dazu, schließt nur noch das gemeinte.
     void aPaneJoinsTheOnlyOne()

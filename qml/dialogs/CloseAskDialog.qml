@@ -48,13 +48,13 @@ AppDialog {
         cancelButton.forceActiveFocus(Qt.TabFocusReason)
     }
     // Muss der Mensch neu hinsehen? Titel und Programme wechseln laufend und zählen nicht, und dass etwas
-    // inzwischen fertig ist, macht das Schließen nicht schlimmer.
+    // inzwischen fertig ist, macht das Schließen nicht schlimmer. „unknown“ (gleich nach dem Start) zählt schon als laufend.
     function differs(n) {
         if (n.whole !== now.whole || n.last !== now.last || n.rows.length !== now.rows.length) return true
         return n.rows.some(r => {
             const o = now.rows.find(x => x.sid === r.sid)
             const more = (key) => r[key].length > 0 && r[key] !== o[key]
-            return !o || (r.work === "busy" && o.work !== "busy") || more("agent") || more("taskId") || more("role")
+            return !o || (r.work === "busy" && o.work !== "busy" && o.work !== "unknown") || more("agent") || more("taskId") || more("role")
         })
     }
     // true: Was dasteht, gilt noch.
