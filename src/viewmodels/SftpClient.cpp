@@ -102,8 +102,7 @@ void SftpClient::connectTo(const QString &host, int port, const QString &user,
     // Sicherheitsnetz gegen hängende Verbindungen.
     QTimer::singleShot(25000, this, [this, attempt]() {
         if (attempt == m_attempt && !m_connected && m_pty.isRunning()) {
-            close();
-            emit error(tr("Zeitüberschreitung beim Verbindungsaufbau."));
+            fail(tr("Zeitüberschreitung beim Verbindungsaufbau."));
         }
     });
 }
@@ -163,7 +162,7 @@ void SftpClient::onLoginQuestion() {
         fail(tr("Der Rechner fragt nach einem Passwort. Im Profil steht keins, oder der Vault ist gesperrt."));
         return;
     }
-    if (m_hostKeys.changed) { setKeyAlarm(true); fail(changedKeyText()); return; }
+    if (m_hostKeys.changed) { fail(changedKeyText()); return; }
     if (m_hostKeys.unknown) { fail(unknownKeyText()); return; }
     if (m_targetState == TargetState::Known && !m_target.proxied && m_target.silentKeys) {
         fail(tr("Ihre ssh-Konfiguration nimmt neue Schlüssel an, ohne es zu melden. QTmux sendet das Passwort dann nicht. Melden Sie sich mit einem Schlüssel an."));
@@ -231,8 +230,11 @@ void SftpClient::dropPassword() {
 }
 
 void SftpClient::fail(const QString &message) {
+    // Hat sich der Hostschlüssel geändert, ist das der Satz, den der Mensch braucht, woran auch immer die Anmeldung hängt.
+    const bool alarm = m_cmd == Cmd::Connect && m_hostKeys.changed;
     close();
-    emit error(message);
+    if (alarm) setKeyAlarm(true);
+    emit error(alarm ? changedKeyText() : message);
 }
 
 void SftpClient::handlePrompt() {

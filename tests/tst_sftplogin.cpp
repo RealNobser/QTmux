@@ -130,6 +130,31 @@ private slots:
         QCOMPARE(alarm, (QList<bool>{true, false, true}));
         QCOMPARE(got(), QByteArray());
     }
+    // Sie geht jedem anderen Grund vor: Wer zuerst nur von der Passphrase liest, meldet sich danach ungewarnt an.
+    void theKeyAlarmComesFirst_data()
+    {
+        QTest::addColumn<QString>("question");
+        QTest::addColumn<QString>("password");
+        QTest::newRow("Passphrase") << ask(QStringLiteral("Enter passphrase for key '/k/id': ")) << "tresor";
+        QTest::newRow("kein Passwort im Profil") << ask(QStringLiteral("me@10.0.0.1's password: ")) << "";
+        QTest::newRow("andere Frage") << ask(QStringLiteral("(me@web) Verification code: ")) << "tresor";
+        QTest::newRow("anderer Schlüssel unbekannt") << QStringLiteral("printf 'Are you sure you want to continue connecting (yes/no/[fingerprint])? '; read a; echo \"<$a>\" >> '%1'\n").arg(m_dir.filePath(QStringLiteral("got"))) << "tresor";
+    }
+    void theKeyAlarmComesFirst()
+    {
+        QFETCH(QString, question);
+        QFETCH(QString, password);
+        script(QStringLiteral("ssh"), QStringLiteral("printf 'user me\\nhostname 10.0.0.1\\n'"));
+        script(QStringLiteral("sftp"), QStringLiteral("echo '@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @'\n") + question);
+        SftpClient c;
+        QStringList errors;
+        connect(&c, &SftpClient::error, this, [&](const QString &m) { errors << m; });
+        c.connectTo(QStringLiteral("web"), 22, QString(), QString(), password);
+        QTRY_COMPARE(errors.size(), 1);
+        QVERIFY2(errors.first().startsWith(QStringLiteral("Warnung: „web“")), qPrintable(errors.first()));
+        QVERIFY(c.keyAlarm());
+        QCOMPARE(got(), QByteArray());
+    }
     // Was der andere Rechner schreibt, steht in der Meldung als eine kurze Zeile ohne Steuerzeichen.
     void foreignText()
     {
