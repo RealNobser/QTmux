@@ -86,7 +86,7 @@ identisch, weil alles über `ITerminalBackend` läuft.
 | `src/core/{GitInfo,ProjectCommands,PromptQueue}.{h,cpp}` | Gui-freie Kerne (QTMUX-58/96/90): Branch aus `.git/HEAD` ohne git-Prozess · Scanner für `.claude/commands`, `.claude/skills`, `.gemini/commands`, `.junie/commands`, `.agents/skills` (+ `filterForAgent`) · FIFO-Warteschlange + `mayDispatchNext`. Alle drei sind angebunden (Kachel, Palette, Session/MCP) |
 | `src/core/{GitWorktrees,Hierarchy,ProjectProposal,HierarchyStore,RoleAccess,McpToolRoles,RoleAudit,RoleEnforce,RoleBrief,RoleSet,TaskBook,TaskBookStore,FamilyRules}.{h,cpp}` | Gui-frei, Rollen und Hierarchie (QTMUX-167…170): Familie/Projekt/Rolle, Projektvorschlag, Ablage je Profil, Rechte-Regel samt Protokollieren und Durchsetzen, Rollenbrief, Rollensatz, Auftragsbuch |
 | `src/core/SavedView*.{h,cpp}`, `src/viewmodels/SavedViews*`, `qml/dialogs/View*.qml` | Gespeicherte Sicht (QTMUX-210): Gui-freier Kern (Format mit Grenzen, Rechnung beim Wiederherstellen, Ablage je Profil, Aufbau, Pfade und Einstellungen einer fremden Sicht), Viewmodel und Dialoge; Mechanik in der Feature-Referenz |
-| `tests/` | **169** ctest-Tests auf macOS (1.14.0, 2026-12-27). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
+| `tests/` | **176** ctest-Tests auf macOS (1.14.1, 2026-12-31). Die vollständige Liste der Test-Binaries und die Sonderfälle (`I18n.*`, `test_doc_duplicates`, `test_check_updater_sync`, `test_i18n`) stehen in [tests/CLAUDE.md](tests/CLAUDE.md). Zahl per `ctest -N` gegenprüfen, nicht schätzen |
 
 ## Build & Test (macOS)
 
@@ -388,15 +388,15 @@ Standardweg für visuelle Abnahmen. ⚠️ Er setzt `QTMUX_NO_GPU=1` und fotogra
 **QPainter-Fallback**: Fehler im Glyph-Atlas (QTMUX-97) sind darauf **prinzipiell unsichtbar**.
 Plattform-Eigenheiten und die teuer erkauften Fallen dazu stehen in den E2E-Fallen, nicht hier.
 
-## Arbeitsstand & Wiedereinstieg (2026-12-25)
+## Arbeitsstand & Wiedereinstieg (2026-12-31)
 
 > Die EINE Stelle für den aktuellen Stand (Pflegeregeln 2–4 oben). Verlauf steht in
 > Git/Jira/Confluence; Feature-Mechanik in der Feature-Referenz; Abnahme-Rezepte in
 > [docs/owner-abnahmen.md](docs/owner-abnahmen.md).
 
-**Ausgeliefert: v1.14.0** (2026-12-27: Sicht speichern und mitnehmen, Rückfrage vor dem Schließen; QTMUX-210, 221, 245, 246),
-davor v1.13.0 (Rollen, Projekte, Auftragsbuch, Handbuch), v1.12.1 (Grenzen des Terminal-Kerns) und v1.12.0 (exakte
-Wiederherstellung, QTMUX-166).
+**Ausgeliefert: v1.14.1** (2026-12-31, Korrekturen: Anmeldung bei SSH und SFTP, Einstellungen; QTMUX-252, 253, 254 Teil 1, 259),
+davor v1.14.0 (Sicht speichern und mitnehmen, Rückfrage vor dem Schließen; QTMUX-210, 221, 245, 246), v1.13.0 (Rollen,
+Projekte, Auftragsbuch, Handbuch), v1.12.1 (Grenzen des Terminal-Kerns) und v1.12.0 (exakte Wiederherstellung, QTMUX-166).
 Artefakte mit Größen und SHA256, CI-Läufe, Abnahme am Live-Manifest und die Release-Kette bis
 v1.9.0 stehen in [docs/HISTORY.md](docs/HISTORY.md). Den Stand nicht von hier ablesen, sondern
 messen (die Windows-Session pusht ebenfalls):
@@ -413,7 +413,7 @@ ctest --test-dir <build> -N | tail -1                 # Testzahl
 Jira: die höchste Nummer in **beiden** Systemen live holen (Abschnitt „Jira-Statuskonvention“
 unten); der zuletzt aufgeschriebene Zählstand steht in docs/HISTORY.md.
 
-**Teststände (1.14.0, am Release-Commit `66e8823` gemessen):** macOS **169**, CI-Linux **161**, CI-Windows **162** in sechs
+**Teststände (1.14.1, am Release-Commit `9537682` gemessen):** macOS **176**, CI-Linux **168**, CI-Windows **169** in sechs
 Teilen und dazu **3** im Schritt „Terminals schließen“ (ohne `test_pty`); welche fehlen: [tests/CLAUDE.md](tests/CLAUDE.md). Der
 Verlauf der Zahlen und der Grün-Messungen steht in [docs/HISTORY.md](docs/HISTORY.md),
 Fallzahlen einzelner Programme ebenso. Je Plattform: macOS
@@ -444,11 +444,12 @@ Meta-Coordinator der Familie (`send_message`, `MELDUNG QTMUX [FERTIG|FRAGE|ABBRU
 Umsetzung machen Worker über das Auftragsbuch; danach prüfen Tester und Reviewer. Sitzungsnummern
 nie notieren, sondern mit `list_team` lesen.
 
-**Nächster Punkt: die kleinen Reste nach 1.14.0 (QTMUX-222 mit 219, 227, 229 bis 235, 240 bis 244 und 247).** Umfang je
+**Nächster Punkt: 1.14.2, zuerst QTMUX-192** (Server und Oberfläche stehen unter hoher Rechnerlast: erst die Ursache messen,
+dann beheben). Danach QTMUX-222, 254 Teil 2 (Verzeichnis einer SSH-Sitzung über den Neustart merken), 249, 255 und 257.
+Für 1.15.0 vorgesehen: QTMUX-256. Weiter offen: QTMUX-219, 227, 229 bis 235, 240 bis 244, 247, 248, 250, 251 und 258. Umfang je
 Ticket in Jira; die Reihenfolge gibt der Meta-Coordinator vor. Ein Worker zur Zeit, eigener Worktree. Dazu ohne
-Ticket: `ci.yml` nennt bei den Grenzen der Windows-Teile eine alte Summe; der Riegel für Testprogramme in
-`tests/CMakeLists.txt` sieht eingerückte Programme nicht.
-- Einstieg: `list_tasks`, dann das Ticket, dann der Plan zu 1.14.0 (Ort in `CLAUDE.local.md`, dort alle Beobachtungen).
+Ticket: der Riegel für Testprogramme in `tests/CMakeLists.txt` sieht eingerückte Programme nicht.
+- Einstieg: `list_tasks`, dann das Ticket.
 - 🔑 Kennungen im Auftragsbuch zählen je Knoten: Familien- und Projektauftrag heißen beide „A-1“;
   darum `node` mitgeben.
 - ⚠️ **Ein neuer Schlüssel in einem QML-`Settings`-Block kostete bis 1.13.0 alle folgenden ihren Wert** (Umstieg auf
