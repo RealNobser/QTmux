@@ -34,7 +34,7 @@ it; without projects, QTmux behaves as described in the other chapters. Everythi
 
 ## Which version does this cover?
 
-This manual describes version 1.14.0. New in it are **saved views** (“Save view …”, “Views …”) and the question before
+This manual describes version 1.14.1. New since 1.14.0 are **saved views** (“Save view …”, “Views …”) and the question before
 closing. Versions before 1.13.0 also do not have **roles and hierarchy**, so they lack the menu items “Overview”, “Create project …”, “Create family …”,
 “Create role set …” and “Role and membership …”, the settings pages “Role set” and “Role permissions”,
 and the “Project detected” hint.
