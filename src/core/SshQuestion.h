@@ -28,7 +28,7 @@ Other openOther(const QByteArray &tail);
 /// Was ssh über die Hostschlüssel gemeldet hat (braucht mindestens `LogLevel=INFO`).
 struct HostKeys {
     bool unknown = false;   // war vor der Verbindung nicht bekannt, gleich ob ssh ihn angenommen hat
-    bool asked = false;     // ssh hat vorher gefragt, er wurde also in dieser Sitzung bestätigt
+    bool asked = false;     // da stand eine Frage danach; als bestätigt gilt er nur, wenn ssh laut Konfiguration fragt (Target::asks)
     bool changed = false;   // anderer Schlüssel als der gespeicherte
     QString host;           // wessen Schlüssel, wie ssh den Rechner nennt; leer, wenn noch nicht gemeldet
 };
@@ -38,6 +38,8 @@ HostKeys hostKeys(const QByteArray &output);
 struct Target {
     QString user, hostName, keyAlias;
     bool proxied = false;   // Sprungrechner oder ProxyCommand
+    bool asks = false;      // ssh fragt den Menschen, bevor es einen neuen Hostschlüssel annimmt
+    bool chatty = false;    // zwischen den Meldungen von ssh kann schon vor der Anmeldung Text des anderen Rechners stehen
     bool silentKeys = true;   // nimmt womöglich ungeprüfte Hostschlüssel an, ohne es zu melden; auch, wenn die Angaben unklar sind
 };
 std::optional<Target> parseConfig(const QByteArray &sshG);
@@ -46,6 +48,7 @@ std::optional<Target> parseConfig(const QByteArray &sshG);
 void resolve(QObject *owner, const QStringList &arguments, std::function<void(std::optional<Target>)> done);
 
 /// Kommt die Frage sicher vom Ziel? Über einen Sprungrechner oder ein ProxyCommand nie: Der Text allein belegt nicht, wer fragt.
+/// Ebenso, wenn sich die Meldungen von ssh nicht von fremdem Text trennen lassen (`chatty`).
 bool meansTarget(const Password &question, const Target &target);
 
 }  // namespace qtmux::sshquestion

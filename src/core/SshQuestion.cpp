@@ -95,8 +95,11 @@ std::optional<Target> parseConfig(const QByteArray &sshG)
         else if (key == "hostkeyalias") t.keyAlias = value;
         // Beide fehlen in der Ausgabe, wenn nichts dazwischen steht.
         else if (key == "proxyjump" || key == "proxycommand") t.proxied |= value != u"none";
-        else if (key == "stricthostkeychecking") { asks = oneOf({u"ask", u"true", u"yes"}); accepts = oneOf({u"accept-new", u"false", u"no", u"off"}); }
-        else if (key == "loglevel") { reports = oneOf({u"INFO", u"VERBOSE", u"DEBUG", u"DEBUG1", u"DEBUG2", u"DEBUG3"}); quiet = oneOf({u"QUIET", u"SILENT", u"FATAL", u"ERROR"}); }
+        else if (key == "stricthostkeychecking") { asks = oneOf({u"ask", u"true", u"yes"}); t.asks = asks; accepts = oneOf({u"accept-new", u"false", u"no", u"off"}); }
+        // Was ssh auf diesen Stufen druckt, enthält Text des anderen Rechners, auch vor der Entscheidung über den Schlüssel (gemessen, 10.6p1; bei
+        // VERBOSE und darunter nicht). LogVerbose schaltet dasselbe für einzelne Stellen ein, gleich auf welcher Stufe.
+        else if (key == "logverbose") t.chatty |= value != u"none";
+        else if (key == "loglevel") { t.chatty |= value.startsWith(u"DEBUG"); reports = oneOf({u"INFO", u"VERBOSE", u"DEBUG", u"DEBUG1", u"DEBUG2", u"DEBUG3"}); quiet = oneOf({u"QUIET", u"SILENT", u"FATAL", u"ERROR"}); }
         else if (key == "verifyhostkeydns") notFromDns = oneOf({u"false", u"no", u"ask"});
         else if (key == "nohostauthenticationforlocalhost") checksLocalhost = oneOf({u"no", u"false"});
     }
@@ -124,7 +127,7 @@ void resolve(QObject *owner, const QStringList &arguments, std::function<void(st
 
 bool meansTarget(const Password &q, const Target &t)
 {
-    if (t.proxied) return false;
+    if (t.proxied || t.chatty) return false;
     return q.host.isEmpty() || (q.user == t.user && q.host.compare(t.keyAlias.isEmpty() ? t.hostName : t.keyAlias, Qt::CaseInsensitive) == 0);
 }
 

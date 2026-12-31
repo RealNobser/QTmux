@@ -3041,13 +3041,13 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   dem Profil meint. Wen ssh meint, sagt `ssh -G` (Benutzer, `HostName`, `HostKeyAlias`); gefragt wird es erst, wenn eine Passwortfrage offen
   steht, höchstens fünf Sekunden lang. Mit dem Rohbetrieb verschwindet das Passwort aus der Sitzung, gesendet oder nicht, ebenso, sobald jemand in die
   verdeckte Frage tippt. Im Zweifel antwortet der Mensch: immer bei Sprungrechner oder `ProxyCommand` (der Text der Frage belegt nicht, wer
-  fragt; Hinweis am Pane über `passwordByHand`), bei `ssh -G` ohne Ergebnis, bei einem Hostschlüssel, den die Konfiguration ohne Rückfrage neu angenommen hat (ob ein Mensch oder ein Agent „yes“ geschickt hat, unterscheidet QTmux nicht), bei einer
+  fragt; Hinweis am Pane über `passwordByHand`), bei `ssh -G` ohne Ergebnis, bei einem Hostschlüssel, den die Konfiguration ohne Rückfrage neu angenommen hat (als bestätigt gilt er nur, wenn ssh laut Konfiguration fragt, `Target::asks`, nie allein wegen des Textes einer Frage; ob ein Mensch oder ein Agent „yes“ geschickt hat, unterscheidet QTmux nicht), bei einer
   Konfiguration, die so etwas verschweigen könnte (`Target::silentKeys` aus `StrictHostKeyChecking`, `LogLevel`, `VerifyHostKeyDNS` und
-  `NoHostAuthenticationForLocalhost`; als sicher zählen nur bekannte Werte, ein fehlender oder neuer Wert nicht, denn `ssh -G` nennt dasselbe je nach Version anders), und bei Fragen mit anderem Wortlaut (`LDAP Password:`). ⚠️ `ssh -G` führt `Match exec` aus der
+  `NoHostAuthenticationForLocalhost`; als sicher zählen nur bekannte Werte, ein fehlender oder neuer Wert nicht, denn `ssh -G` nennt dasselbe je nach Version anders), bei `LogLevel DEBUG` bis `DEBUG3` und gesetztem `LogVerbose`, auch wenn der Schlüssel bekannt ist (`Target::chatty`: zwischen den Meldungen von ssh kann Text des anderen Rechners stehen; bei `VERBOSE` und darunter nicht, gemessen mit OpenSSH 10.6p1), und bei Fragen mit anderem Wortlaut (`LDAP Password:`). ⚠️ `ssh -G` führt `Match exec` aus der
   Konfiguration ein weiteres Mal aus. **Windows** (Betrieb nicht lesbar): Dort trägt QTmux das
   Passwort nicht ein, der Mensch tippt es (Hinweis am Pane und im Profil). Der Hinweis am Pane erscheint nur, wenn die Frage
   einen Rechner nennt; ein bloßes `Password:` kann auch von einem Programm auf dem Server stammen. **SFTP** (`SftpClient::onLoginQuestion`) folgt denselben Regeln; dort kann niemand tippen, darum
-  endet jeder andere Fall mit einem Satz im Dialog, eine unbekannte Frage nach einer Sekunde. Unbekannte
+  endet jeder andere Fall mit einem Satz im Dialog, eine unbekannte Frage nach einer Sekunde. Steht im Ziel hinter dem ersten Zeichen ein Doppelpunkt (`rechner:pfad`) oder eine eckige Klammer (`[::1]`), meinen `sftp` und `ssh -G` nicht sicher denselben Rechner, dann geht das Passwort nicht hinaus. Unbekannte
   Hostschlüssel nimmt der SFTP-Browser nicht selbst an: Es gilt die Konfiguration des Menschen, mit derselben `known_hosts` wie in der SSH-Sitzung. Das
   Passwort geht nur an einen Schlüssel, der vor der Verbindung bekannt war, auch bei `StrictHostKeyChecking no` oder `accept-new` (`hostKeys`,
   gelesen aus den Meldungen von ssh, darum `LogLevel=INFO`). Der Satz steht umbrochen in einem Kasten über den Knöpfen (`sftpNote`), die

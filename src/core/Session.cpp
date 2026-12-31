@@ -1050,6 +1050,7 @@ void Session::scanForPasswordPrompt(const QByteArray &data) {
     const auto keys = sshquestion::hostKeys(m_promptScan);
     m_keyAsked |= keys.asked;
     m_keyNew |= keys.unknown && !m_keyAsked;
+    m_keyUnknown |= keys.unknown;
     if (m_promptScan.size() > 512) m_promptScan = m_promptScan.right(512);
     const auto question = sshquestion::openQuestion(m_promptScan);
     if (!question) return;
@@ -1066,10 +1067,12 @@ void Session::scanForPasswordPrompt(const QByteArray &data) {
         // Wer das Ziel ist und ob ein Sprungrechner davorsteht, weiß nur die Konfiguration von ssh.
         if (m_targetState == TargetState::NotAsked) askSshForTarget();
         if (m_targetState == TargetState::Asking) return;
-        const bool silent = m_targetState == TargetState::Known && m_target.silentKeys;
-        if (m_keyNew || silent || m_targetState != TargetState::Known || !sshquestion::meansTarget(*question, m_target)) {
+        const bool known = m_targetState == TargetState::Known, silent = known && m_target.silentKeys;
+        // Bestätigt hat der Mensch nur, wenn ssh laut Konfiguration fragt. Der Text einer Frage allein belegt das nicht.
+        const bool newKey = m_keyNew || (known && !m_target.asks && m_keyUnknown);
+        if (newKey || silent || !known || !sshquestion::meansTarget(*question, m_target)) {
             dropSshPassword();
-            setPasswordByHand(m_targetState == TargetState::Known && m_target.proxied ? ByHand::ViaAnother : m_keyNew ? ByHand::NewKey : silent ? ByHand::SilentKeys : ByHand::Unsure);
+            setPasswordByHand(known && m_target.proxied ? ByHand::ViaAnother : newKey ? ByHand::NewKey : silent ? ByHand::SilentKeys : ByHand::Unsure);
             return;
         }
     }

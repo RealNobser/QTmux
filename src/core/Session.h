@@ -669,7 +669,7 @@ private:
     enum class TargetState { NotAsked, Asking, Known, Unknown };
     TargetState m_targetState = TargetState::NotAsked;
     sshquestion::Target m_target;
-    bool m_keyAsked = false, m_keyNew = false;   // Hostschlüssel: vom Menschen bestätigt · ohne ihn neu angenommen
+    bool m_keyAsked = false, m_keyNew = false, m_keyUnknown = false;   // Hostschlüssel: nach einer Frage · ohne Frage davor neu angenommen · überhaupt neu
     QByteArray m_promptScan;            // gleitender Output-Puffer für die Prompt-Erkennung
     bool m_titleFromAgent = false;
     QString m_titleBeforeAgent;         // Titel, den die Shell vor dem Agenten trug

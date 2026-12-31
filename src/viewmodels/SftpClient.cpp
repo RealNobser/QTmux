@@ -63,7 +63,10 @@ void SftpClient::connectTo(const QString &host, int port, const QString &user,
     if (m_passwordPending) m_password = password;
     m_passwordSent = false;
     m_closing = false;
-    m_targetState = TargetState::NotAsked;
+    const QString target = user.isEmpty() ? host : user + QLatin1Char('@') + host;
+    // sftp trennt am ersten Doppelpunkt Rechner und Pfad (nicht, wenn er vorn steht) und nimmt eckige Klammern ab, `ssh -G` tut beides nicht:
+    // Dann spräche die Antwort über einen anderen Rechner, und das Passwort geht nicht von selbst hinaus.
+    m_targetState = target.indexOf(QLatin1Char(':')) > 0 || target.contains(QLatin1Char('[')) ? TargetState::Unknown : TargetState::NotAsked;
     m_hostKeys = {};
     const int attempt = ++m_attempt;
     SshBackend ssh;
@@ -89,7 +92,7 @@ void SftpClient::connectTo(const QString &host, int port, const QString &user,
     // meldet, braucht QTmux in jedem Fall: Das Passwort geht nur an einen Schlüssel, der schon vorher bekannt war.
     args << QStringLiteral("-o") << QStringLiteral("LogLevel=INFO");
     // `--`: Ein Rechnername wird nie als Option gelesen (wie in SshBackend::targetArguments).
-    args << QStringLiteral("--") << (user.isEmpty() ? host : user + QLatin1Char('@') + host);
+    args << QStringLiteral("--") << target;
 
     m_cmd = Cmd::Connect;
     m_buf.clear();

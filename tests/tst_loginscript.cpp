@@ -108,8 +108,23 @@ private slots:
             const auto via = parseConfig(QByteArray("user me\nhostname 10.0.0.1\n") + way + '\n');
             QVERIFY2(via && !meansTarget({"me", "10.0.0.1"}, *via) && !meansTarget({}, *via), way);
         }
+        // Zwischen den Meldungen von ssh kann fremder Text stehen: Auch dann belegt der Text der Frage nichts.
+        for (const char *mixed : {"loglevel DEBUG", "loglevel DEBUG1", "loglevel DEBUG2", "loglevel DEBUG3", "logverbose kex.c:*:*", "logverbose", "loglevel INFO\nlogverbose *:*:*", "logverbose *:*:*\nloglevel INFO"}) {
+            const auto t = parseConfig(QByteArray("user me\nhostname 10.0.0.1\n") + mixed + '\n');
+            QVERIFY2(t && !meansTarget({"me", "10.0.0.1"}, *t) && !meansTarget({}, *t), mixed);
+        }
+        for (const char *own : {"loglevel VERBOSE", "loglevel INFO", "loglevel ERROR", "logverbose none"}) {
+            const auto t = parseConfig(QByteArray("user me\nhostname 10.0.0.1\n") + own + '\n');
+            QVERIFY2(t && meansTarget({"me", "10.0.0.1"}, *t), own);
+        }
+        for (const auto &[strict, asks] : {std::pair{"ask", true}, {"true", true}, {"yes", true}, {"accept-new", false}, {"no", false}, {"off", false}, {"false", false}, {"neues", false}, {"", false}}) {
+            const auto t = parseConfig(QByteArray("user me\nhostname 10.0.0.1\nstricthostkeychecking ") + strict + '\n');
+            QVERIFY2(t && t->asks == asks, strict);
+        }
+        QVERIFY(!direct->asks);   // nicht genannt
     }
-    // Nur was ssh bekanntermaßen meldet oder fragt, zählt als gemeldet. Ein unbekannter oder fehlender Wert heißt: kein Passwort.
+    // Nur was ssh bekanntermaßen meldet oder fragt, zählt als gemeldet. Ein unbekannter oder fehlender Wert heißt: kein Passwort. Gemeldet heißt
+    // noch nicht sicher: Auf den DEBUG-Stufen geht es trotzdem nicht hinaus (whoIsMeant).
     void whatIsReported_data()
     {
         QTest::addColumn<QByteArray>("lines");   // zusätzlich zu Benutzer und Rechner
@@ -179,6 +194,15 @@ private slots:
         QTest::newRow("neuer Schlüssel, ohne Frage angenommen") << me << added + target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 4;
         QTest::newRow("neuer Schlüssel, Banner klingt wie die Frage") << me << added + asks + target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 4;
         QTest::newRow("neuer Schlüssel, mit yes bestätigt") << me << asks + QStringLiteral("printf 'Continue (yes/no)? '; sleep 0.2; echo; ") + added + target + kShell << QStringList{} << QStringList{"tresor"} << 0;
+        // Text, der wie die Frage aussieht, kann vom anderen Rechner sein. Wo ssh laut Konfiguration nicht fragt, hat niemand etwas bestätigt.
+        for (const char *strict : {"accept-new", "no", "off", "false"})
+            QTest::newRow(qPrintable(QStringLiteral("neuer Schlüssel, davor Text wie die Frage: %1").arg(QLatin1String(strict)))) << web(strict) << asks + added + target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 4;
+        QTest::newRow("neuer Schlüssel, davor Text wie die Frage, DEBUG") << web("accept-new", "DEBUG1") << asks + added + target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 4;
+        QTest::newRow("neuer Schlüssel nicht speicherbar, davor Text wie die Frage") << web("accept-new") << asks + "echo 'Failed to add the host to the list of known hosts (/k).'; " + target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 4;
+        // Fremder Text zwischen den Meldungen: auch bei bekanntem Schlüssel und auch, wenn ssh fragt, antwortet der Mensch.
+        QTest::newRow("bekannt, DEBUG") << web("accept-new", "DEBUG1") << target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 3;
+        QTest::newRow("fragt, DEBUG") << web("ask", "DEBUG") << asks + added + target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 3;
+        QTest::newRow("LogVerbose") << me + QStringLiteral("logverbose kex.c:*:*\\n") << target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 3;
         QTest::newRow("neue Schlüssel würden verschwiegen") << web("accept-new", "ERROR") << target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 5;
         QTest::newRow("verschwiegen, anderes Wort dafür") << web("accept-new", "SILENT") << target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 5;
         QTest::newRow("localhost ungeprüft") << web("ask", "INFO", "false", "yes") << target + kShell << QStringList{"selbst"} << QStringList{"selbst"} << 5;

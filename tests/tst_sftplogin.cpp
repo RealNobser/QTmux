@@ -83,6 +83,7 @@ private slots:
         QTest::newRow("Prompt im Banner") << me << QStringLiteral("echo 'sftp> '; echo 'sftp> x'; sleep 0.3\n") + target << once << QString();
         QTest::newRow("Passphrase") << me << ask(QStringLiteral("Enter passphrase for key '/k/id': ")) << QByteArray() << "ssh-agent";
         QTest::newRow("anderer Rechner") << me << ask(QStringLiteral("me@10.0.0.2's password: ")) << QByteArray() << "nicht gesendet";
+        QTest::newRow("fremder Text zwischen den Meldungen") << me + QStringLiteral("logverbose kex.c:*:*\\n") << target << QByteArray() << "nicht gesendet";
         QTest::newRow("Konfiguration nicht lesbar") << QString() << target << QByteArray() << "nicht gesendet";
     }
     void theLogin()
@@ -259,6 +260,23 @@ private slots:
             const QByteArrayList args = got().trimmed().split('\n');
             QVERIFY2(args.size() > 2 && args.indexOf("--") == args.size() - 2, got().constData());
             QCOMPARE(args.last(), QByteArray(target));
+        }
+    }
+    // sftp liest „rechner:pfad“ und nimmt Klammern ab, `ssh -G` nicht. Meinen beide nicht sicher dasselbe, geht das Passwort nicht hinaus.
+    void aColonInTheName()
+    {
+        script(QStringLiteral("ssh"), QStringLiteral("printf 'user me\\nhostname 10.0.0.1\\nstricthostkeychecking ask\\nloglevel INFO\\nverifyhostkeydns false\\nnohostauthenticationforlocalhost no\\n'"));
+        script(QStringLiteral("sftp"), ask(QStringLiteral("me@10.0.0.1's password: ")) + browser());
+        for (const auto &[host, user, sent] : {std::tuple{"web:pfad", "", false}, {"web:pfad", "me", false}, {"[::1]", "", false}, {"[web]", "", false}, {"[web]", "me", false}, {"fe80::1", "", false}, {"::1", "me", false}, {"sftp://web", "", false}, {"::1", "", true}, {"web", "me", true}}) {
+            QFile::remove(m_dir.filePath(QStringLiteral("got")));
+            SftpClient c;
+            QStringList errors;
+            connect(&c, &SftpClient::error, this, [&](const QString &m) { errors << m; });
+            c.connectTo(QString::fromLatin1(host), 22, QString::fromLatin1(user), QString(), QStringLiteral("tresor"));
+            QTRY_VERIFY2(c.isConnected() || !errors.isEmpty(), host);
+            QTest::qWait(300);
+            QVERIFY2(errors.isEmpty() == sent && got().startsWith("<tresor>") == sent, host);
+            QVERIFY2(sent || errors.first().contains(QStringLiteral("nicht gesendet")), host);
         }
     }
     // Ein neuer Versuch, während der alte noch nach dem Ziel fragt: Die Antwort für den alten zählt nicht. Käme sie an, wäre der
