@@ -1049,8 +1049,8 @@ ame</translation>
     </message>
     <message>
         <location filename="../qml/prefs/CatRechte.qml" line="37"/>
-        <source>Aus: Jeder Aufruf geht durch. QTmux schreibt nur mit, was abgelehnt worden wäre.</source>
-        <translation>Aus: Jeder Aufruf geht durch. QTmux schreibt nur mit, was abgelehnt worden wäre.</translation>
+        <source>Aus: QTmux lehnt nichts wegen einer Rolle ab. Es schreibt mit, was abgelehnt worden wäre.</source>
+        <translation>Aus: QTmux lehnt nichts wegen einer Rolle ab. Es schreibt mit, was abgelehnt worden wäre.</translation>
     </message>
     <message>
         <location filename="../qml/prefs/CatRechte.qml" line="51"/>
@@ -1085,18 +1085,18 @@ ame</translation>
     </message>
     <message>
         <location filename="../qml/prefs/CatRechte.qml" line="113"/>
-        <source>Familien, Projekte und Rollen sind nicht geladen. Agenten dürfen so lange nur lesen, mitgeschrieben wird nichts.</source>
-        <translation>Familien, Projekte und Rollen sind nicht geladen. Agenten dürfen so lange nur lesen, mitgeschrieben wird nichts.</translation>
+        <source>Familien, Projekte und Rollen sind nicht geladen. Agenten dürfen so lange höchstens lesen. Was deshalb abgelehnt wird, schreibt QTmux nicht mit.</source>
+        <translation>Familien, Projekte und Rollen sind nicht geladen. Agenten dürfen so lange höchstens lesen. Was deshalb abgelehnt wird, schreibt QTmux nicht mit.</translation>
     </message>
     <message>
         <location filename="../qml/prefs/CatRechte.qml" line="114"/>
-        <source>Familien, Projekte und Rollen sind nicht geladen. So lange wird nichts abgelehnt und nichts mitgeschrieben.</source>
-        <translation>Familien, Projekte und Rollen sind nicht geladen. So lange wird nichts abgelehnt und nichts mitgeschrieben.</translation>
+        <source>Familien, Projekte und Rollen sind nicht geladen. So lange wird nichts wegen einer Rolle abgelehnt und dazu nichts mitgeschrieben.</source>
+        <translation>Familien, Projekte und Rollen sind nicht geladen. So lange wird nichts wegen einer Rolle abgelehnt und dazu nichts mitgeschrieben.</translation>
     </message>
     <message>
         <location filename="../qml/prefs/CatRechte.qml" line="115"/>
-        <source>Es gibt noch kein Projekt mit Rollen. Ohne sie wird nichts abgelehnt und nichts mitgeschrieben.</source>
-        <translation>Es gibt noch kein Projekt mit Rollen. Ohne sie wird nichts abgelehnt und nichts mitgeschrieben.</translation>
+        <source>Es gibt noch kein Projekt mit Rollen. Ohne sie wird nichts wegen einer Rolle abgelehnt und nichts mitgeschrieben.</source>
+        <translation>Es gibt noch kein Projekt mit Rollen. Ohne sie wird nichts wegen einer Rolle abgelehnt und nichts mitgeschrieben.</translation>
     </message>
     <message>
         <location filename="../qml/prefs/CatRechte.qml" line="118"/>

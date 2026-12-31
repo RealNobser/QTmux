@@ -366,7 +366,7 @@ beschädigt oder aus einer neueren Fassung, steht über dem Terminal ein roter H
 können. Werden Rechte durchgesetzt, dürfen Agenten so lange über MCP nur lesen, denn QTmux weiß nicht, wer was darf. Sie
 können einander dann auch keine Nachrichten schicken und keine Aufträge melden. Beim Lesen gelten so lange keine
 Sichtgrenzen: Ein Agent kann auch Bildschirme lesen, die ihm seine Rolle sonst verbirgt. Sie selbst bedienen alles wie gewohnt. Fehlt die Datei ganz, beginnt QTmux ohne Aufbau, und
-nichts wird abgelehnt.
+nichts wird wegen einer Rolle abgelehnt.
 
 **Was die Rechte nicht leisten.** Sie wirken allein an der MCP-Schnittstelle von QTmux. Was ein Agent in seinem eigenen
 Terminal tut, prüfen sie nicht: QTmux verhindert zum Beispiel kein `git push`. Auch die Dateien, in denen QTmux

@@ -997,7 +997,7 @@ if(APPLE AND Python3_Interpreter_FOUND)
     add_test(NAME test_check_pcbusb
         COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_SOURCE_DIR}/tools/pcbusb/check_pcbusb.py" --selftest)
     set_tests_properties(test_check_pcbusb PROPERTIES
-        PASS_REGULAR_EXPRESSION "PCBUSB SELFTEST OK: 10/10 cases"
+        PASS_REGULAR_EXPRESSION "PCBUSB SELFTEST OK: 12/12 cases"
         FAIL_REGULAR_EXPRESSION "PCBUSB (ERROR|SELFTEST WRONG)" TIMEOUT 120)
     add_test(NAME test_check_rpaths
         COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_SOURCE_DIR}/tools/rpaths/check_rpaths.py" --selftest)

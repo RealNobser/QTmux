@@ -1341,7 +1341,8 @@ private slots:
         QCOMPARE(rig.backends.value(kT)->captured.contains("probe"), writes.isEmpty());
     }
 
-    /// Wer wartet, wird nie abgewiesen: mehrere zugleich, auch wenn die Suche nicht gleich fündig wird.
+    /// Zwanzig wartende Aufrufer zugleich: Jeder wird als Worker erkannt und bedient, auch wenn die ersten
+    /// beiden Suchen je Aufrufer nichts finden.
     void waitingCallersAreServed_data()
     {
         QTest::addColumn<int>("missesPerCaller");
@@ -1378,6 +1379,37 @@ private slots:
         QCOMPARE(asked.size(), kCallers);
         QCOMPARE(rig.untraceableEntries(QStringLiteral("send_message")), 0);
         QCOMPARE(rig.untraceableEntries(QStringLiteral("send_message"), "caller-not-identified"), 0);
+    }
+
+    /// „Außerhalb jeder Sitzung“ gilt erst nach einer zweiten, gleichen Lesung.
+    void outsideNeedsASecondEqualReading_data()
+    {
+        QTest::addColumn<bool>("first");
+        QTest::newRow("erster Fall") << true;
+        QTest::newRow("zweiter Fall") << false;
+    }
+    void outsideNeedsASecondEqualReading()
+    {
+        QFETCH(bool, first);
+        Rig rig;
+        rig.store.setUnknownCaller(roleenforce::UnknownCaller::Allow);
+        QVERIFY(rig.listen());
+        rig.useRealLookup();
+        qint64 found = QCoreApplication::applicationPid();
+        if (first) {
+            QProcess p;
+            p.start(QCoreApplication::applicationFilePath(), {QStringLiteral("-functions")});
+            QVERIFY(p.waitForStarted(5000));
+            found = p.processId();
+            QVERIFY(p.waitForFinished(20000));
+        }
+        int asked = 0;
+        rig.mcp.m_clientPidForTest = [&](quint16, quint16) { return first || asked++ % 2 == 0 ? found : qint64(-1); };
+        const QByteArray r = sendAndWait(quint16(rig.mcp.m_port),
+                                         legacyPacket(QStringLiteral("send_text"), {{"id", rig.ids.value(kT)}, {"text", "probe"}}, false), false);
+        QVERIFY2(r.contains("caller-not-identified"), r.constData());
+        QVERIFY(!rig.backends.value(kT)->captured.contains("probe"));
+        QCOMPARE(rig.untraceableEntries(QStringLiteral("send_text"), "caller-not-identified"), 1);
     }
 
     /// Auch mit geschlossener Senderichtung genügt es, wenn erst eine spätere Suche den Prozess findet.

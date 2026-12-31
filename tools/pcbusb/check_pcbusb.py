@@ -231,6 +231,17 @@ def selftest() -> int:
             p = app / "Contents/MacOS/qtmux"
             p.write_bytes(p.read_bytes().replace((version + "\0").encode("utf-16-le"), "9.7\0".encode("utf-16-le")))
 
+        def other_version(app):
+            other_url(app)   # Programm und Info-Datei nennen dieselbe Adresse, aber nicht die der Version
+            return {**info, "url": URL_BASE + "9.7"}
+
+        def append(p):
+            b = bytearray(p.read_bytes()) + b"mehr"
+            entry = 8 + 20 * (struct.unpack_from(">I", b, 4)[0] - 1)   # letzte Scheibe reicht bis ans Dateiende
+            offset = struct.unpack_from(">I", b, entry + 8)[0]
+            struct.pack_into(">I", b, entry + 12, len(b) - offset)
+            p.write_bytes(b)
+
         L, R = f"Contents/Frameworks/{name}", "Contents/Resources/"
         cases = [
             ("unverändert, neu signiert", lambda a: None, None),
@@ -239,10 +250,12 @@ def selftest() -> int:
             ("Copyright geändert", lambda a: (a / R / TEXTS["COPYRIGHT"]).write_text("anders\n"),
              "PCBUSB-COPYRIGHT.txt weicht"),
             ("Link im Programm auf andere Version", other_url, "Adressen im Programm"),
+            ("Info-Datei und Programm mit Link auf andere Version", other_version, "gehört nicht zur Version"),
             ("Bibliothek nennt andere Version",
              lambda a: (run("install_name_tool", "-id", "@rpath/libPCBUSB.9.7.dylib", a / L), sign(a / L)), "nennt sich"),
             ("Programmcode geändert", lambda a: flip(a / L), "Inhalt weicht vom Original ab"),
             ("Symbole entfernt", lambda a: strip(a / L), "Inhalt weicht vom Original ab"),
+            ("Daten hinter der Signatur", lambda a: append(a / L), "Daten hinter der Signatur"),
             ("Bibliothek fehlt", lambda a: (a / L).unlink(), "Bibliotheken im Paket"),
             ("zweite Bibliothek", lambda a: shutil.copy(a / L, a / "Contents/Frameworks/libPCBUSB.9.7.dylib"),
              "Bibliotheken im Paket"),
@@ -260,10 +273,10 @@ def selftest() -> int:
                 shutil.copy(src / t, app / R / dst)
             (app / "Contents/MacOS/qtmux").write_bytes(b"x\0" + (info["url"] + "\0").encode("utf-16-le"))
             before = [p.read_bytes() for p in sorted(app.rglob("*")) if p.is_file()]
-            damage(app)
+            changed = damage(app)
             if want and before == [p.read_bytes() for p in sorted(app.rglob("*")) if p.is_file()]:
                 raise ToolError(f"Selbsttest: „{title}“ hat nichts geändert")
-            found = check(app, info)
+            found = check(app, changed if isinstance(changed, dict) else info)
             good = not found if want is None else any(want in f for f in found)
             wrong += not good
             print(f"  {'ok   ' if good else 'WRONG'} {title}: {found or 'kein Befund'}")

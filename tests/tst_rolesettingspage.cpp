@@ -391,7 +391,7 @@ private slots:
         load(p, "CatRechte");
         if (QTest::currentTestFailed()) return;
         const auto text = [&] { return p.item("reportRange")->property("text").toString(); };
-        QVERIFY2(text().contains(QStringLiteral("nicht geladen")) && text().contains(QStringLiteral("nur lesen")), qPrintable(text()));
+        QVERIFY2(text().contains(QStringLiteral("nicht geladen")) && text().contains(QStringLiteral("höchstens lesen")), qPrintable(text()));
         // „Wie heute“ heißt dann nicht mehr, dass ein nicht erkanntes Programm alles darf.
         const auto unknown = [&] { return p.item("unknownRow")->property("description").toString(); };
         const QString all = QStringLiteral("darf weiter alles"), reads = QStringLiteral("liest so lange alles, ändert aber nichts");
@@ -399,7 +399,7 @@ private slots:
         QVERIFY(r.store->saveRights(qtmux::roleaudit::Mode::Enforce, qtmux::roleenforce::UnknownCaller::Deny));
         QTRY_VERIFY2(unknown().contains(QStringLiteral("wird immer abgelehnt")) && !unknown().contains(reads), qPrintable(unknown()));
         QVERIFY(r.store->saveRights(qtmux::roleaudit::Mode::Log, qtmux::roleenforce::UnknownCaller::Allow));
-        QTRY_VERIFY(text().contains(QStringLiteral("nichts abgelehnt")));
+        QTRY_VERIFY(text().contains(QStringLiteral("nichts wegen einer Rolle abgelehnt")));
         QTRY_VERIFY2(unknown().contains(all) && !unknown().contains(reads), qPrintable(unknown()));
     }
 

@@ -34,7 +34,7 @@ CatPage {
                 title: qsTr("Rechte durchsetzen")
                 description: !page.rights.switchable ? page.rights.unavailableText
                            : page.rights.enforcing ? qsTr("Ein: QTmux lehnt ab, was die Rolle einer Sitzung nicht erlaubt.")
-                                              : qsTr("Aus: Jeder Aufruf geht durch. QTmux schreibt nur mit, was abgelehnt worden wäre.")
+                                              : qsTr("Aus: QTmux lehnt nichts wegen einer Rolle ab. Es schreibt mit, was abgelehnt worden wäre.")
                 rowEnabled: page.rights.switchable || page.rights.enforcing   // ausschalten geht immer
                 AppSwitch {
                     objectName: "enforceSwitch"
@@ -110,9 +110,9 @@ CatPage {
                     const r = page.report
                     if (r.error.length > 0) return r.error
                     if (r.notLoaded === true)
-                        return page.rights.enforcing ? qsTr("Familien, Projekte und Rollen sind nicht geladen. Agenten dürfen so lange nur lesen, mitgeschrieben wird nichts.")
-                                                     : qsTr("Familien, Projekte und Rollen sind nicht geladen. So lange wird nichts abgelehnt und nichts mitgeschrieben.")
-                    if (!r.hasSetup) return qsTr("Es gibt noch kein Projekt mit Rollen. Ohne sie wird nichts abgelehnt und nichts mitgeschrieben.")
+                        return page.rights.enforcing ? qsTr("Familien, Projekte und Rollen sind nicht geladen. Agenten dürfen so lange höchstens lesen. Was deshalb abgelehnt wird, schreibt QTmux nicht mit.")
+                                                     : qsTr("Familien, Projekte und Rollen sind nicht geladen. So lange wird nichts wegen einer Rolle abgelehnt und dazu nichts mitgeschrieben.")
+                    if (!r.hasSetup) return qsTr("Es gibt noch kein Projekt mit Rollen. Ohne sie wird nichts wegen einer Rolle abgelehnt und nichts mitgeschrieben.")
                     // Leeres Protokoll: Es belegt nichts, auch nicht, dass nichts geschah.
                     if (isNaN(r.since))
                         return page.rights.enforcing ? qsTr("Das Protokoll ist noch leer. Mitgeschrieben wird ab jetzt, was abgelehnt wird.")

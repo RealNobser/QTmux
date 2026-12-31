@@ -28,7 +28,7 @@ class TestAboutPcbusb : public QObject {
     QTemporaryDir m_frameworks;   // steht für Contents/Frameworks
     QString library() const { return m_frameworks.filePath(QStringLiteral("libPCBUSB.0.13.dylib")); }
 
-    /// Ausgeschrieben, nicht aus App.pcbusbUrl, ebenso die Version in den Sätzen: Die Adresse ist die Zusage an den Rechteinhaber.
+    /// Ausgeschrieben, nicht aus App.pcbusbUrl, ebenso die Version in den Sätzen: So fällt eine falsche Adresse auf.
     const QString m_url = QStringLiteral("https://github.com/mac-can/PCBUSB-Library/releases/tag/v0.13");
 
     static QQuickItem *itemNamed(QQuickItem *root, const QString &name)

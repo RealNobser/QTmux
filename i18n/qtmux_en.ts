@@ -1043,8 +1043,8 @@
     </message>
     <message>
         <location filename="../qml/prefs/CatRechte.qml" line="37"/>
-        <source>Aus: Jeder Aufruf geht durch. QTmux schreibt nur mit, was abgelehnt worden wäre.</source>
-        <translation>Off: every call goes through. QTmux only records what would have been refused.</translation>
+        <source>Aus: QTmux lehnt nichts wegen einer Rolle ab. Es schreibt mit, was abgelehnt worden wäre.</source>
+        <translation>Off: QTmux refuses nothing because of a role. It records what would have been refused.</translation>
     </message>
     <message>
         <location filename="../qml/prefs/CatRechte.qml" line="51"/>
@@ -1079,18 +1079,18 @@
     </message>
     <message>
         <location filename="../qml/prefs/CatRechte.qml" line="113"/>
-        <source>Familien, Projekte und Rollen sind nicht geladen. Agenten dürfen so lange nur lesen, mitgeschrieben wird nichts.</source>
-        <translation>Families, projects and roles are not loaded. Until then, agents may only read, and nothing is recorded.</translation>
+        <source>Familien, Projekte und Rollen sind nicht geladen. Agenten dürfen so lange höchstens lesen. Was deshalb abgelehnt wird, schreibt QTmux nicht mit.</source>
+        <translation>Families, projects and roles are not loaded. Until then, agents may read at most. QTmux does not record what it refuses for that reason.</translation>
     </message>
     <message>
         <location filename="../qml/prefs/CatRechte.qml" line="114"/>
-        <source>Familien, Projekte und Rollen sind nicht geladen. So lange wird nichts abgelehnt und nichts mitgeschrieben.</source>
-        <translation>Families, projects and roles are not loaded. Until then, nothing is refused and nothing is recorded.</translation>
+        <source>Familien, Projekte und Rollen sind nicht geladen. So lange wird nichts wegen einer Rolle abgelehnt und dazu nichts mitgeschrieben.</source>
+        <translation>Families, projects and roles are not loaded. Until then, nothing is refused because of a role, and nothing is recorded about it.</translation>
     </message>
     <message>
         <location filename="../qml/prefs/CatRechte.qml" line="115"/>
-        <source>Es gibt noch kein Projekt mit Rollen. Ohne sie wird nichts abgelehnt und nichts mitgeschrieben.</source>
-        <translation>There is no project with roles yet. Without them nothing is refused and nothing is recorded.</translation>
+        <source>Es gibt noch kein Projekt mit Rollen. Ohne sie wird nichts wegen einer Rolle abgelehnt und nichts mitgeschrieben.</source>
+        <translation>There is no project with roles yet. Without them nothing is refused because of a role, and nothing is recorded.</translation>
     </message>
     <message>
         <location filename="../qml/prefs/CatRechte.qml" line="118"/>

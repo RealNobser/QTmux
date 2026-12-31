@@ -179,7 +179,7 @@ Wiederherstellung:
 Fundament für Rollen:
 
 - Die Sitzungsnummer ist ein Laufzeitzähler und nach dem Neustart neu.
-- MCP erkennt den Aufrufer über den Prozessbaum (`McpServer::sessionIdForClient`), ein
+- MCP erkennt den Aufrufer über den Prozessbaum (`McpServer::lookUpClient`), ein
   `sessionId`-Argument überstimmt das aber bei mehreren Werkzeugen. Eine Rechteprüfung je
   Aufrufer gibt es nicht. Die rote Markierung bedeutet „nutzt MCP“, nicht „koordiniert“.
 - Es gibt keinen Projektbegriff; `GitInfo::forDirectory` liefert die Repo-Wurzel nicht.
