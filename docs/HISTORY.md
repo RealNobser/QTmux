@@ -5,6 +5,46 @@
 > nachgeführt. Die Absätze sind wörtlich übernommen. Wo eine Zeile fehlt, steht sie als Lehre an
 > anderer Stelle; der Hinweis steht dann in Klammern dabei.
 
+## Release v1.14.1 (2026-12-31, Korrekturen)
+
+**Inhalt:** Anmeldung bei SSH und SFTP (QTMUX-254, Teil 1, und QTMUX-259): Ein Passwort aus dem Vault geht je Verbindung höchstens
+einmal, nur während der Anmeldung und nur an den Rechner aus dem Profil hinaus; Startzeilen gehen erst nach der Anmeldung hinaus; der
+SFTP-Browser nimmt neue Schlüssel nicht mehr von selbst an. Verbindungen, Geheimnisse und andere eigene Einträge gehen nicht mehr still
+verloren (QTMUX-253). Fünf Fehler in den Einstellungen, darunter die Quake-Taste und der ausgeschaltete MCP-Server (QTMUX-252). Offen aus
+QTMUX-254 ist Teil 2: das Verzeichnis einer SSH-Sitzung über den Neustart merken.
+
+**Commits:** Bau-Commit und Tag `v1.14.1` (annotiert) auf `9537682`, Build-ID `1.14.1+9537682`. Der Versions-Commit `b659cb0` ging nicht
+hinaus: Sein erster CI-Lauf 52960624595 war unter macOS rot. Der SFTP-Browser erkannte „seit einer Sekunde nichts Neues“ an der Länge
+eines Puffers, der bei 1 MiB gekappt wird; bei sehr langer Ausgabe vor der Anmeldung wuchs er nicht mehr. Seither zählt er die
+empfangenen Zeichen. Im selben Lauf endete der Testschritt unter macOS bei 172 von 176 an seiner Grenze von 25 Minuten.
+
+**CI am Bau-Commit** (je Job gelesen: macOS 176, Linux 168, Windows 169 in sechs Teilen und 3 im eigenen Schritt): Zweiglauf 52970808277,
+main-Lauf 52983140287 und Tag-Lauf 52983208206, alle grün im ersten Versuch.
+
+**Artefakte** (alle Build-ID `1.14.1+9537682`; Größen und Prüfsummen gegen das GitHub-Release gehalten):
+
+| Artefakt | Bytes | SHA256 |
+|---|---|---|
+| `QTmux-1.14.1-macos.dmg` | 64 420 864 | `8282b45573665ad3f4ba80df52ae8ada916743899efa306d5997a81679b472f2` |
+| `QTmux-1.14.1-win64.msi` | 37 035 632 | `2781148203fb42a4895815899dae077b34f977f06cf27e4f6aea42c2b615b4c8` |
+| `QTmux-1.14.1-win64-portable.zip` | 45 365 193 | `396734c91e9aad791a7824637cb06fc98ebdcb56d5afb6381762397599b6c2e8` |
+| `QTmux-1.14.1-x86_64.AppImage` | 51 726 840 | `ef8f4be508c2df42e162e178ac341fe7f42f5841cce4ab5b859e4edde4a0f5f3` |
+
+**Abnahmen am Paket (je gegen 1.14.0):** Zahl und Namen der Dateien sind gleich geblieben (DMG 1793, MSI 1428, ZIP 1427, AppImage 1675),
+geändert sind nur das Programm und die Plugins. DMG: 106 von 106 Mach-O mit der Familien-Signatur, Designated Requirement unverändert.
+Paket-Nachweis TLS 1.3 an DMG, MSI und entpacktem ZIP. MSI: 10 Laufzeit-DLLs wie bisher. AppImage: GLIBC höchstens 2.38, Start unter xcb
+mit Xvfb und Bild.
+
+**Publish und Abnahme am Server:** GitHub-Release veröffentlicht um 16:36. Server: Serial 1798731464, live abgenommen um 16:39, Signatur
+mit zwei Gegentests, Pakete byte-gleich. Pflichtprobe „Vorgänger-Client findet und lädt“ mit dem Updater von `v1.14.0`: vor dem Upload
+„nicht neuer“ (Exit 20), danach 1.14.1 gefunden und das DMG byte-gleich geladen (Exit 0), Replay abgelehnt (Exit 11).
+
+**Nicht gemessen:** das Selbst-Ersetzen 1.14.0 → 1.14.1 an einer echten Installation; installiertes MSI; die SFTP-Anmeldung unter Windows
+(`test_sftplogin` überspringt sich dort); sehr lange Ausgabe vor der Anmeldung unter extremer Last (dort endete der Fall an der Frist von
+25 s); die Quake-Taste durch einen Menschen am Release-Paket.
+
+**Fürs nächste Mal:** Zeitgrenzen der CI vor dem Versionsschritt gegen die gemessene Dauer halten; neue Tests hatten sie aufgebraucht.
+
 ## Release v1.14.0 (2026-12-27, Sichten)
 
 **Inhalt:** Die aktuelle Sicht mit Fenstern, Agenten und Projekten speichern, wiederherstellen und auf einen anderen Rechner mitnehmen
