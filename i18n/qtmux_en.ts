@@ -2,6 +2,14 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en_US">
 <context>
+    <name>AboutPcbusb</name>
+    <message>
+        <location filename="../qml/Ui/AboutPcbusb.qml" line="22"/>
+        <source>CAN-Anbindung: Bibliothek PCBUSB %1 von MacCAN (UV Software)</source>
+        <translation>CAN connection: PCBUSB %1 library from MacCAN (UV Software)</translation>
+    </message>
+</context>
+<context>
     <name>AgentInbox</name>
     <message>
         <location filename="../src/core/AgentInbox.cpp" line="17"/>

@@ -162,8 +162,9 @@ Vollständige Werkzeug-Referenz: **[`docs/MCP.md`](docs/MCP.md)**.
 - **Backend-Abstraktion `ITerminalBackend`:** lokale Shell, SSH, Serial und Plugin-Backends
   sind austauschbar — Sidebar, Layout und Rendering funktionieren für alle gleich.
 - **Lizenz:** [Apache-2.0](LICENSE) für QTmux selbst; Qt unter LGPLv3 (dynamisch
-  gelinkt), libvterm MIT, die mitgelieferte OpenSSL 3 Apache-2.0 — Einzelheiten in
-  [NOTICE](NOTICE).
+  gelinkt), libvterm MIT, die mitgelieferte OpenSSL 3 Apache-2.0. Das macOS-Paket enthält für das
+  CAN-Plugin die Bibliothek [PCBUSB 0.13 von MacCAN](https://github.com/mac-can/PCBUSB-Library/releases/tag/v0.13)
+  (UV Software, eigene EULA). Einzelheiten in [NOTICE](NOTICE).
 
 ### Build
 
@@ -383,7 +384,9 @@ Full tool reference (in German): **[`docs/MCP.md`](docs/MCP.md)**.
 - **`ITerminalBackend` abstraction:** local shell, SSH, serial and plugin backends are
   interchangeable — sidebar, layout and rendering work the same for all of them.
 - **License:** [Apache-2.0](LICENSE) for QTmux itself; Qt under LGPLv3 (dynamically
-  linked), libvterm MIT, the bundled OpenSSL 3 Apache-2.0 — details in [NOTICE](NOTICE).
+  linked), libvterm MIT, the bundled OpenSSL 3 Apache-2.0. For the CAN plugin, the macOS package contains the
+  [PCBUSB 0.13 library from MacCAN](https://github.com/mac-can/PCBUSB-Library/releases/tag/v0.13)
+  (UV Software, own EULA). Details in [NOTICE](NOTICE).
 
 ### Building
 

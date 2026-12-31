@@ -6,6 +6,7 @@
 #include "WindowFit.h"
 #include "McpAccess.h"   // QTMUX-127: Portprobe auf derselben Adresse wie der Server
 #include "qtmux_buildid.h"   // generiert bei JEDEM Build aus cmake/BuildId.cmake
+#include "qtmux_version.h"   // generiert aus cmake/Version.h.in
 #include <QSettings>
 #include <QLocale>
 #include <QFontDatabase>
@@ -15,6 +16,7 @@
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
+#include <QFileInfo>
 #include <QUrl>
 #include <QProcess>
 #include <QStandardPaths>
@@ -285,5 +287,20 @@ QString AppController::buildId() const {
 bool AppController::buildIsDirty() const {
     return QTMUX_GIT_DIRTY;
 }
+
+QString AppController::pcbusbVersion() const { return QStringLiteral(QTMUX_PCBUSB_VERSION); }
+QString AppController::pcbusbUrl() const { return QStringLiteral(QTMUX_PCBUSB_URL); }
+static QString s_frameworksDir;
+void AppController::setFrameworksDirOverride(const QString &dir) { s_frameworksDir = dir; }
+QString AppController::frameworksDir()
+{
+    return s_frameworksDir.isEmpty() ? QDir::cleanPath(QCoreApplication::applicationDirPath() + QStringLiteral("/../Frameworks"))
+                                     : s_frameworksDir;
+}
+bool AppController::pcbusbShipped() const
+{
+    return QFileInfo::exists(frameworksDir() + QStringLiteral("/libPCBUSB." QTMUX_PCBUSB_VERSION ".dylib"));
+}
+void AppController::openPcbusbPage() const { QDesktopServices::openUrl(QUrl(pcbusbUrl())); }
 
 } // namespace qtmux

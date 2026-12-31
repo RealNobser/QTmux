@@ -991,6 +991,21 @@ if(APPLE AND Python3_Interpreter_FOUND)
         PASS_REGULAR_EXPRESSION "MACOS-MIN OK: " TIMEOUT 60)
 endif()
 
+# QTMUX-260: der Paketwächter für PCBUSB mit seinen Gegenproben, an einer mit clang gebauten
+# Wegwerf-Bibliothek, also auch ohne PCBUSB. Am fertigen DMG läuft er in installer/build-dmg.sh.
+if(APPLE AND Python3_Interpreter_FOUND)
+    add_test(NAME test_check_pcbusb
+        COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_SOURCE_DIR}/tools/pcbusb/check_pcbusb.py" --selftest)
+    set_tests_properties(test_check_pcbusb PROPERTIES
+        PASS_REGULAR_EXPRESSION "PCBUSB SELFTEST OK: 10/10 cases"
+        FAIL_REGULAR_EXPRESSION "PCBUSB (ERROR|SELFTEST WRONG)" TIMEOUT 120)
+    add_test(NAME test_check_rpaths
+        COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_SOURCE_DIR}/tools/rpaths/check_rpaths.py" --selftest)
+    set_tests_properties(test_check_rpaths PROPERTIES
+        PASS_REGULAR_EXPRESSION "RPATH SELFTEST OK: 5/5 cases"
+        FAIL_REGULAR_EXPRESSION "RPATH (ERROR|SELFTEST WRONG)" TIMEOUT 120)
+endif()
+
 # --- TLS 1.3 mit der eigenen OpenSSL 3 im Bauordner (QTMUX-163) -------------
 # Derselbe Paket-Nachweis wie in den drei Paketskripten (tools/tls-probe/
 # check_package.py, aus dem Hub vendiert, Kontrakt 7), hier am Bauordner: Die
@@ -1530,6 +1545,21 @@ add_test(NAME test_menuroles COMMAND test_menuroles)
 set_tests_properties(test_menuroles PROPERTIES TIMEOUT 120 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 if(WIN32)
     set_target_properties(test_menuroles PROPERTIES WIN32_EXECUTABLE FALSE)
+endif()
+
+# QTMUX-260: Quelle der Bibliothek PCBUSB in „Über QTmux“ am echten Main.qml. Das Plugin ist eine Attrappe mit der Kennung
+# des CAN-Plugins, damit der Test auch ohne PCBUSB läuft. QTMUX_ABOUT_SHOT_DIR=<ordner> legt Bilder ab.
+qt_add_plugin(qtmux_can_standin_plugin CanStandInPlugin.cpp)
+target_link_libraries(qtmux_can_standin_plugin PRIVATE qtmux_core Qt6::Core)
+set_target_properties(qtmux_can_standin_plugin PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/standin")
+qt_add_executable(test_aboutpcbusb tst_aboutpcbusb.cpp UnseenMain.h)
+target_compile_definitions(test_aboutpcbusb PRIVATE QTMUX_STANDIN_PLUGIN="$<TARGET_FILE:qtmux_can_standin_plugin>")
+target_link_libraries(test_aboutpcbusb PRIVATE qtmux_app qtmux_appplugin Qt6::Test Qt6::Quick)
+add_dependencies(test_aboutpcbusb qtmux_can_standin_plugin)
+add_test(NAME test_aboutpcbusb COMMAND test_aboutpcbusb)
+set_tests_properties(test_aboutpcbusb PROPERTIES TIMEOUT 120 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+if(WIN32)
+    set_target_properties(test_aboutpcbusb PROPERTIES WIN32_EXECUTABLE FALSE)
 endif()
 
 # QTMUX-221: Rückfrage vor dem Schließen. Regel, Messung an der Sitzung und Wächter über qml/ ohne Oberfläche; die Abläufe

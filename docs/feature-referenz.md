@@ -3079,6 +3079,13 @@ Hubs; gültig sind sie für QTmux, weil der Abgleich den vendierten Stand byte-g
   (`pcan` = Hardware, `pcan-mock` = Demo, bewusst ohne stillen Fallback). Aufbau, PCBUSB-
   Einbindung über `QTMUX_PCBUSB_DIR`, Terminal-UX, Fallen und v1-Backlog stehen in
   [plugins/macpcan/README.md](../plugins/macpcan/README.md) — dort pflegen, nicht hier.
+- **Quelle von PCBUSB (QTMUX-260):** „Über QTmux“ nennt MacCAN mit Version und Link (`qml/Ui/AboutPcbusb.qml`), nur
+  unter macOS, mit geladenem CAN-Plugin oder wenn die Bibliothek im eigenen Bündel liegt (das Plugin kann ausfallen). Einzige Stelle für Version und Adresse ist
+  [cmake/Pcbusb.cmake](../cmake/Pcbusb.cmake). Das Paket trägt EULA, Copyright und README
+  (`Contents/Resources/PCBUSB-*.txt`) und die Bibliothek unverändert. Bis 1.14.1 nahm
+  `macdeployqt` ihr Symbole, weil das Plugin einen festen Suchpfad auf den PCBUSB-Ordner trug; der ist weg
+  (`tools/rpaths/check_rpaths.py` am DMG), und `installer/build-dmg.sh` legt zur Sicherheit das Original zurück; `tools/pcbusb/check_pcbusb.py` vergleicht es am eingehängten
+  DMG Byte für Byte bis auf die Signatur. Tests `test_aboutpcbusb`, `test_check_pcbusb`.
 
 ### Shells (Windows)
 - `ShellRegistry`: cmd/PowerShell/pwsh + **„Eingabeaufforderung (Clink)"** wenn Clink

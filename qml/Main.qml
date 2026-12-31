@@ -4237,6 +4237,8 @@ ApplicationWindow {
         width: 420
         title: qsTr("Über QTmux")
         standardButtons: Dialog.Ok
+        enterWaits: aboutPcbusb.linkFocused   // Enter öffnet dann den Link
+        forgetFocus: true   // sonst läge er beim nächsten Öffnen noch auf dem Link
         Column {
             width: 380
             spacing: 10
@@ -4252,6 +4254,8 @@ ApplicationWindow {
             // Welches TLS-Backend Qt wirklich geladen hat (QTMUX-163); Sätze aus dem
             // Hub-Katalog, Wächter test_abouttls.
             AboutTlsLines { width: parent.width }
+            // Quelle der mitgelieferten CAN-Bibliothek (QTMUX-260), wenn sie dabei ist.
+            AboutPcbusb { id: aboutPcbusb; width: parent.width }
         }
     }
 

@@ -11,8 +11,16 @@ Projekt-`CLAUDE.md` verweist nur hierher.
   eine funktionierende Demo für eine funktionierende Messung.
 - Vendorte, Qt-freie Schicht unter `vendor/` (Namespace `mac_pcan`).
 - **PCBUSB liegt nicht im Repo.** CMake findet die Bibliothek über `QTMUX_PCBUSB_DIR`; fehlt
-  sie, wird das Plugin **still übersprungen** (der Build bleibt grün). dylib + Lizenz werden
-  ins App-Bundle kopiert, rpath `@loader_path/../Frameworks`.
+  sie, wird das Plugin **still übersprungen** (der Build bleibt grün). dylib, EULA,
+  Copyright und README kommen aus demselben Ordner ins App-Bundle, rpath `@loader_path/../Frameworks`.
+- **PCBUSB nur vollständig und unverändert weitergeben** (EULA). Fehlt im PCBUSB-Ordner ein Text oder passt
+  die Version nicht, endet das Konfigurieren. Mit einem festen Suchpfad auf den
+  PCBUSB-Ordner im Plugin nahm `macdeployqt` der Bibliothek Symbole; der Pfad ist weg, und
+  `installer/build-dmg.sh` legt zur Sicherheit danach das Original zurück, und `tools/pcbusb/check_pcbusb.py`
+  vergleicht sie am eingehängten DMG mit dem Original (alles außer der Signatur).
+- **Neue PCBUSB-Version:** `cmake/Pcbusb.cmake` ist die einzige Stelle; Dateiname, Hinweis und Link in
+  „Über QTmux“ folgen daraus. `NOTICE` und die README im Hauptordner nennen sie ausgeschrieben, das
+  Konfigurieren prüft beide; `tests/tst_aboutpcbusb.cpp` nennt sie mit Absicht ebenso fest.
 
 ## Terminal-UX
 

@@ -254,6 +254,7 @@ endif()
 # Ersetzt die Hardcodes in main.cpp (setApplicationVersion) und McpServer.cpp
 # (serverInfo) — beide liefen zwangsläufig irgendwann auseinander, und die
 # MCP-Antwort ist genau das, woran ein Agent die Version abliest.
+include(cmake/Pcbusb.cmake)
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/cmake/Version.h.in"
                "${CMAKE_CURRENT_BINARY_DIR}/generated/qtmux_version.h" @ONLY)
 
@@ -481,6 +482,7 @@ qt_add_qml_module(qtmux_app
         qml/Ui/AppComboBox.qml
         qml/Ui/AppDialog.qml
         qml/Ui/AboutTlsLines.qml
+        qml/Ui/AboutPcbusb.qml
         qml/Ui/AppToolTip.qml
         qml/Ui/SectionLabel.qml
         qml/Ui/PrefRow.qml

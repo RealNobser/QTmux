@@ -49,10 +49,13 @@ Optional component, NOT contained in this repository
 --------------------------------------------------------------------------------
 
 PCBUSB — Copyright (C) 2013-2024 UV Software
+    Version: 0.13
+    Source: MacCAN, https://github.com/mac-can/PCBUSB-Library/releases/tag/v0.13
     macOS library for PCAN-USB interfaces. Required only to build the optional
     MacPCAN plugin (plugins/macpcan); CMake locates it via QTMUX_PCBUSB_DIR and
     silently skips the plugin when it is absent. The library is proprietary and
     governed by its own End-User License Agreement, which permits redistribution
-    provided each copy is complete and accompanied by that EULA. Where the macOS
-    package ships the library, the EULA is included alongside it.
+    provided each copy is complete and accompanied by that EULA. The macOS package
+    of QTmux ships the library unchanged except for its code signature,
+    with its EULA, copyright notice and README (Contents/Resources/PCBUSB-*.txt).
     Contact: https://www.mac-can.com/

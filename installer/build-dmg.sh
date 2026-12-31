@@ -113,13 +113,37 @@ cp -R "$APP_SRC" "$APP"
 # und die hier nicht installiert sind — der Lauf bündelt die benötigten Module trotzdem.
 "$MACDEPLOYQT" "$APP" -qmldir="$REPO/qml" || true
 
+# PCBUSB (QTMUX-260): Die Bibliothek darf nur vollständig weitergegeben werden. Bis 1.14.1 nahm
+# macdeployqt ihr Symbole (142144 statt 192768 Bytes vor der Signatur, arm64), weil das CAN-Plugin
+# einen festen Suchpfad auf den PCBUSB-Ordner trug. Ohne ihn bleibt sie ganz (gemessen); trotzdem
+# kommt hier das Original zurück, falls je wieder ein solcher Pfad entsteht. Signiert wird unten.
+# Ohne PCBUSB (öffentliches Repo) gibt es qtmux-pcbusb.txt nicht, und es ist nichts zu tun.
+PCBUSB_INFO="$BUILD_DIR/qtmux-pcbusb.txt"
+PCBUSB_LIB=""
+if [[ -f "$PCBUSB_INFO" ]]; then
+    PCBUSB_LIB="libPCBUSB.$(sed -n 's/^version=//p' "$PCBUSB_INFO").dylib"
+    cp -f "$(sed -n 's/^dir=//p' "$PCBUSB_INFO")/lib/$PCBUSB_LIB" "$APP/Contents/Frameworks/$PCBUSB_LIB"
+fi
+pcbusb_nachweis() {  # $1 = .app, $2 = Ort für die Meldung
+    if [[ -z "$PCBUSB_LIB" ]]; then
+        # Kein PCBUSB beim Konfigurieren: Dann darf auch nichts davon im Paket liegen (alter Bauordner).
+        [[ -z "$(find "$1/Contents" -name 'libPCBUSB*' -o -name 'libqtmux_macpcan*')" ]] && return 0
+        echo "FEHLER: CAN-Plugin oder PCBUSB $2, aber $PCBUSB_INFO fehlt (frischen QTMUX_BUILD_DIR nehmen)." >&2
+        return 1
+    fi
+    python3 -I "$REPO/tools/pcbusb/check_pcbusb.py" --app "$1" --info "$PCBUSB_INFO" && return 0
+    echo "FEHLER: PCBUSB $2 nicht in Ordnung oder nicht messbar (check_pcbusb.py, s. o.)." >&2
+    return 1
+}
+
 # Ein Release ohne CAN-Plugin entsteht sonst STILL: Fehlt PCBUSB, überspringt CMake das Plugin
 # ohne Fehler, und alles bleibt grün (beim 1.9.9-Bau in einem frischen Baum passiert, aufgefallen
 # nur am Dateilisten-Vergleich gegen 1.9.8). Nur für Release-Bauten; ohne `require` bleibt der
 # Bau ohne PCBUSB erlaubt (öffentliches Repo, PCBUSB ist nicht enthalten).
 if [[ "${FAMILY_CODESIGN:-}" == "require" ]]; then
+    [[ -n "$PCBUSB_LIB" ]] || { echo "FEHLER: Release-Bau ohne CAN-Plugin: PCBUSB nicht gefunden (QTMUX_PCBUSB_DIR setzen)." >&2; exit 1; }
     for f in "$APP/Contents/PlugIns/libqtmux_macpcan_plugin.dylib" \
-             "$APP/Contents/Frameworks/libPCBUSB.0.13.dylib"; do
+             "$APP/Contents/Frameworks/$PCBUSB_LIB"; do
         [[ -f "$f" ]] || { echo "FEHLER: Release-Bau ohne CAN-Plugin: $f fehlt (QTMUX_PCBUSB_DIR setzen)." >&2; exit 1; }
     done
 fi
@@ -173,6 +197,8 @@ echo "    Signatur (Familien-Identität, sonst ad-hoc mit Warnung) …"
 # fertige Paket erst nach dem Tag.
 echo "    Paket-Nachweis TLS 1.3 am signierten Bundle …"
 paket_nachweis "$APP" "am signierten Bundle" || exit 1
+
+pcbusb_nachweis "$APP" "am signierten Bundle" || exit 1
 
 echo "==> 4/4  DMG bauen (diskutil image, Drag-to-Applications)"
 mkdir -p "$REPO/dist"
@@ -251,7 +277,7 @@ if [[ -z "$DMG_FAIL" ]]; then
             if [[ -f "$p" ]]; then own+=(--own "Contents/PlugIns/$(basename "$p")"); fi
         done
         own_want=1
-        [[ "${FAMILY_CODESIGN:-}" == "require" ]] && own_want=2
+        [[ "${FAMILY_CODESIGN:-}" == "require" || -n "$PCBUSB_LIB" ]] && own_want=2
         if (( ${#own[@]} / 2 < own_want )); then
             DMG_FAIL="Im DMG liegen $(( ${#own[@]} / 2 )) eigene Plugins (libqtmux_*.dylib), erwartet $own_want."
         elif ! python3 -I "$REPO/tools/ci/dmg_minos.py" "$DMG_MP/QTmux.app" --expect "$MIN_TARGET" \
@@ -259,6 +285,16 @@ if [[ -z "$DMG_FAIL" ]]; then
             DMG_FAIL="macOS-Untergrenze bzw. Architektur im DMG falsch (dmg_minos.py, s. o.)."
         fi
     fi
+fi
+# PCBUSB am ausgelieferten Inhalt: Texte, unveränderte Bibliothek, Version und Link.
+if [[ -z "$DMG_FAIL" ]]; then
+    pcbusb_nachweis "$DMG_MP/QTmux.app" "am eingehängten Image" \
+        || DMG_FAIL="PCBUSB am eingehängten Image nicht in Ordnung (s. o.)."
+fi
+# Kein fester Suchpfad des Bau-Rechners in irgendeinem Programm oder einer Bibliothek des Pakets.
+if [[ -z "$DMG_FAIL" ]]; then
+    python3 -I "$REPO/tools/rpaths/check_rpaths.py" "$DMG_MP/QTmux.app" \
+        || DMG_FAIL="Suchpfade (LC_RPATH) im DMG nicht in Ordnung oder nicht messbar (check_rpaths.py, s. o.)."
 fi
 # Derselbe Paket-Nachweis noch einmal am ausgelieferten Inhalt, der QTmux.app im
 # EINGEHÄNGTEN Image (check_package.py arbeitet auf einer Kopie; das schreibgeschützte

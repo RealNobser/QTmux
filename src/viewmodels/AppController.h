@@ -28,6 +28,11 @@ class AppController : public QObject {
     /// Wurde aus einem Baum mit uncommitteten Änderungen gebaut? Treibt die
     /// Kennzeichnung in der Oberfläche.
     Q_PROPERTY(bool buildIsDirty READ buildIsDirty CONSTANT)
+    /// Die Bibliothek PCBUSB des CAN-Plugins, für „Über QTmux“ (cmake/Pcbusb.cmake).
+    Q_PROPERTY(QString pcbusbVersion READ pcbusbVersion CONSTANT)
+    Q_PROPERTY(QString pcbusbUrl READ pcbusbUrl CONSTANT)
+    /// Liegt sie im eigenen Bündel? Dann gehört der Hinweis auch dazu, wenn das Plugin nicht lädt.
+    Q_PROPERTY(bool pcbusbShipped READ pcbusbShipped CONSTANT)
     // „Bewegung reduzieren" des Systems (QTMUX-47, Teil B): true → die Sidebar zeichnet
     // pulsierende Status-Elemente statisch statt animiert. Beim Start ermittelt (macOS
     // universalaccess reduceMotion, Windows SPI_GETCLIENTAREAANIMATION), sonst false;
@@ -45,6 +50,14 @@ public:
 
     QString buildId() const;
     bool buildIsDirty() const;
+    QString pcbusbVersion() const;
+    QString pcbusbUrl() const;
+    bool pcbusbShipped() const;
+    /// `Contents/Frameworks` des laufenden Programms; ein Test setzt seinen eigenen Ordner.
+    static QString frameworksDir();
+    static void setFrameworksDirOverride(const QString &dir);
+    /// Öffnet genau `pcbusbUrl` im Browser, nichts anderes.
+    Q_INVOKABLE void openPcbusbPage() const;
 
     bool reduceMotion() const { return m_reduceMotion; }
 
