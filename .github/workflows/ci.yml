@@ -178,9 +178,11 @@ jobs:
       # Tests headless (offscreen-Plattform → kein Display/GPU nötig).
       - name: Tests (macOS/Linux)
         if: matrix.host != 'windows'
-        # Budget: gemessen am 2026-12-24 auf dem macOS-Runner 905 s für 147 Tests, alle bestanden, und bei 15 Minuten
-        # abgebrochen (Lauf 51513299225). 25 Minuten lassen gut die Hälfte Luft. Einen Hänger beendet die Frist des Tests.
-        timeout-minutes: 25
+        # Budget, gemessen auf dem macOS-Runner: am 2026-12-30 brauchten 172 Tests 1434 s (Lauf 52815399927), am 2026-12-31
+        # liefen in 25 Minuten nur 172 von 176, und der Schritt wurde abgebrochen, ohne dass ein Test hing (Lauf 52960624595).
+        # Alle 176 brauchen demnach gerechnet 27 bis 28 Minuten, 40 lassen gut ein Drittel Luft. Einen Hänger beendet die
+        # Frist des Tests. Die 70 Minuten des Jobs reichen dazu: Bis zu diesem Schritt vergingen in beiden Läufen rund 16.
+        timeout-minutes: 40
         env:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build --output-on-failure --timeout 120
