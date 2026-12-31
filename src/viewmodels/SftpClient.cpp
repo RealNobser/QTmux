@@ -120,6 +120,7 @@ void SftpClient::startCommand(Cmd c, const QByteArray &line) {
 
 void SftpClient::onData(const QByteArray &data) {
     m_buf.append(data);
+    m_received += data.size();
     if (m_cmd == Cmd::Connect) {   // vor dem Kappen, und einmal gemeldet bleibt gemeldet
         const auto k = sshquestion::hostKeys(m_buf);
         m_hostKeys.unknown |= k.unknown;
@@ -212,11 +213,12 @@ void SftpClient::send(const QByteArray &data) {
 Pty::Mode SftpClient::terminalMode() const { return m_modeForTest ? *m_modeForTest : m_pty.mode(); }
 
 // Eine offene Zeile, die niemand beantwortet (Code, PIN, anderer Wortlaut). Kurz gewartet, denn auch eine bekannte Frage kommt in Stücken an.
+// Ob seither etwas kam, sagt nur die Summe: Der gekappte Puffer bleibt gleich lang.
 void SftpClient::watchForOtherQuestion() {
     const QString line = sshquestion::openLine(m_buf.right(512)).trimmed();
     if (line.isEmpty()) return;
-    QTimer::singleShot(1000, this, [this, attempt = m_attempt, size = m_buf.size(), line]() {
-        if (attempt != m_attempt || m_cmd != Cmd::Connect || size != m_buf.size()) return;
+    QTimer::singleShot(1000, this, [this, attempt = m_attempt, received = m_received, line]() {
+        if (attempt != m_attempt || m_cmd != Cmd::Connect || received != m_received) return;
         if (m_pty.hidesInput() || line.endsWith(QLatin1Char(':')) || line.endsWith(QLatin1Char('?')))
             fail(tr("Der Rechner stellt eine Frage, die der SFTP-Browser nicht beantworten kann. Melden Sie sich mit einem Schlüssel an."));
     });

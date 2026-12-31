@@ -103,7 +103,8 @@ private slots:
             QTRY_VERIFY(!c.isBusy());
             QCOMPARE(errors, QStringList());
         } else {
-            QTRY_COMPARE(errors.size(), 1);
+            // Ein langes Banner kostet Rechenzeit. Spätestens nach 25 Sekunden gibt der SFTP-Browser selbst auf, darum hier etwas länger.
+            QTRY_COMPARE_WITH_TIMEOUT(errors.size(), 1, 30000);
             QVERIFY2(errors.first().contains(error), qPrintable(errors.first()));
             QTest::qWait(500);
             QCOMPARE(errors.size(), 1);   // ein Grund, nicht noch einer vom Ende des Programms
@@ -160,6 +161,30 @@ private slots:
         QVERIFY2(errors.first().startsWith(QStringLiteral("Warnung: „web“")), qPrintable(errors.first()));
         QVERIFY(c.keyAlarm());
         QCOMPARE(got(), QByteArray());
+    }
+    // Eine offene Zeile gilt nur als Frage, wenn danach nichts mehr kommt, auch wenn der Puffer schon voll ist und seine Länge gleich bleibt.
+    void moreOutputAfterAnOpenLine_data()
+    {
+        QTest::addColumn<int>("before");
+        QTest::newRow("kurze Ausgabe") << 100;
+        QTest::newRow("sehr lange Ausgabe") << (1 << 20) + 100;
+    }
+    void moreOutputAfterAnOpenLine()
+    {
+        QFETCH(int, before);
+        SftpClient c;
+        c.setWireForTest([](const QByteArray &) {});
+        c.setTerminalModeForTest(Pty::Mode::Line);
+        QStringList errors;
+        connect(&c, &SftpClient::error, this, [&](const QString &m) { errors << m; });
+        c.connectTo(QStringLiteral("web"), 22, QString(), QString(), QString());
+        c.receiveForTest(QByteArray(before, 'x') + "\nNoch da? ");
+        c.receiveForTest("ja\nWillkommen\n");
+        QTest::qWait(1500);   // die Frist der offenen Zeile ist eine Sekunde
+        QCOMPARE(errors, QStringList());
+        c.receiveForTest("Token? ");
+        QTRY_COMPARE(errors.size(), 1);
+        QVERIFY2(errors.first().contains(QStringLiteral("nicht beantworten")), qPrintable(errors.first()));
     }
     // Was der andere Rechner schreibt, steht in der Meldung als eine kurze Zeile ohne Steuerzeichen.
     void foreignText()

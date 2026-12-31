@@ -111,7 +111,8 @@ private:
     static QString remoteJoin(const QString &base, const QString &name);
 
     Pty m_pty;
-    QByteArray m_buf;          // Ausgabe seit Befehlsbeginn
+    QByteArray m_buf;          // Ausgabe seit Befehlsbeginn, gekappt
+    qint64 m_received = 0;     // alles, was je ankam, in Bytes
     Cmd m_cmd = Cmd::None;
     QString m_currentPath;
     QString m_pendingPath;     // Ziel-/Hilfspfad des laufenden Befehls
