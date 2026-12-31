@@ -441,7 +441,7 @@ void HierarchyStore::recordAudit(const QList<roleaudit::Entry> &entries)
 {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     for (roleaudit::Entry e : entries) {
-        e.enforced = m_mode == roleaudit::Mode::Enforce;
+        e.enforced = e.enforced || m_mode == roleaudit::Mode::Enforce;
         m_audit->record(e, now);
     }
     scheduleAuditFlush();

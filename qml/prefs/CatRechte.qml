@@ -51,7 +51,7 @@ CatPage {
                 title: qsTr("Nicht erkannte Programme")
                 // Ohne geladenen Aufbau liest auch „Wie heute“ nur (`roleenforce::judgeWithoutStructure`).
                 description: (page.report.notLoaded === true && page.rights.enforcing && page.level.key === "allow"
-                              ? qsTr("Familien, Projekte und Rollen sind nicht geladen. Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest so lange alles, ändert aber nichts.")
+                              ? qsTr("Familien, Projekte und Rollen sind nicht geladen. Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest so lange alles, ändert aber nichts. Kann QTmux das Programm selbst nicht feststellen, lehnt es den Aufruf ab.")
                               : page.level.text) + " " + qsTr("Gilt nur, solange Rechte durchgesetzt werden.")
                 controlWidth: 160
                 AppComboBox {

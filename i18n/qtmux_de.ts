@@ -1052,8 +1052,8 @@ ame</translation>
     </message>
     <message>
         <location filename="../qml/prefs/CatRechte.qml" line="54"/>
-        <source>Familien, Projekte und Rollen sind nicht geladen. Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest so lange alles, ändert aber nichts.</source>
-        <translation>Familien, Projekte und Rollen sind nicht geladen. Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest so lange alles, ändert aber nichts.</translation>
+        <source>Familien, Projekte und Rollen sind nicht geladen. Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest so lange alles, ändert aber nichts. Kann QTmux das Programm selbst nicht feststellen, lehnt es den Aufruf ab.</source>
+        <translation>Familien, Projekte und Rollen sind nicht geladen. Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest so lange alles, ändert aber nichts. Kann QTmux das Programm selbst nicht feststellen, lehnt es den Aufruf ab.</translation>
     </message>
     <message>
         <location filename="../qml/prefs/CatRechte.qml" line="55"/>
@@ -10643,8 +10643,8 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleRights.cpp" line="72"/>
-        <source>Ein Programm, das QTmux keiner Sitzung zuordnen kann, darf weiter alles; Rollen halten nur erkannte Sitzungen auf.</source>
-        <translation>Ein Programm, das QTmux keiner Sitzung zuordnen kann, darf weiter alles; Rollen halten nur erkannte Sitzungen auf.</translation>
+        <source>Ein Programm, das QTmux keiner Sitzung zuordnen kann, darf weiter alles; Rollen halten nur erkannte Sitzungen auf. Kann QTmux das Programm selbst nicht feststellen, lehnt es den Aufruf ab.</source>
+        <translation>Ein Programm, das QTmux keiner Sitzung zuordnen kann, darf weiter alles; Rollen halten nur erkannte Sitzungen auf. Kann QTmux das Programm selbst nicht feststellen, lehnt es den Aufruf ab.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleRights.cpp" line="74"/>
@@ -10653,8 +10653,8 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleRights.cpp" line="75"/>
-        <source>Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest alles, ändert aber nichts.</source>
-        <translation>Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest alles, ändert aber nichts.</translation>
+        <source>Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest alles, ändert aber nichts. Kann QTmux das Programm selbst nicht feststellen, lehnt es den Aufruf ab.</source>
+        <translation>Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest alles, ändert aber nichts. Kann QTmux das Programm selbst nicht feststellen, lehnt es den Aufruf ab.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleRights.cpp" line="76"/>
@@ -12522,6 +12522,14 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <location filename="../src/core/RoleEnforce.cpp" line="75"/>
         <source>Den Fokus wechselt nur der Mensch.</source>
         <translation>Den Fokus wechselt nur der Mensch.</translation>
+    </message>
+    <message>
+        <source>Ein Aufrufer, der sich nicht mehr feststellen lässt, wird nicht bedient.</source>
+        <translation>Ein Aufrufer, der sich nicht mehr feststellen lässt, wird nicht bedient.</translation>
+    </message>
+    <message>
+        <source>QTmux kann das Programm hinter diesem Aufruf nicht feststellen, etwa weil es unter einem anderen Benutzer läuft. Solange Rechte durchgesetzt werden, wird der Aufruf darum abgelehnt.</source>
+        <translation>QTmux kann das Programm hinter diesem Aufruf nicht feststellen, etwa weil es unter einem anderen Benutzer läuft. Solange Rechte durchgesetzt werden, wird der Aufruf darum abgelehnt.</translation>
     </message>
     <message>
         <location filename="../src/core/RoleEnforce.cpp" line="120"/>

@@ -778,6 +778,9 @@ QTmux-Shell und wird an den Agenten samt Hook-Subprozess vererbt) sowie `$QTMUX_
 > feuert der Hook **still** nicht — und das sieht für den Controller exakt so aus wie
 > „gerade passiert nichts". Genau diese Sorte Stille steckte hinter QTMUX-30.
 
+Die Hook-Helfer warten höchstens fünf Sekunden auf die Antwort. Steht QTmux länger, fällt diese eine
+Meldung aus; sie kommt nicht verspätet an.
+
 **Prüfen, ob es trägt:** nach dem Einrichten `subscribe_events` aufrufen — sobald der
 Worker einmal fertig war, steht seine Quelle dort mit `hasPostedEvents: true`.
 
@@ -1012,7 +1015,8 @@ Gründe (`reason`): `not-visible`, `not-controllable`, `peer-coordinator`,
 `unbounded-target`, `empty-target`, `focus-human-only`. Ein Fehler der Beurteilung steht als
 `"kind":"error"` mit `error` (etwa `target-unresolved`) und `detail` aus Kennungen und
 Argumentnamen. Aufrufe nicht erkannter Aufrufer (aus dem Netz, Prozess außerhalb jeder Session)
-werden nur je Werkzeug gezählt, sobald ein Aufbau besteht. Das Protokoll ist über MCP nicht
+werden nur je Werkzeug gezählt, sobald ein Aufbau besteht; `caller-not-traceable` und
+`caller-not-identified` stehen als Eintrag darin, mit `caller.source` `unrecognized`. Das Protokoll ist über MCP nicht
 lesbar.
 
 ### Durchsetzen (QTMUX-169, Stufe 4)
@@ -1026,7 +1030,7 @@ Ablehnungen wie bei `log`. Die Antwort ist `isError` mit
 ```
 
 `reason` ist einer der Gründe oben oder `unknown-caller`, `unknown-caller-read-only`,
-`target-unresolved`, `without-role-not-allowed`, `structure-not-loaded` bzw. `role-check-failed`; `message` steht in der Sprache der App. Die
+`caller-not-traceable`, `caller-not-identified`, `target-unresolved`, `without-role-not-allowed`, `structure-not-loaded` bzw. `role-check-failed`; `message` steht in der Sprache der App. Die
 Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
 
 - **Prüfer:** Ein Coordinator steuert Reviewer und Tester nicht (keine Eingabe, kein Schließen,
@@ -1034,10 +1038,12 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
   `send_message`. Worker und Sitzungen ohne Rolle seines Projekts steuert er weiter.
 - **Nicht betroffen:** der Mensch an der Oberfläche (sie geht nicht über MCP), Sitzungen ohne
   Zugehörigkeit oder ohne Rolle, jeder Aufruf ohne Aufbau (Ausnahme: der nächste Punkt), jeder Aufruf bei `log` und `off`.
+  Für alle gilt `caller-not-traceable` (unten).
 - **Aufbau nicht geladen (`structure-not-loaded`, QTMUX-237):** Gibt es einen gespeicherten Aufbau, den QTmux nicht
   lesen konnte (gesperrt, beschädigt, leer, neuere Fassung, zu groß, kein Zugriff, keine gewöhnliche Datei), dürfen alle
   Aufrufer nur noch, was auch `roles/unknownCaller=read` erlaubt. Bei `deny` bleibt ein nicht erkannter Aufrufer ganz
-  abgelehnt. Fehlt die Datei, gilt das nicht. **Nicht mehr möglich** sind damit unter anderem `send_message`,
+  abgelehnt, und ein Aufrufer, dessen Programm sich nicht feststellen lässt (`caller-not-identified`), ebenso bei
+  jeder Einstellung. Fehlt die Datei, gilt das nicht. **Nicht mehr möglich** sind damit unter anderem `send_message`,
   `await_message`, `await_events`, `wait_for_events`, `post_event`, `set_activity`, `send_text`, `queue_text`,
   `create_session` und jedes `task_*`; Agenten können sich also weder melden noch auf Meldungen warten. Ein schon
   offener Task läuft weiter. **Lesen ist ungekürzt:** Ohne Aufbau kennt QTmux keine Sichtgrenze, ein Agent kann dann
@@ -1084,11 +1090,20 @@ Warte-Werkzeuge vor der Werkzeug-Verteilung lehnen genauso ab, statt zu warten.
   ausschließlich Sehen oder Bildschirm-Lesen, dazu `whoami` und `message_status`), `deny`
   (nichts). Unter `read` und `deny` zählt eine nur behauptete Sitzung (`callerSource:
   "claimed"`) als nicht erkannt; unter `allow` gelten für sie die Rechte der genannten Sitzung.
+- **`caller-not-traceable`:** Ein Aufrufer, der sich nicht mehr feststellen lässt, wird nicht bedient.
+  Das gilt für jeden Werkzeugaufruf, in jedem Modus, auch ohne Aufbau und unabhängig von
+  `roles/unknownCaller`. Mit Aufbau steht die Ablehnung im Protokoll (außer bei `off`).
+- **`caller-not-identified`:** QTmux findet zu einer lokalen Verbindung kein Programm, etwa weil es
+  unter einem anderen Benutzer läuft. Unter `enforce` mit Aufbau wird der Aufruf abgelehnt, unabhängig
+  von `roles/unknownCaller`, und steht im Protokoll. Das gilt auch,
+  solange sich der Aufbau nicht laden lässt. Ohne Aufbau, bei `log` und `off` ist ein solcher
+  Aufrufer nur nicht erkannt.
 - **Kein Werkzeug schaltet um:** Weder `roles/checkMode` noch `roles/unknownCaller` lässt sich
   über MCP setzen; beides steht nur in den Einstellungen des Menschen.
 
 **Wie weit „durchsetzen“ reicht.** Unter `roles/unknownCaller=allow` (Vorgabe) ist `enforce`
-gegenüber einem nicht erkannten Aufrufer keine Grenze: Er darf alles, was er vor der Rechte-Regel
+gegenüber einem nicht erkannten Aufrufer keine Grenze, sofern QTmux sein Programm feststellen kann
+oder er aus dem Netz kommt: Er darf alles, was er vor der Rechte-Regel
 durfte. Unter `read` liest er mehr, als eine Rolle lesen darf, denn für ihn gilt keine
 Sichtgrenze einer Rolle. Eine harte Grenze gibt nur `deny`. QTmux setzt die Rechte allein an
 seiner Schnittstelle durch. Die Dateien des Profils (Aufbau, Auftragsbuch, Einstellungen)

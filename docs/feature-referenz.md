@@ -2020,6 +2020,15 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Unterscheiden, ob der Aufrufer sicher zu keiner Sitzung gehört (Netz, Kette bis zum Ende belegt) oder
   ob die Kette riss; der zweite Fall wird unter `enforce` wie `deny` behandelt, mit einem eigenen Grund,
   unabhängig von `roles/unknownCaller`.
+- **Ein Aufrufer, der sich nicht mehr feststellen lässt, wird nicht bedient** (`McpServer::lookUpClient`,
+  `judgeTrace`, Grund `caller-not-traceable`): in jedem Modus, auch ohne Aufbau, unabhängig von
+  `roles/unknownCaller`. Die Statistik je Rolle zählt diese Einträge nicht.
+  Wächter: `test_mcpenforce` (`untraceable…`), `test_procowner`.
+- **Verbunden, aber das Programm ist nicht zu finden** (Grund `caller-not-identified`, etwa ein anderer
+  Benutzer): unter `enforce` mit Aufbau (auch einem nicht ladbaren) abgelehnt, unabhängig von `roles/unknownCaller`; sonst wie jeder
+  nicht erkannte Aufrufer. Ein feststellbares Programm außerhalb jeder Sitzung bleibt bei
+  `roles/unknownCaller`. `initialize` geht durch, damit der Aufrufer den Grund am Werkzeugaufruf liest.
+  Wächter: `test_mcpenforce` (`unidentified…`, `outsideProgram…`, `waitingCallers…`).
 - **Nicht erkannte Aufrufer** (E18, `roles/unknownCaller`): `allow` (Vorgabe), `read`
   (`changesNothing`: alle Prüfungen Sehen oder Bildschirm-Lesen, dazu `whoami` und
   `message_status`), `deny`. Unter `read` und `deny` zählt eine nur behauptete Sitzung mit

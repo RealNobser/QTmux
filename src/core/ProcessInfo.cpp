@@ -25,8 +25,11 @@
 #  include <map>
 #endif
 #if defined(Q_OS_UNIX)
+#  include <cerrno>
+#  include <csignal>
 #  include <dirent.h>
 #  include <fcntl.h>
+#  include <sys/socket.h>
 #  include <unistd.h>
 #endif
 
@@ -113,7 +116,35 @@ Descendants descendantsByStart(qint64 root, const QHash<qint64, ProcessNode> &al
 
 } // namespace detail
 
+bool peerProvenConnected(qintptr socketDescriptor) {
+    if (socketDescriptor < 0) return false;
+    char byte = 0;
+#if defined(Q_OS_WIN)
+    // Qt stellt seine Sockets auf nicht blockierend; MSG_DONTWAIT gibt es hier nicht.
+    const int n = ::recv(static_cast<SOCKET>(socketDescriptor), &byte, 1, MSG_PEEK);
+    return n < 0 && WSAGetLastError() == WSAEWOULDBLOCK;
+#elif defined(Q_OS_UNIX)
+    ssize_t n;
+    do {
+        n = ::recv(static_cast<int>(socketDescriptor), &byte, 1, MSG_PEEK | MSG_DONTWAIT);
+    } while (n < 0 && errno == EINTR);
+    return n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK);
+#else
+    Q_UNUSED(byte);
+    return false;
+#endif
+}
+
 #if !defined(Q_OS_WIN)
+bool exists(qint64 pid) {
+#if defined(Q_OS_UNIX)
+    return pid > 0 && (::kill(static_cast<pid_t>(pid), 0) == 0 || errno == EPERM);
+#else
+    Q_UNUSED(pid);
+    return false;
+#endif
+}
+
 Below below(qint64 root) { return descendantPids(root).isEmpty() ? Below::Nothing : Below::Proven; }
 #endif
 
@@ -122,7 +153,7 @@ Below below(qint64 root) { return descendantPids(root).isEmpty() ? Below::Nothin
 static std::vector<pid_t> allPids() {
     int n = proc_listpids(PROC_ALL_PIDS, 0, nullptr, 0);
     if (n <= 0) return {};
-    std::vector<pid_t> pids(n / sizeof(pid_t) + 32, 0);
+    std::vector<pid_t> pids(n / sizeof(pid_t) + 1024, 0);   // Platz für Prozesse, die eben entstehen
     n = proc_listpids(PROC_ALL_PIDS, 0, pids.data(),
                       static_cast<int>(pids.size() * sizeof(pid_t)));
     if (n <= 0) return {};
@@ -135,7 +166,7 @@ static bool pidHoldsTcp(pid_t pid, quint16 clientPort, quint16 serverPort) {
     if (pid <= 0) return false;
     int bufsz = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nullptr, 0);
     if (bufsz <= 0) return false;
-    std::vector<proc_fdinfo> fds(bufsz / sizeof(proc_fdinfo) + 8);
+    std::vector<proc_fdinfo> fds(bufsz / sizeof(proc_fdinfo) + 64);
     bufsz = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, fds.data(),
                          static_cast<int>(fds.size() * sizeof(proc_fdinfo)));
     const int fdcount = bufsz > 0 ? bufsz / static_cast<int>(sizeof(proc_fdinfo)) : 0;
@@ -385,6 +416,8 @@ static qint64 parentAt(HANDLE h) {
     if (!query || query(h, 0, &info, sizeof(info), nullptr) < 0) return -1;
     return static_cast<qint64>(info.parentPid);
 }
+
+bool exists(qint64 pid) { return pid > 0 && parentMap().contains(pid); }
 
 QList<qint64> ancestorPids(qint64 pid) {
     const QHash<qint64, qint64> parentOf = parentMap();

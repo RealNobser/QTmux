@@ -1046,8 +1046,8 @@
     </message>
     <message>
         <location filename="../qml/prefs/CatRechte.qml" line="54"/>
-        <source>Familien, Projekte und Rollen sind nicht geladen. Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest so lange alles, ändert aber nichts.</source>
-        <translation>Families, projects and roles are not loaded. Until then, a program that QTmux can&apos;t match to a session reads everything but changes nothing.</translation>
+        <source>Familien, Projekte und Rollen sind nicht geladen. Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest so lange alles, ändert aber nichts. Kann QTmux das Programm selbst nicht feststellen, lehnt es den Aufruf ab.</source>
+        <translation>Families, projects and roles are not loaded. Until then, a program that QTmux can&apos;t match to a session reads everything but changes nothing. If QTmux can&apos;t identify the program itself, it refuses the call.</translation>
     </message>
     <message>
         <location filename="../qml/prefs/CatRechte.qml" line="55"/>
@@ -10618,8 +10618,8 @@ Click: stop MCP server · Right-click: settings</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleRights.cpp" line="72"/>
-        <source>Ein Programm, das QTmux keiner Sitzung zuordnen kann, darf weiter alles; Rollen halten nur erkannte Sitzungen auf.</source>
-        <translation>A program that QTmux can&apos;t match to a session may still do everything; roles only restrict recognized sessions.</translation>
+        <source>Ein Programm, das QTmux keiner Sitzung zuordnen kann, darf weiter alles; Rollen halten nur erkannte Sitzungen auf. Kann QTmux das Programm selbst nicht feststellen, lehnt es den Aufruf ab.</source>
+        <translation>A program that QTmux can&apos;t match to a session may still do everything; roles only restrict recognized sessions. If QTmux can&apos;t identify the program itself, it refuses the call.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleRights.cpp" line="74"/>
@@ -10628,8 +10628,8 @@ Click: stop MCP server · Right-click: settings</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleRights.cpp" line="75"/>
-        <source>Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest alles, ändert aber nichts.</source>
-        <translation>A program that QTmux can&apos;t match to a session reads everything but changes nothing.</translation>
+        <source>Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest alles, ändert aber nichts. Kann QTmux das Programm selbst nicht feststellen, lehnt es den Aufruf ab.</source>
+        <translation>A program that QTmux can&apos;t match to a session reads everything but changes nothing. If QTmux can&apos;t identify the program itself, it refuses the call.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/RoleRights.cpp" line="76"/>
@@ -12497,6 +12497,14 @@ Click: stop MCP server · Right-click: settings</translation>
         <location filename="../src/core/RoleEnforce.cpp" line="75"/>
         <source>Den Fokus wechselt nur der Mensch.</source>
         <translation>Only the human changes the focus.</translation>
+    </message>
+    <message>
+        <source>Ein Aufrufer, der sich nicht mehr feststellen lässt, wird nicht bedient.</source>
+        <translation>A caller that can no longer be identified is not served.</translation>
+    </message>
+    <message>
+        <source>QTmux kann das Programm hinter diesem Aufruf nicht feststellen, etwa weil es unter einem anderen Benutzer läuft. Solange Rechte durchgesetzt werden, wird der Aufruf darum abgelehnt.</source>
+        <translation>QTmux can&apos;t identify the program behind this call, for example because it runs under another user account. While permissions are enforced, the call is therefore refused.</translation>
     </message>
     <message>
         <location filename="../src/core/RoleEnforce.cpp" line="120"/>

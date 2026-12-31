@@ -339,7 +339,8 @@ Under **Settings › “Role permissions”** you choose:
   why. On Windows this can't be turned on yet.
 - **“Unrecognized programs”:** callers that QTmux can't match to a session, for example from the network. “As today” (the
   default) lets them do everything, “Read only” only allows reading, “Refuse” allows nothing. The choice only applies while
-  permissions are enforced.
+  permissions are enforced. If QTmux can't identify the program at all, for example because it runs under another user
+  account, it refuses the call then, whichever you choose.
 - **“Refused calls”:** the list of those calls. It never contains text or screen contents.
 
 In both cases, a session created by the coordinator of a project automatically becomes a worker in that project. While QTmux
@@ -357,7 +358,7 @@ read screens that its role otherwise hides from it. You can use everything as us
 **What permissions don't do.** They only take effect at QTmux's MCP interface. They don't check what an agent does in its own
 terminal: QTmux won't prevent a `git push`, for example. Nor does QTmux protect the files where it stores the structure and
 the tasks from other programs running under your user account. And as long as “Unrecognized programs” is set to “As today”,
-such callers have no limits. Roles organise the collaboration; they don't protect you against a malicious program.
+such callers have no limits if QTmux can identify the program. Roles organise the collaboration; they don't protect you against a malicious program.
 
 ## 9 The life of a task
 

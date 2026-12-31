@@ -248,6 +248,48 @@ private slots:
         QCOMPARE(proven(), QList<qint64>());
     }
 
+    // Nur eine Verbindung, die nachweislich von beiden Seiten steht, zählt als bestehend.
+    void onlyAProvenConnectionCounts() {
+        using qtmux::procinfo::peerProvenConnected;
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+        QTcpSocket client;
+        client.connectToHost(QHostAddress::LocalHost, server.serverPort());
+        QVERIFY(client.waitForConnected(5000));
+        QVERIFY(server.waitForNewConnection(5000));
+        const QScopedPointer<QTcpSocket> peer(server.nextPendingConnection());
+        QVERIFY(peer);
+        QVERIFY(peerProvenConnected(peer->socketDescriptor()));
+        QVERIFY(peerProvenConnected(peer->socketDescriptor()));   // liest nichts weg
+        QVERIFY(!peerProvenConnected(-1));
+        // Ungelesenes verdeckt, was danach kommt: nicht festzustellen, also nein.
+        client.write("x");
+        QVERIFY(client.waitForBytesWritten(5000));
+        // Ohne Ereignisschleife warten: Sie läse es weg.
+        for (int i = 0; i < 100 && peerProvenConnected(peer->socketDescriptor()); ++i) QThread::msleep(20);
+        QVERIFY(!peerProvenConnected(peer->socketDescriptor()));
+        QTRY_COMPARE(peer->bytesAvailable(), 1);
+        QVERIFY(peerProvenConnected(peer->socketDescriptor()));
+        const qintptr fd = peer->socketDescriptor();
+        client.disconnectFromHost();
+        if (client.state() != QAbstractSocket::UnconnectedState) QVERIFY(client.waitForDisconnected(5000));
+        // Ohne Ereignisschleife warten: Sie schlösse den Deskriptor.
+        for (int i = 0; i < 100 && peerProvenConnected(fd); ++i) QThread::msleep(20);
+        QVERIFY(!peerProvenConnected(fd));
+    }
+
+    void existsFollowsTheProcess() {
+        QVERIFY(qtmux::procinfo::exists(QCoreApplication::applicationPid()));
+        QVERIFY(!qtmux::procinfo::exists(-1));
+        ChildProcess child(spawn("QTMUX_PROCOWNER_IDLE", "1"));
+        QVERIFY(child->waitForStarted(5000));
+        const qint64 pid = child->processId();
+        QVERIFY(qtmux::procinfo::exists(pid));
+        child->kill();
+        QVERIFY(child->waitForFinished(5000));
+        QTRY_VERIFY(!qtmux::procinfo::exists(pid));
+    }
+
     void realChildIsADescendant() {
         ChildProcess child(spawn("QTMUX_PROCOWNER_IDLE", "1"));
         QVERIFY(child->waitForStarted(5000));

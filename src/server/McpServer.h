@@ -189,7 +189,17 @@ private:
     /// `clientPort` belegt — bei einer Verbindung aus dem Netz gibt es den hier gar
     /// nicht, ein zufällig passender lokaler Port ergäbe eine falsche Zuordnung
     /// (QTMUX-127). Deshalb geht der Socket mit, nicht nur die Portnummer.
-    int sessionIdForClient(const QTcpSocket *sock) const;
+    /// Wer ruft? `sessionId` ist -1 für einen Aufrufer außerhalb jeder Session.
+    enum class Trace {
+        Known,          ///< festgestellt (oder aus dem Netz)
+        Unidentified,   ///< verbunden, aber kein Prozess dazu zu finden (etwa der eines anderen Benutzers)
+        Lost            ///< lässt sich nicht mehr feststellen: wird nicht bedient
+    };
+    struct CallerLookup {
+        int sessionId = -1;
+        Trace trace = Trace::Known;
+    };
+    CallerLookup lookUpClient(const QTcpSocket *sock) const;
 
     // JSON-RPC / MCP
     QJsonObject handleRpc(const QJsonObject &req, bool &isNotification);
@@ -276,7 +286,10 @@ private:
     QJsonObject placementFields(const Session *s) const;
 
     /// Aufrufer-Session des Sockets (Test-Naht m_callerResolverForTest, sonst Heuristik).
-    int callerSessionFor(const QTcpSocket *sock) const;
+    CallerLookup callerFor(const QTcpSocket *sock) const;
+    /// Urteil über den Aufrufer selbst, vor jeder Regel über Rollen; eine Ablehnung steht im Protokoll
+    /// (mit Aufbau, außer bei `off`). `Lost`: immer abgelehnt. `Unidentified`: nur unter `enforce` mit Aufbau.
+    roleenforce::Verdict judgeTrace(const CallerLookup &who, const QString &tool);
 
     // --- Rollenbrief (Tranche 5) ---
     /// Gibt es überhaupt einen Bestand mit Zugehörigkeiten? Sonst kein Aufwand auf den Wegen.
@@ -320,7 +333,7 @@ private:
     QJsonObject pollResult(int subscriberSessionId, quint64 afterSeq) const;
     /// Zahl der Abo-Quellen, die bislang je ein Ereignis gemeldet haben (QTMUX-30).
     int eventCapableSources(int subscriberSessionId) const;
-    int subscriberSessionId(const QJsonObject &args, const QTcpSocket *sock) const;
+    int subscriberSessionId(const QJsonObject &args) const;
     /// Rückgabe von subscriberSessionId, wenn `sessionId` dem erkannten Aufrufer widerspricht.
     static constexpr int kCallerConflict = -2;
 
@@ -388,6 +401,7 @@ private:
     // Test-Nähte: Im Test läuft der Client im selben Prozess, die Heuristik fände keine
     // Session. Ohne Belegung gilt der Betriebsweg.
     std::function<int(const QTcpSocket *)> m_callerResolverForTest;
+    std::function<qint64(quint16 clientPort, quint16 serverPort)> m_clientPidForTest;
     std::function<bool(const QTcpSocket *, int ownerSessionId)> m_ownerCheckForTest;
     std::function<bool(const QTcpSocket *)> m_peerIsNetworkForTest;
     // Rollen (QTMUX-167): eigener Bestand und eine Fehler-Naht für die Beurteilung.

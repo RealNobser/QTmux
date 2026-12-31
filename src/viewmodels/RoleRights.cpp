@@ -70,9 +70,10 @@ QVariantList RoleRights::unknownCallerLevels() const
 {
     return {QVariantMap{{"key", "allow"}, {"label", tr("Wie heute")},
                         {"text", tr("Ein Programm, das QTmux keiner Sitzung zuordnen kann, darf weiter alles; Rollen halten nur "
-                                    "erkannte Sitzungen auf.")}},
+                                    "erkannte Sitzungen auf. Kann QTmux das Programm selbst nicht feststellen, lehnt es den Aufruf ab.")}},
             QVariantMap{{"key", "read"}, {"label", tr("Nur lesen")},
-                        {"text", tr("Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest alles, ändert aber nichts.")}},
+                        {"text", tr("Ein Programm, das QTmux keiner Sitzung zuordnen kann, liest alles, ändert aber nichts. "
+                                    "Kann QTmux das Programm selbst nicht feststellen, lehnt es den Aufruf ab.")}},
             QVariantMap{{"key", "deny"}, {"label", tr("Ablehnen")},
                         {"text", tr("Ein Programm, das QTmux keiner Sitzung zuordnen kann, wird immer abgelehnt, auch Agenten auf "
                                     "anderen Rechnern.")}}};

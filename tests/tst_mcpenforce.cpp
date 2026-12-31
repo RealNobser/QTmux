@@ -1,9 +1,23 @@
+#if defined(Q_OS_WIN) || defined(_WIN32)
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  include <winsock2.h>
+#else
+#  include <sys/socket.h>
+#endif
 #include <QtTest>
+#include <vector>
+#include <memory>
+#include <QElapsedTimer>
+#include <QHash>
 #include <QEventLoop>
 #include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
+#include <QScopeGuard>
 #include <QSettings>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -20,6 +34,7 @@
 #include "ITerminalBackend.h"
 #include "McpHttp.h"
 #include "McpServer.h"
+#include "ProcessInfo.h"
 #include "PromptQueue.h"
 #include "Session.h"
 #include "SessionModel.h"
@@ -46,8 +61,9 @@ public:
     void write(const QByteArray &d) override { captured += d; }
     void resize(int, int) override {}
     void terminate() override { setState(BackendState::Closed); }
-    qint64 processId() const override { return -1; }
+    qint64 processId() const override { return pid; }
     QByteArray captured;
+    qint64 pid = -1;
 };
 
 const QString kM = QStringLiteral("f0000000-0000-4000-8000-00000000000a");
@@ -99,8 +115,8 @@ QByteArray request(quint16 port, const QByteArray &raw)
     return all + sock.readAll();
 }
 
-/// tools/call in der Fassung 2026-07-28 über HTTP. Ergebnis: {isError, text}.
-QPair<bool, QString> httpCall(quint16 port, const QString &tool, const QJsonObject &args)
+/// Die Anfrage zu `httpCall` als Bytes.
+QByteArray modernPacket(const QString &tool, const QJsonObject &args)
 {
     QJsonObject p{{"name", tool}, {"arguments", args}};
     p.insert("_meta", QJsonObject{
@@ -114,7 +130,84 @@ QPair<bool, QString> httpCall(quint16 port, const QString &tool, const QJsonObje
                      "Accept: application/json, text/event-stream\r\nMCP-Protocol-Version: ";
     req += QByteArray(mcphttp::kModernVersion) + "\r\nMcp-Method: tools/call\r\nMcp-Name: " + tool.toUtf8() + "\r\n";
     req += "Content-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body;
-    const QByteArray raw = request(port, req);
+    return req;
+}
+
+/// Dieselbe Anfrage auf dem alten Weg, einzeln oder als Stapel.
+QByteArray legacyPacket(const QString &tool, const QJsonObject &args, bool batch)
+{
+    const QJsonObject call{{"jsonrpc", "2.0"}, {"id", 7}, {"method", "tools/call"},
+                           {"params", QJsonObject{{"name", tool}, {"arguments", args}}}};
+    const QByteArray body = (batch ? QJsonDocument(QJsonArray{call}) : QJsonDocument(call)).toJson(QJsonDocument::Compact);
+    return "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: "
+           + QByteArray::number(body.size()) + "\r\n\r\n" + body;
+}
+
+QByteArray packet(const QString &way, const QString &tool, const QJsonObject &args)
+{
+    return way == QLatin1String("modern") ? modernPacket(tool, args)
+                                          : legacyPacket(tool, args, way == QLatin1String("batch"));
+}
+
+/// Ein Aufrufer, der sich nicht mehr feststellen lässt.
+bool sendWithoutCaller(quint16 port, const QByteArray &raw)
+{
+    QTcpSocket sock;
+    sock.connectToHost(QHostAddress::LocalHost, port);
+    if (!sock.waitForConnected(2000)) return false;
+    sock.write(raw);
+    while (sock.bytesToWrite() > 0)
+        if (!sock.waitForBytesWritten(2000)) return false;
+    sock.disconnectFromHost();
+    return sock.state() == QAbstractSocket::UnconnectedState || sock.waitForDisconnected(2000);
+}
+
+/// Dieselbe Anfrage aus einem eigenen Kindprozess (Hilfsrolle in `main`).
+bool sendFromChildProcess(quint16 port, const QByteArray &raw)
+{
+    QProcess p;
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("QTMUX_ENFORCE_SEND_PORT"), QString::number(port));
+    env.insert(QStringLiteral("QTMUX_ENFORCE_SEND_DATA"), QString::fromLatin1(raw.toBase64()));
+    p.setProcessEnvironment(env);
+    p.start(QCoreApplication::applicationFilePath(), QStringList{});
+    // Wartet ohne Ereignisschleife: Der Server bearbeitet noch nichts.
+    if (!p.waitForFinished(20000)) {
+        p.kill();
+        p.waitForFinished(5000);
+        return false;
+    }
+    return p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
+}
+
+/// Ein Aufrufer, der auf die Antwort wartet; mit `half` ist seine Senderichtung schon zu.
+QByteArray sendAndWait(quint16 port, const QByteArray &raw, bool half)
+{
+    QTcpSocket sock;
+    sock.connectToHost(QHostAddress::LocalHost, port);
+    if (!sock.waitForConnected(2000)) return {};
+    sock.write(raw);
+    while (sock.bytesToWrite() > 0)
+        if (!sock.waitForBytesWritten(2000)) return {};
+#if defined(Q_OS_WIN)
+    if (half && ::shutdown(static_cast<SOCKET>(sock.socketDescriptor()), SD_SEND) != 0) return {};
+#else
+    if (half && ::shutdown(static_cast<int>(sock.socketDescriptor()), SHUT_WR) != 0) return {};
+#endif
+    QByteArray all;
+    QElapsedTimer t;
+    t.start();
+    while (sock.state() != QAbstractSocket::UnconnectedState && t.elapsed() < 5000) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        all += sock.readAll();
+    }
+    return all + sock.readAll();
+}
+
+/// tools/call in der Fassung 2026-07-28 über HTTP. Ergebnis: {isError, text}.
+QPair<bool, QString> httpCall(quint16 port, const QString &tool, const QJsonObject &args)
+{
+    const QByteArray raw = request(port, modernPacket(tool, args));
     const int cut = raw.indexOf("\r\n\r\n");
     const QJsonObject res = QJsonDocument::fromJson(raw.mid(cut + 4)).object().value("result").toObject();
     return {res.value("isError").toBool(), res.value("content").toArray().first().toObject().value("text").toString()};
@@ -132,6 +225,7 @@ class TestMcpEnforce : public QObject {
         McpServer mcp;
         HierarchyStore store;
         QMap<QString, int> ids;
+        QMap<QString, CaptureBackend *> backends;
         int caller = -1;
         Rig(roleaudit::Mode mode = roleaudit::Mode::Enforce)
             : store(dir.filePath(QStringLiteral("hierarchy.json")), dir.filePath(QStringLiteral("role-audit.jsonl")))
@@ -152,7 +246,9 @@ class TestMcpEnforce : public QObject {
             sessions.setNextSessionUid(uid);
             const int row = sessions.createSerialSession(QStringLiteral("qtmux-test-kein-port"), 9600);
             auto *s = static_cast<Session *>(sessions.sessionAt(row));
-            s->attachBackend(new CaptureBackend, Session::Type::Shell, 80, 24);
+            auto *b = new CaptureBackend;
+            backends.insert(uid, b);
+            s->attachBackend(b, Session::Type::Shell, 80, 24);
             s->start(80, 24);
             return s->id();
         }
@@ -168,6 +264,21 @@ class TestMcpEnforce : public QObject {
         {
             caller = uid.isEmpty() ? -1 : ids.value(uid);
             return httpCall(quint16(mcp.m_port), tool, args);
+        }
+        /// Ab hier gilt der Betriebsweg: QTmux sucht den Prozess hinter der Verbindung. Der Client läuft
+        /// im Test; mit `uid` ist der Testprozess die Shell dieser Sitzung, ohne gehört er zu keiner.
+        void useRealLookup(const QString &uid = {})
+        {
+            mcp.m_callerResolverForTest = nullptr;
+            mcp.m_ownerCheckForTest = nullptr;
+            if (!uid.isEmpty()) backends[uid]->pid = QCoreApplication::applicationPid();
+        }
+        int untraceableEntries(const QString &tool, const char *reason = "caller-not-traceable")
+        {
+            int n = 0;
+            for (const roleaudit::Entry &e : store.audit().recent())
+                if (e.tool == tool && e.enforced && e.counterKey() == QLatin1String(reason)) n += e.count;
+            return n;
         }
         /// Direkt am Server (ohne HTTP), für Werkzeuge, die nur der Vollständigkeit halber laufen.
         QPair<bool, QString> direct(const QString &uid, const QString &tool, const QJsonObject &args = {})
@@ -1037,6 +1148,254 @@ private slots:
         QCOMPARE(rig.store.unknownCaller(), roleenforce::UnknownCaller::Read);
         QSettings().remove(QStringLiteral("roles"));
     }
+
+    // --- Ein Aufrufer, der sich nicht mehr feststellen lässt, wird nicht bedient ---------------
+
+    void untraceableCallerIsNotServed_data()
+    {
+        QTest::addColumn<QString>("way");
+        QTest::addColumn<QString>("tool");
+        QTest::addColumn<QString>("setup");
+        QTest::addColumn<bool>("child");
+        for (const char *way : {"legacy", "batch", "modern"})
+            for (const char *tool : {"send_message", "send_text", "close_session"})
+                for (const char *setup : {"enforce", "log", "none"})
+                    for (bool child : {true, false}) {
+#if defined(Q_OS_WIN)
+                        // Der Testprozess selbst kann hier feststellbar bleiben; dann gelten seine Rechte.
+                        if (!child) continue;
+#endif
+                        QTest::addRow("%s %s %s %s", way, tool, setup, child ? "Kindprozess" : "Testprozess") << way << tool << setup << child;
+                    }
+    }
+    void untraceableCallerIsNotServed()
+    {
+        QFETCH(QString, way);
+        QFETCH(QString, tool);
+        QFETCH(QString, setup);
+        QFETCH(bool, child);
+        Rig rig(setup == QLatin1String("log") ? roleaudit::Mode::Log : roleaudit::Mode::Enforce);
+        if (setup == QLatin1String("none")) rig.store.replace(hierarchy::Hierarchy{});
+        rig.store.setUnknownCaller(roleenforce::UnknownCaller::Allow);
+        QVERIFY(rig.listen());
+        rig.useRealLookup(kW);
+        // Der Hinweis „Sie haben keine Rolle mehr“ ginge sonst in den Posteingang, den der Test beobachtet.
+        if (rig.mcp.m_briefTimer) rig.mcp.m_briefTimer->stop();
+        const quint16 port = quint16(rig.mcp.m_port);
+        const int target = rig.ids.value(kT);
+        const auto inbox = rig.mcp.m_taskStore.create(TaskStore::Kind::AwaitMessage, target, true, 0);
+        QVERIFY(!inbox.id.isEmpty());
+
+        const QJsonObject args = tool == QLatin1String("close_session")
+                                     ? QJsonObject{{"id", target}}
+                                     : QJsonObject{{"id", target}, {"text", "probe"}};
+        const QByteArray raw = packet(way, tool, args);
+        QVERIFY(child ? sendFromChildProcess(port, raw) : sendWithoutCaller(port, raw));
+        // Eine zweite Anfrage, die wartet: Ist sie beantwortet, war die erste an der Reihe.
+        QVERIFY(sendAndWait(port, legacyPacket(QStringLiteral("whoami"), {}, false), false).contains("200 OK"));
+        QTest::qWait(50);
+
+        QVERIFY2(rig.sessions.sessionById(target), "close_session hat gewirkt");
+        QCOMPARE(rig.backends.value(kT)->captured, QByteArray());
+        const TaskStore::Task *box = rig.mcp.m_taskStore.find(inbox.id);
+        QVERIFY(box && box->status == TaskStore::Status::Working);
+        QVERIFY(!rig.mcp.m_taskStore.hasBuffered(target));
+        // Das Protokoll nennt die Ablehnung, sobald es einen Aufbau gibt.
+        QTRY_COMPARE(rig.untraceableEntries(tool), setup == QLatin1String("none") ? 0 : 1);
+        // Der Eintrag gehört zu keiner Rolle und steht darum nicht in der Zusammenfassung je Rolle.
+        for (const auto &row : rig.store.audit().refusals(0).rows) QVERIFY2(!row.role.isEmpty(), qPrintable(row.tool));
+    }
+
+    void untraceableCallerDoesNotWaitForEvents_data()
+    {
+        QTest::addColumn<QString>("way");
+        for (const char *way : {"legacy", "batch", "modern"}) QTest::newRow(way) << way;
+    }
+    void untraceableCallerDoesNotWaitForEvents()
+    {
+        QFETCH(QString, way);
+        Rig rig;
+        QVERIFY(rig.listen());
+        rig.useRealLookup(kW);
+        const quint16 port = quint16(rig.mcp.m_port);
+        const int subscriber = rig.ids.value(kT);
+        AgentEventHub::instance()->subscribe(subscriber, {}, {});
+        const auto cleanup = qScopeGuard([&] { AgentEventHub::instance()->unsubscribe(subscriber); });
+        const QJsonObject args{{"sessionId", subscriber}, {"timeoutMs", 200}};
+        QVERIFY(sendFromChildProcess(port, packet(way, QStringLiteral("wait_for_events"), args)));
+        QTRY_COMPARE(rig.untraceableEntries(QStringLiteral("wait_for_events")), 1);
+        QVERIFY(rig.mcp.m_pendingPolls.isEmpty());
+    }
+
+    /// Schon vorher so: Ohne feststellbaren Aufrufer gibt es keinen Rollenbrief.
+    void untraceableCallerGetsNoRoleBrief()
+    {
+        Rig rig;
+        QVERIFY(rig.listen());
+        rig.useRealLookup(kW);
+        const quint16 port = quint16(rig.mcp.m_port);
+        const QByteArray ask = "GET /role-brief/claude HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n";
+        const QJsonObject before = rig.store.briefStateJson(kW);
+        QVERIFY(sendFromChildProcess(port, ask));
+        QVERIFY(sendAndWait(port, legacyPacket(QStringLiteral("whoami"), {}, false), false).contains("200 OK"));
+        QCOMPARE(rig.store.briefStateJson(kW), before);
+        // Gegenprobe: Wer wartet, bekommt ihn.
+        QVERIFY(sendAndWait(port, ask, false).contains("200 OK"));
+        QVERIFY(rig.store.briefStateJson(kW) != before);
+    }
+
+    /// Gegenprobe: Wer noch da ist, wird bedient wie bisher, auch mit geschlossener Senderichtung.
+    void traceableCallerIsServedAsBefore_data()
+    {
+        QTest::addColumn<QString>("way");
+        QTest::addColumn<bool>("half");
+        QTest::addColumn<bool>("inSession");
+        for (const char *way : {"legacy", "batch", "modern"})
+            for (bool half : {false, true})
+                for (bool in : {false, true})
+                    QTest::addRow("%s %s %s", way, half ? "halb" : "ganz", in ? "Sitzung" : "Programm") << way << half << in;
+    }
+    void traceableCallerIsServedAsBefore()
+    {
+        QFETCH(QString, way);
+        QFETCH(bool, half);
+        QFETCH(bool, inSession);
+        Rig rig;
+        rig.store.setUnknownCaller(roleenforce::UnknownCaller::Allow);
+        QVERIFY(rig.listen());
+        rig.useRealLookup(inSession ? kW : QString());
+        const quint16 port = quint16(rig.mcp.m_port);
+        const int target = rig.ids.value(kT);
+        const QByteArray r = sendAndWait(port, packet(way, QStringLiteral("send_text"), {{"id", target}, {"text", "probe"}}), half);
+        QVERIFY2(r.contains("200 OK"), r.constData());
+        QVERIFY2(!r.contains("caller-not-traceable"), r.constData());
+        // Als Worker erkannt: die Grenze seiner Rolle. Als Programm außerhalb: wie bisher erlaubt.
+        QCOMPARE(r.contains("role-denied"), inSession);
+        QCOMPARE(rig.backends.value(kT)->captured.contains("probe"), !inSession);
+        QCOMPARE(rig.untraceableEntries(QStringLiteral("send_text")), 0);
+    }
+
+    // --- Verbunden, aber QTmux findet das Programm dahinter nicht --------------------------------
+
+    void unidentifiedProgramIsRefusedUnderEnforce_data()
+    {
+        QTest::addColumn<QString>("way");
+        QTest::addColumn<QString>("setup");
+        for (const char *way : {"legacy", "batch", "modern"})
+            for (const char *setup : {"enforce", "locked", "damaged", "log", "off", "none"})
+                QTest::addRow("%s %s", way, setup) << way << setup;
+    }
+    void unidentifiedProgramIsRefusedUnderEnforce()
+    {
+        QFETCH(QString, way);
+        QFETCH(QString, setup);
+        Rig rig(setup == QLatin1String("log") ? roleaudit::Mode::Log
+                : setup == QLatin1String("off") ? roleaudit::Mode::Off : roleaudit::Mode::Enforce);
+        if (setup == QLatin1String("none")) rig.store.replace(hierarchy::Hierarchy{});
+        rig.store.setUnknownCaller(roleenforce::UnknownCaller::Allow);
+        QVERIFY(rig.listen());
+        rig.useRealLookup();
+        const bool notLoaded = setup == QLatin1String("locked") || setup == QLatin1String("damaged");
+        if (notLoaded) QVERIFY(spoil(rig, setup));
+        rig.mcp.m_clientPidForTest = [](quint16, quint16) { return qint64(-1); };
+        const int target = rig.ids.value(kT);
+        const QByteArray r = sendAndWait(quint16(rig.mcp.m_port),
+                                         packet(way, QStringLiteral("send_text"), {{"id", target}, {"text", "probe"}}), false);
+        const bool refuse = notLoaded || setup == QLatin1String("enforce");
+        QVERIFY2(r.contains("200 OK"), r.constData());
+        QCOMPARE(r.contains("caller-not-identified"), refuse);
+        QCOMPARE(r.contains("role-denied"), refuse);
+        QCOMPARE(rig.backends.value(kT)->captured.contains("probe"), !refuse);
+        QCOMPARE(rig.untraceableEntries(QStringLiteral("send_text"), "caller-not-identified"), refuse ? 1 : 0);
+        for (const auto &row : rig.store.audit().refusals(0).rows) QVERIFY2(!row.role.isEmpty(), qPrintable(row.tool));
+        const QJsonObject said = roleenforce::unidentifiedProgram().toJson();
+        QVERIFY(said.value("message").toString().contains(QLatin1String("QTmux")));
+    }
+
+    /// Ein feststellbares Programm außerhalb jeder Sitzung folgt allein der Einstellung.
+    void outsideProgramFollowsTheSetting_data()
+    {
+        QTest::addColumn<QString>("level");
+        QTest::addColumn<QString>("reads");
+        QTest::addColumn<QString>("writes");
+        QTest::newRow("allow") << "allow" << "" << "";
+        QTest::newRow("read") << "read" << "" << "unknown-caller-read-only";
+        QTest::newRow("deny") << "deny" << "unknown-caller" << "unknown-caller";
+    }
+    void outsideProgramFollowsTheSetting()
+    {
+        QFETCH(QString, level);
+        QFETCH(QString, reads);
+        QFETCH(QString, writes);
+        Rig rig;
+        rig.store.setUnknownCaller(roleenforce::unknownCallerFromKey(level));
+        QVERIFY(rig.listen());
+        rig.useRealLookup();
+        const quint16 port = quint16(rig.mcp.m_port);
+        const int target = rig.ids.value(kT);
+        const auto reason = [](const QPair<bool, QString> &r) {
+            return QJsonDocument::fromJson(r.second.toUtf8()).object().value("reason").toString();
+        };
+        QCOMPARE(reason(httpCall(port, QStringLiteral("read_screen"), {{"id", target}})), reads);
+        QCOMPARE(reason(httpCall(port, QStringLiteral("send_text"), {{"id", target}, {"text", "probe"}})), writes);
+        QCOMPARE(rig.backends.value(kT)->captured.contains("probe"), writes.isEmpty());
+    }
+
+    /// Wer wartet, wird nie abgewiesen: mehrere zugleich, auch wenn die Suche nicht gleich fündig wird.
+    void waitingCallersAreServed_data()
+    {
+        QTest::addColumn<int>("missesPerCaller");
+        QTest::newRow("sofort gefunden") << 0;
+        QTest::newRow("erst beim dritten Mal") << 2;
+    }
+    void waitingCallersAreServed()
+    {
+        QFETCH(int, missesPerCaller);
+        Rig rig;
+        QVERIFY(rig.listen());
+        rig.useRealLookup(kW);
+        QHash<quint16, int> asked;
+        rig.mcp.m_clientPidForTest = [&](quint16 client, quint16 server) {
+            return asked[client]++ < missesPerCaller ? qint64(-1) : procinfo::pidOfTcpClient(client, server);
+        };
+        const QByteArray raw = legacyPacket(QStringLiteral("send_message"), {{"id", rig.ids.value(kC)}, {"text", "probe"}}, false);
+        constexpr int kCallers = 20;
+        std::vector<std::unique_ptr<QTcpSocket>> socks;
+        for (int i = 0; i < kCallers; ++i) {
+            socks.push_back(std::make_unique<QTcpSocket>());
+            socks.back()->connectToHost(QHostAddress::LocalHost, quint16(rig.mcp.m_port));
+            QVERIFY(socks.back()->waitForConnected(5000));
+            socks.back()->write(raw);
+        }
+        for (const auto &s : socks) {
+            QTRY_COMPARE_WITH_TIMEOUT(s->state(), QAbstractSocket::UnconnectedState, 30000);
+            const QByteArray r = s->readAll();
+            QVERIFY2(r.contains("messageId"), r.constData());
+            QVERIFY2(!r.contains("role-denied"), r.constData());
+            // Als Worker erkannt, nicht bloß durchgelassen.
+            QVERIFY2(r.contains("#" + QByteArray::number(rig.ids.value(kW)) + " "), r.constData());
+        }
+        QCOMPARE(asked.size(), kCallers);
+        QCOMPARE(rig.untraceableEntries(QStringLiteral("send_message")), 0);
+        QCOMPARE(rig.untraceableEntries(QStringLiteral("send_message"), "caller-not-identified"), 0);
+    }
+
+    /// Auch mit geschlossener Senderichtung genügt es, wenn erst eine spätere Suche den Prozess findet.
+    void halfClosedCallerIsFoundLater()
+    {
+        Rig rig;
+        QVERIFY(rig.listen());
+        rig.useRealLookup(kW);
+        int asked = 0;
+        rig.mcp.m_clientPidForTest = [&](quint16 client, quint16 server) {
+            return asked++ < 2 ? qint64(-1) : procinfo::pidOfTcpClient(client, server);
+        };
+        const QByteArray r = sendAndWait(quint16(rig.mcp.m_port),
+                                         legacyPacket(QStringLiteral("send_message"), {{"id", rig.ids.value(kC)}, {"text", "probe"}}, false), true);
+        QVERIFY2(r.contains("messageId"), r.constData());
+        QCOMPARE(asked, 3);
+    }
+
 };
 
 }  // namespace qtmux
@@ -1044,6 +1403,8 @@ private slots:
 int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
+    if (const int port = qEnvironmentVariableIntValue("QTMUX_ENFORCE_SEND_PORT"); port > 0)
+        return qtmux::sendWithoutCaller(quint16(port), QByteArray::fromBase64(qgetenv("QTMUX_ENFORCE_SEND_DATA"))) ? 0 : 3;
     QStandardPaths::setTestModeEnabled(true);
     if (!qtmux_test::useOwnSettings(QStringLiteral("QTmuxMcpEnforceTest"))) return 1;
     qtmux::TestMcpEnforce t;

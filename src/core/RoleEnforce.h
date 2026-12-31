@@ -82,6 +82,16 @@ Verdict judgeWithoutStructure(UnknownCaller uc, const roleaccess::Caller &c, con
 /// Die Prüfung selbst ist gescheitert (Ausnahme): unter `enforce` abgelehnt (`role-check-failed`).
 Verdict checkFailed();
 
+/// Ein Aufrufer, der sich nicht mehr feststellen lässt, wird nicht bedient. Gilt in jedem Modus, mit
+/// und ohne Aufbau und unabhängig von `UnknownCaller`.
+inline constexpr const char *kUntraceableCaller = "caller-not-traceable";
+Verdict untraceableCaller();
+
+/// Die Verbindung steht, aber QTmux findet das Programm dahinter nicht. Nur unter `enforce` mit Aufbau,
+/// dort unabhängig von `UnknownCaller`.
+inline constexpr const char *kUnidentifiedProgram = "caller-not-identified";
+Verdict unidentifiedProgram();
+
 /// `withoutRole` unter `enforce`: abgelehnt, bevor etwas entsteht (`without-role-not-allowed`). Eine Sitzung
 /// ohne Rolle wäre dort von jeder Einschränkung frei.
 Verdict withoutRoleRefused();

@@ -351,7 +351,8 @@ Unter **Einstellungen › „Rechte der Rollen“** stellen Sie ein:
   erfährt den Grund. Unter Windows lässt sich der Schalter noch nicht einschalten.
 - **„Nicht erkannte Programme“:** Das sind Aufrufer, die QTmux keiner Sitzung zuordnen kann, etwa aus dem Netz. „Wie
   heute“ (Vorgabe) lässt sie alles tun, „Nur lesen“ erlaubt nur Lesendes, „Ablehnen“ nichts. Die Wahl gilt nur, solange
-  Rechte durchgesetzt werden.
+  Rechte durchgesetzt werden. Kann QTmux das Programm selbst nicht feststellen, etwa weil es unter einem anderen Benutzer
+  läuft, lehnt es den Aufruf dann in jeder Stufe ab.
 - **„Abgelehnte Aufrufe“:** die Liste dazu. Sie enthält nie Texte oder Bildschirminhalte.
 
 Eine Sitzung, die der Coordinator eines Projekts anlegt, wird in beiden Fällen von selbst Worker in seinem Projekt. Beim
@@ -370,7 +371,7 @@ nichts wird abgelehnt.
 **Was die Rechte nicht leisten.** Sie wirken allein an der MCP-Schnittstelle von QTmux. Was ein Agent in seinem eigenen
 Terminal tut, prüfen sie nicht: QTmux verhindert zum Beispiel kein `git push`. Auch die Dateien, in denen QTmux
 Aufbau und Aufträge ablegt, schützt es nicht vor anderen Programmen Ihres Benutzerkontos. Und solange „Nicht erkannte
-Programme“ auf „Wie heute“ steht, gelten für solche Aufrufer keine Grenzen. Rollen ordnen die Zusammenarbeit, sie sind
+Programme“ auf „Wie heute“ steht, gelten für solche Aufrufer keine Grenzen, sofern QTmux das Programm feststellen kann. Rollen ordnen die Zusammenarbeit, sie sind
 kein Schutz vor einem böswilligen Programm.
 
 ## 9 Der Weg eines Auftrags

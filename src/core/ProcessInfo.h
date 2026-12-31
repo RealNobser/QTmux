@@ -26,6 +26,13 @@ qint64 pidOfTcpClient(quint16 clientPort, quint16 serverPort);
 /// Sekunden), und die im GUI-Thread laufen.
 bool tcpClientBelongsTo(qint64 rootPid, quint16 clientPort, quint16 serverPort);
 
+/// Steht die TCP-Verbindung hinter diesem Deskriptor nachweislich noch von beiden Seiten? Liest
+/// nichts weg. Alles, was sich nicht feststellen lässt, ist „nein“.
+bool peerProvenConnected(qintptr socketDescriptor);
+
+/// Gibt es den Prozess gerade?
+bool exists(qint64 pid);
+
 /// Vorfahrenkette von `pid` (inkl. `pid` selbst), aufsteigend bis zur Wurzel.
 /// Damit lässt sich ein verbundener Client-Prozess seiner QTmux-Session zuordnen
 /// (Client → … → Shell-PID der Session). Nötig, weil aktuelle macOS-Versionen das

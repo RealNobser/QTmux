@@ -1,5 +1,6 @@
 #include "RoleAudit.h"
 
+#include "RoleEnforce.h"
 #include "SafeFileRead.h"
 
 #include <QDateTime>
@@ -465,7 +466,10 @@ QJsonObject Entry::toJson() const
                   {"check", check},
                   {"caller", QJsonObject{{"uid", callerUid},
                                           {"role", callerRole},
-                                          {"source", callerClaimed ? QStringLiteral("claimed")
+                                          {"source", decision.value(QLatin1String("callerKind")).toString()
+                                                             == QLatin1String("unrecognized")
+                                                         ? QStringLiteral("unrecognized")
+                                                     : callerClaimed ? QStringLiteral("claimed")
                                                                    : QStringLiteral("detected")}}},
                   {"first", iso(firstMs)},
                   {"last", iso(lastMs)},
@@ -643,6 +647,11 @@ RefusalSummary AuditLog::refusals(qint64 sinceMs) const
             || target == mcptoolroles::targetKindKey(mcptoolroles::TargetKind::Senders))
             return;
         const QJsonObject caller = o.value(QLatin1String("caller")).toObject();
+        // Ohne feststellbaren Aufrufer gehört der Eintrag zu keiner Rolle.
+        const QString reason = o.value(QLatin1String("decision")).toObject().value(QLatin1String("reason")).toString();
+        if (reason == QLatin1String(roleenforce::kUntraceableCaller)
+            || reason == QLatin1String(roleenforce::kUnidentifiedProgram))
+            return;
         const bool enforced = o.value(QLatin1String("enforced")).toBool();
         Call &c = calls[QStringList{caller.value(QLatin1String("uid")).toString(), tool, QString::number(first),
                                     enforced ? QStringLiteral("x") : QString()}.join(QChar(0x1f))];

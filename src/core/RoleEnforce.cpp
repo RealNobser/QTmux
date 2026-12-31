@@ -223,6 +223,25 @@ Verdict checkFailed()
     return v;
 }
 
+Verdict untraceableCaller()
+{
+    Verdict v;
+    v.refused = true;
+    v.reason = QLatin1String(kUntraceableCaller);
+    v.message = tr("Ein Aufrufer, der sich nicht mehr feststellen lässt, wird nicht bedient.");
+    return v;
+}
+
+Verdict unidentifiedProgram()
+{
+    Verdict v;
+    v.refused = true;
+    v.reason = QLatin1String(kUnidentifiedProgram);
+    v.message = tr("QTmux kann das Programm hinter diesem Aufruf nicht feststellen, etwa weil es unter einem anderen "
+                   "Benutzer läuft. Solange Rechte durchgesetzt werden, wird der Aufruf darum abgelehnt.");
+    return v;
+}
+
 Verdict withoutRoleRefused()
 {
     Verdict v;

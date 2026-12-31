@@ -259,6 +259,24 @@ roleenforce::Verdict McpServer::auditCall(const QString &name, const QJsonObject
     return enforce ? roleenforce::checkFailed() : allowed;
 }
 
+roleenforce::Verdict McpServer::judgeTrace(const CallerLookup &who, const QString &tool) {
+    if (who.trace == Trace::Known) return {};
+    HierarchyStore *st = hierarchyStore();
+    // Ein Aufbau, der sich nicht laden ließ, zählt wie ein vorhandener (lieber nein als ungeprüft).
+    const bool setup = st && (roleenforce::hasSetup(st->hierarchy()) || st->structureUnknown());
+    if (who.trace == Trace::Unidentified && !(setup && st->checkMode() == roleaudit::Mode::Enforce)) return {};
+    const roleenforce::Verdict v = who.trace == Trace::Lost ? roleenforce::untraceableCaller()
+                                                            : roleenforce::unidentifiedProgram();
+    if (setup && st->checkMode() != roleaudit::Mode::Off) {
+        roleaudit::Entry e;
+        e.tool = tool;
+        e.enforced = true;   // auch bei `log` wirklich abgelehnt
+        e.decision = QJsonObject{{"allowed", false}, {"callerKind", "unrecognized"}, {"reason", v.reason}};
+        st->recordAudit({e});
+    }
+    return v;
+}
+
 bool McpServer::enforcingFor(const roleaccess::Caller &c) const {
     const HierarchyStore *st = hierarchyStore();
     if (!st || st->checkMode() != roleaudit::Mode::Enforce) return false;
@@ -879,7 +897,7 @@ void McpServer::noteBriefHandedOver(int sessionId, rolebrief::Way way, const QSt
 void McpServer::sendRoleBrief(QTcpSocket *sock, const QString &agentIdIn) {
     QString body;
     if (briefsPossible()) {
-        const int caller = callerSessionFor(sock);
+        const int caller = callerFor(sock).sessionId;
         const QString brief = roleBriefFor(caller);
         if (!brief.isEmpty()) {
             // Der Hook nennt seinen Agenten im Pfad; sonst der erkannte Agent der Sitzung.
@@ -1381,7 +1399,21 @@ void McpServer::onReadyRead(QTcpSocket *sock) {
         // Fallback für post_event/subscribe_events ohne explizites sessionId-Argument.
         m_callerSessionId = -1;
         if (m == QLatin1String("initialize") || m == QLatin1String("tools/call")) {
-            m_callerSessionId = callerSessionFor(sock);
+            const CallerLookup who = callerFor(sock);
+            if (m == QLatin1String("tools/call")) {
+                const roleenforce::Verdict v =
+                    judgeTrace(who, doc.object().value("params").toObject().value("name").toString());
+                if (v.refused) {
+                    sendHttpJson(sock, toolResponse(doc.object().value("id"),
+                                                    QString::fromUtf8(QJsonDocument(v.toJson()).toJson(QJsonDocument::Compact)),
+                                                    true, false));
+                    return;
+                }
+            } else if (who.trace == Trace::Lost) {
+                sendHttpJson(sock, QJsonDocument(roleenforce::untraceableCaller().toJson()).toJson(QJsonDocument::Compact), 403);
+                return;
+            }
+            m_callerSessionId = who.sessionId;
             if (m_callerSessionId >= 0 && m_sessions)
                 if (Session *s = m_sessions->sessionById(m_callerSessionId))
                     s->setMcpController(true);
@@ -1418,11 +1450,25 @@ void McpServer::onReadyRead(QTcpSocket *sock) {
         // Regel: Jede Anfrage bestimmt ihren Aufrufer selbst — ein Stapel erbte sonst den
         // der vorigen Anfrage (fremder Absender bei send_message, fremde Auskunft bei
         // message_status).
-        m_callerSessionId = callerSessionFor(sock);
+        m_callerSessionId = -1;
+        const CallerLookup who = callerFor(sock);
+        m_callerSessionId = who.sessionId;
         if (m_callerSessionId >= 0 && m_sessions)
             if (Session *s = m_sessions->sessionById(m_callerSessionId)) s->setMcpController(true);
         QJsonArray out;
         for (const QJsonValue &v : doc.array()) {
+            const QJsonObject call = v.toObject();
+            if (call.value("method").toString() == QLatin1String("tools/call")) {
+                const roleenforce::Verdict no = judgeTrace(who, call.value("params").toObject().value("name").toString());
+                if (no.refused) {
+                    if (call.contains("id"))
+                        out.append(QJsonDocument::fromJson(
+                                       toolResponse(call.value("id"),
+                                                    QString::fromUtf8(QJsonDocument(no.toJson()).toJson(QJsonDocument::Compact)),
+                                                    true, false)).object());
+                    continue;
+                }
+            }
             bool isNotification = false;
             const QJsonObject resp = handleRpc(v.toObject(), isNotification);
             if (!isNotification) out.append(resp);
@@ -1433,31 +1479,58 @@ void McpServer::onReadyRead(QTcpSocket *sock) {
     }
 }
 
-int McpServer::callerSessionFor(const QTcpSocket *sock) const {
-    if (m_callerResolverForTest) return m_callerResolverForTest(sock);
-    return sessionIdForClient(sock);
+McpServer::CallerLookup McpServer::callerFor(const QTcpSocket *sock) const {
+    if (m_callerResolverForTest) return {m_callerResolverForTest(sock), Trace::Known};
+    return lookUpClient(sock);
 }
 
-int McpServer::sessionIdForClient(const QTcpSocket *sock) const {
-    if (!m_sessions || !sock) return -1;
+McpServer::CallerLookup McpServer::lookUpClient(const QTcpSocket *sock) const {
+    constexpr CallerLookup outside{-1, Trace::Known}, lost{-1, Trace::Lost};
+    if (!m_sessions || !sock) return outside;
+    // Ohne Adresse steht nicht einmal fest, ob der Aufrufer auf diesem Rechner sitzt.
+    if (sock->peerAddress().isNull()) return lost;
     // 🔑 Nur bei lokalem Peer. Die Zuordnung „Client-Port → PID" sucht einen Prozess
     // AUF DIESER MASCHINE; kommt die Verbindung aus dem Netz, gibt es ihn hier nicht,
     // und ein lokaler Prozess mit zufällig gleichem Quellport würde fälschlich zur
     // Controller-Session erklärt (roter Tab, falscher Ereignis-Empfänger). „Unbekannt"
     // (-1) ist der einzig ehrliche Wert — den Rückgabeweg gibt es ohnehin schon.
-    if (!sock->peerAddress().isLoopback()) return -1;
+    if (!sock->peerAddress().isLoopback()) return outside;
     const quint16 clientPort = static_cast<quint16>(sock->peerPort());
-    // Welcher lokale Prozess hält die Verbindung zu unserem Port?
-    const qint64 pid = procinfo::pidOfTcpClient(clientPort, static_cast<quint16>(m_port));
-    if (pid <= 0) return -1;
-    // Den Client seiner Session zuordnen: seine Vorfahrenkette enthält die
-    // Shell-PID genau einer Session (Agent läuft als Kind dieser Shell).
-    const QList<qint64> chain = procinfo::ancestorPids(pid);
-    for (Session *s : m_sessions->sessions()) {
-        const qint64 spid = s->processId();
-        if (spid > 0 && chain.contains(spid)) return s->id();
+    const quint16 serverPort = static_cast<quint16>(m_port);
+    const auto connected = [sock] {
+        return sock->state() == QAbstractSocket::ConnectedState
+               && procinfo::peerProvenConnected(sock->socketDescriptor());
+    };
+    // 🔑 Regel: Ein Aufrufer, der sich nicht mehr feststellen lässt, wird nicht bedient. `connected()`
+    // immer erst NACH der Suche fragen. Ein verbundener Aufrufer, dessen Prozess QTmux nicht
+    // ansehen darf (etwa der eines anderen Benutzers), ist `Unidentified`: Darüber urteilt `judgeTrace`.
+    // Mehrere Durchgänge, damit ein Prozess, der eben entsteht oder endet, niemanden abweist, der wartet.
+    const auto findPid = [&] {
+        return m_clientPidForTest ? m_clientPidForTest(clientPort, serverPort)
+                                  : procinfo::pidOfTcpClient(clientPort, serverPort);
+    };
+    const auto notFound = [&] { return connected() ? CallerLookup{-1, Trace::Unidentified} : lost; };
+    CallerLookup result = lost;
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        // Welcher lokale Prozess hält die Verbindung zu unserem Port?
+        const qint64 pid = findPid();
+        if (pid <= 0) {
+            result = notFound();
+            continue;
+        }
+        // Den Client seiner Session zuordnen: seine Vorfahrenkette enthält die
+        // Shell-PID genau einer Session (Agent läuft als Kind dieser Shell).
+        const QList<qint64> chain = procinfo::ancestorPids(pid);
+        for (Session *s : m_sessions->sessions()) {
+            const qint64 spid = s->processId();
+            if (spid > 0 && chain.contains(spid)) return {s->id(), Trace::Known};
+        }
+        // „Außerhalb jeder Session“ nur, wenn eine zweite Lesung dasselbe ergibt. Bis zur Wurzel
+        // reicht die Kette oft nicht: Vorfahren anderer Benutzer sind nicht lesbar.
+        if (findPid() == pid && procinfo::ancestorPids(pid) == chain && procinfo::exists(pid)) return outside;
+        result = notFound();
     }
-    return -1;
+    return result;
 }
 
 // --- Inter-Agenten-Benachrichtigung: Long-Poll ------------------------------
@@ -1473,13 +1546,14 @@ static quint64 seqArgument(const QJsonValue &v) {
     return static_cast<quint64>(d);
 }
 
-int McpServer::subscriberSessionId(const QJsonObject &args, const QTcpSocket *sock) const {
+int McpServer::subscriberSessionId(const QJsonObject &args) const {
     // QTMUX-166: Zuerst der Prozess, der verbindet (mcpaccess::resolveCaller). Das
     // Argument gilt nur, wenn QTmux ihn keiner Sitzung zuordnen kann — bei einem Peer aus
     // dem Netz etwa; dann muss der Aufrufer `sessionId` mitgeben (die Antwort sagt das
     // auch, s. beginLongPoll). Bei einem Widerspruch: kCallerConflict.
+    // Der Aufrufer ist der, über den die Rechte-Regel eben geurteilt hat: keine zweite Suche.
     const mcpaccess::Caller who =
-        mcpaccess::resolveCaller(callerSessionFor(sock), args.value("sessionId").toInt(0));
+        mcpaccess::resolveCaller(m_callerSessionId, args.value("sessionId").toInt(0));
     return who.conflict ? kCallerConflict : who.id;
 }
 
@@ -1538,7 +1612,7 @@ int McpServer::eventCapableSources(int subscriberSessionId) const {
 void McpServer::beginLongPoll(QTcpSocket *sock, const QJsonValue &rpcId,
                               const QJsonObject &args, bool modern) {
     auto *hub = AgentEventHub::instance();
-    const int subId = subscriberSessionId(args, sock);
+    const int subId = subscriberSessionId(args);
 
     // afterSeq: expliziter Cursor, sonst „ab jetzt" (nur künftige Ereignisse).
     const bool hasCursor = args.contains(QStringLiteral("afterSeq"));
@@ -1554,7 +1628,7 @@ void McpServer::beginLongPoll(QTcpSocket *sock, const QJsonValue &rpcId,
     if (subId == kCallerConflict) {
         reply(QJsonObject{{"events", QJsonArray{}}, {"nextSeq", static_cast<double>(afterSeq)},
                           {"error", mcpaccess::callerConflictText(
-                                        callerSessionFor(sock), args.value("sessionId").toInt(0))}});
+                                        m_callerSessionId, args.value("sessionId").toInt(0))}});
         return;
     }
     // Ohne gültige Subscriber-Session: leer + Fehlerhinweis (kein Warten).
@@ -3481,7 +3555,7 @@ void McpServer::handleModern(QTcpSocket *sock, const QJsonObject &req) {
         // Weg 1 des Rollenbriefs. Ohne Bestand kein Aufwand und keine Zuordnung.
         QString brief;
         if (briefsPossible()) {
-            const int caller = callerSessionFor(sock);
+            const int caller = callerFor(sock).sessionId;
             brief = roleBriefFor(caller);
             noteBriefHandedOver(caller, rolebrief::Way::Connect, brief, QStringLiteral("discover"));
             scheduleNoticeFlush(caller);   // D3: neue Verbindung
@@ -3504,7 +3578,14 @@ void McpServer::handleModern(QTcpSocket *sock, const QJsonObject &req) {
     if (method == QLatin1String("tools/call")) {
         const QString name = params.value("name").toString();
         const QJsonObject args = params.value("arguments").toObject();
-        m_callerSessionId = callerSessionFor(sock);
+        m_callerSessionId = -1;
+        const CallerLookup who = callerFor(sock);
+        if (const roleenforce::Verdict v = judgeTrace(who, name); v.refused) {
+            sendHttpJson(sock, toolResponse(id, QString::fromUtf8(QJsonDocument(v.toJson()).toJson(QJsonDocument::Compact)),
+                                            true, true));
+            return;
+        }
+        m_callerSessionId = who.sessionId;
         if (m_callerSessionId >= 0 && m_sessions)
             if (Session *s = m_sessions->sessionById(m_callerSessionId)) s->setMcpController(true);
         auto refused = [&] {
