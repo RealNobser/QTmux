@@ -17,6 +17,7 @@
 
 #include "HistoryDump.h"
 #include "ITerminalBackend.h"
+#include "ScreenLinks.h"
 #include "Session.h"
 #include "VtScreen.h"
 
@@ -63,6 +64,7 @@ private slots:
     void restoredMarkerDoesNotAccumulate();
     void agentNoteSaysResuming();
     void agentNoteSaysFreshAndIsFiltered();
+    void sessionNumbersOfAnEarlierRunAreNoLinks();
 
 private:
     static QString rowText(const VtScreen &vt, int row);
@@ -427,6 +429,38 @@ void TestRestoreHistory::agentNoteSaysFreshAndIsFiltered() {
     QCOMPARE(t2.count(QStringLiteral("QTmux: Agent")), 1);   // nur die NEUE Note
     QVERIFY(t2.contains(QStringLiteral("Fortsetzung der letzten Unterhaltung angefordert")));
     QVERIFY(!t2.contains(QStringLiteral("startet ohne bisherige Unterhaltung")));
+}
+
+// Sitzungsnummern werden je Lauf neu vergeben: „#19“ im eingespielten Verlauf führt nirgends hin, in neuer
+// Ausgabe schon. Das gilt auch, nachdem sich die Größe geändert hat.
+void TestRestoreHistory::sessionNumbersOfAnEarlierRunAreNoLinks() {
+    Session sess;
+    auto *fake = new FakeBackend;
+    sess.attachBackend(fake, Session::Type::Shell, 80, 24);
+    sess.setPendingHistory(dumpWithLongLine(QStringLiteral("alt #19")));
+    fake->feed(QByteArrayLiteral("wartend #19\r\n"));            // kommt vor der ersten Messung an
+
+    // Nummer der Sitzung, auf die „#19“ in der Zeile mit diesem Anfang zeigt; 0 = kein Link, -1 = Zeile fehlt.
+    const auto numberIn = [&sess](const QString &start) {
+        const VtScreen &sc = *sess.screen();
+        for (int row = 0; row < sc.scrollbackCount() + sc.rows(); ++row) {
+            const ScreenLinks::Line line = ScreenLinks::logicalLine(sc, row);
+            if (!line.text.startsWith(start + QStringLiteral(" #19"))) continue;
+            return ScreenLinks::sessionAt(sc, line, {19}, row, int(start.size()) + 2).session;
+        }
+        return -1;
+    };
+    sess.resize(120, 30);
+    fake->feed(QByteArrayLiteral("neu #19\r\n"));
+    for (const QSize &size : {QSize(120, 30), QSize(60, 30), QSize(100, 12)}) {
+        sess.resize(size.width(), size.height());
+        QCOMPARE(numberIn(QStringLiteral("alt")), 0);
+        QCOMPARE(numberIn(QStringLiteral("wartend")), 19);
+        QCOMPARE(numberIn(QStringLiteral("neu")), 19);
+    }
+    fake->feed(QByteArrayLiteral("danach #19\r\n"));
+    QCOMPARE(numberIn(QStringLiteral("danach")), 19);
+    QCOMPARE(numberIn(QStringLiteral("alt")), 0);
 }
 
 QTEST_MAIN(TestRestoreHistory)

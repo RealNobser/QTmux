@@ -10,6 +10,7 @@
 #include "RoleSetup.h"
 #include "Session.h"
 #include "SessionModel.h"
+#include "VtScreen.h"
 #include "Window.h"
 #include "WindowModel.h"
 
@@ -565,6 +566,32 @@ private slots:
         again.load();
         QVERIFY(again.hierarchy().project(pid));
         check(again.hierarchy());
+    }
+
+    /// Der Pfad, den die Shell eines anderen Rechners meldet (OSC 7), ist kein Verzeichnis hier: Die Ausgangssitzung
+    /// kommt nur mit, wenn sie auf diesem Rechner im Projekt arbeitet.
+    void theOriginOnAnotherComputerStaysOut()
+    {
+        for (const bool remote : {false, true}) {
+            Rig rig;
+            rig.setup.m_infosForTest = nullptr;         // das Verzeichnis kommt aus der Sitzung selbst
+            rig.setup.setSessions(&rig.sessions);
+            const QString uid = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-0000000000a1"), {}, {});
+            auto *self = static_cast<Session *>(rig.sessions.sessionAt(0));
+            QCOMPARE(self->uid(), uid);
+            self->screen()->inputWrite(QByteArray("\033]7;file://") + (remote ? "qtmux-fremder-rechner" : "") + "/w/alpha/src\033\\");
+            QCOMPARE(self->workingDirectory(), QStringLiteral("/w/alpha/src"));         // beide Male derselbe Pfad
+            QCOMPARE(self->workingDirectoryIsRemote(), remote);
+
+            const QVariantMap plan = rig.setup.planRoleSet("/w/alpha", uid);
+            QCOMPARE(plan.value("origin").toMap().value("uid").toString(), uid);
+            QCOMPARE(plan.value("origin").toMap().value("joins").toBool(), !remote);
+            const QVariantMap res = rig.setup.executeRoleSet("/w/alpha", plan.value("fingerprint").toString(), "Alpha", "AL", {}, uid);
+            QVERIFY2(res.value("ok").toBool(), qPrintable(res.value("error").toString()));
+            const auto m = rig.store.hierarchy().membershipOf(uid);
+            QCOMPARE(bool(m), !remote);
+            if (m) QCOMPARE(*m, (hierarchy::Membership{uid, {NodeKind::Project, res.value("projectId").toString()}, Role::None, {}}));
+        }
     }
 
     /// Endet sie oder bekommt sie einen Platz, während der Dialog offen steht, gilt der gezeigte Plan nicht mehr.
