@@ -171,7 +171,7 @@ ApplicationWindow {
     function openRoleSetDialog(dir, sessionId) {
         const own = dir === undefined
         const sid = own ? window.windowActiveSessionId(windows.windowById(window.activeWindowId)) : sessionId
-        roleSetDialog.start(own ? window.currentWorkingDir() : dir, sid >= 0 ? roleOverview.uidForId(sid) : "")
+        roleSetDialog.startFrom(own ? window.currentWorkingDir() : dir, sid >= 0 ? roleOverview.uidForId(sid) : "")
     }
     function openFamilySetDialog(familyId) { roleSetDialog.startFamily(familyId) }
     // Flyout-Zeile zur Zugehörigkeit (leer, solange die Sitzung zu keinem Projekt gehört).

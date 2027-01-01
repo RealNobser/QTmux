@@ -533,7 +533,7 @@ private slots:
         QSignalSpy created(rig.dlg, SIGNAL(roleSetCreated(QString,int)));
         const auto seen = [&] { const auto l = all(rig.dlg, "originText"); return !l.isEmpty() && l.first()->isVisible() ? l.first()->property("text").toString() : QString(); };
         const auto start = [&](const QVariant &from) {
-            QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/alpha")), Q_ARG(QVariant, from)));
+            QVERIFY(QMetaObject::invokeMethod(rig.dlg, "startFrom", Q_ARG(QVariant, QStringLiteral("/w/alpha")), Q_ARG(QVariant, from)));
             QTRY_VERIFY(rig.dlg->property("opened").toBool());
         };
         start(QString());                       // vom Projektkopf: keine
@@ -558,6 +558,24 @@ private slots:
         QCOMPARE(created.first(), (QVariantList{QStringLiteral("alpha"), 3}));      // sie zählt nicht als angelegt
         QCOMPARE(rig.store.hierarchy().membershipOf(uid)->role, hierarchy::Role::None);
         QVERIFY(!rig.store.hierarchy().membershipOf(uidOf(2)));
+    }
+
+    /// Dasselbe auf Englisch, vor dem Anlegen: Der Satz nennt, was der Coordinator danach darf.
+    void roleSetNamesTheSessionItStartsFromInEnglish()
+    {
+        QTranslator en;
+        QVERIFY(en.load(QStringLiteral(QTMUX_EN_QM)) && QCoreApplication::installTranslator(&en));
+        const auto back = qScopeGuard([&] { QCoreApplication::removeTranslator(&en); });
+        Rig rig(m_dir.path());
+        const QString uid = rig.add(1, QStringLiteral("/w/alpha"));
+        QVERIFY(rig.open("RoleSetDialog"));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "startFrom", Q_ARG(QVariant, QStringLiteral("/w/alpha")), Q_ARG(QVariant, uid)));
+        QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        QQuickItem *line = all(rig.dlg, "originText").value(0);
+        QVERIFY(line && line->isVisible());
+        const QString text = line->property("text").toString();
+        QVERIFY2(text.endsWith(QStringLiteral(" joins the project without a role. The coordinator may then read, operate and close the session.")), qPrintable(text));
+        QCOMPARE(rig.sessions.count(), 1);
     }
 
     /// Start aus dem Dock: QTmux findet den Agenten im eigenen PATH nicht, die Shell der Sitzung vielleicht schon.

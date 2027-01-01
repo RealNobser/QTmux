@@ -54,7 +54,9 @@ AppDialog {
     // `uid`: die Sitzung, aus der heraus der Mensch anlegt (QTMUX-209). Gemerkt ist sie beim Öffnen, damit ein
     // Wechsel des Fensters danach keine andere ins Projekt nimmt.
     property string originUid: ""
-    function start(startDir, uid) {
+    function start(startDir) { dlg.startFrom(startDir, "") }
+    // `uid`: die Sitzung, aus der heraus der Mensch den Dialog öffnet; sie kommt ohne Rolle mit (QTMUX-209).
+    function startFrom(startDir, uid) {
         if (dlg.busy || dlg.visible) return
         dlg.familyId = ""
         dlg.originUid = uid || ""
