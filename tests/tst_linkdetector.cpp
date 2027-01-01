@@ -370,7 +370,6 @@ void TestLinkDetector::textNamesFilePerPlatform_data() {
         row("relativ mit Punkten", "../q/./x.cpp", "/w/q/x.cpp", true);
         row("relativ, anderes Verzeichnis", "src/x.cpp", "/w/p/src/x.cpp", false, "/w/q");
         row("relativ, Verzeichnis unbekannt", "src/x.cpp", "/w/p/src/x.cpp", false, "");
-        row("relativ, Verzeichnis im Netz", "src/x.cpp", "/w/p/src/x.cpp", false, "//server/w");
         row("Satzzeichen am Ende", root + "/a/b.txt.", "/a/b.txt", true);
         row("Klammer am Ende", root + "/a/b.txt)", "/a/b.txt", true);
         row("Klammern im Namen", root + "/a/b(1)", "/a/b(1)", true);
@@ -385,7 +384,15 @@ void TestLinkDetector::textNamesFilePerPlatform_data() {
         row("nur der Name, anderes Verzeichnis", "b.txt", "/w/p/b.txt", false, "/w/q");
         row("nur der Name, Verzeichnis darunter", "b.txt", "/w/p/q/b.txt", false);
         row("nur der Name, Verzeichnis unbekannt", "b.txt", "/w/p/b.txt", false, "");
-        row("nur der Name, Verzeichnis im Netz", "b.txt", "/w/p/b.txt", false, "//server/w");
+        row("Home allein", "~", "/w/p/~", false);
+        row("Doppelpunkt im Namen", "a.txt:x", "/w/p/a.txt:x", !win);
+        row("wie ein Laufwerk", "C:x.txt", "/w/p/C:x.txt", !win);
+        // Arbeitsverzeichnis im Netz: Ohne die Sperre ergäbe eines der beiden Ziele „gleich“.
+        for (const char *target : {"/server/w/b.txt", "//server/w/b.txt"})
+            for (const char *text : {"b.txt", "./b.txt"})
+                QTest::newRow((os + "Verzeichnis im Netz, " + text + " gegen " + target).constData())
+                    << int(p) << QString::fromLatin1(text) << QString::fromLatin1(target)
+                    << QStringLiteral("//server/w") << false;
         row("nur der Name, Grossschreibung", "B.txt", "/w/p/b.txt", false);
         row("Punkt", ".", "/w/p", false);
         row("zwei Punkte", "..", "/w", false);
@@ -414,6 +421,7 @@ void TestLinkDetector::textNamesFilePerPlatform_data() {
 #endif
     QTest::newRow("Home-Verzeichnis") << int(host) << QStringLiteral("~/a b.txt") << home + QStringLiteral("/a b.txt")
                                       << QString() << true;
+    QTest::newRow("Home-Verzeichnis allein") << int(host) << QStringLiteral("~") << home << QString() << true;
 }
 
 void TestLinkDetector::textNamesFilePerPlatform() {

@@ -1222,6 +1222,7 @@ private slots:
 
     // --- Hyperlinks des Programms auf eine Datei ------------------------------------------------
 
+private:
     struct FileTree {
         QTemporaryDir dir;
         QString base, path;         // `path` ist `<base>/bilder/<name>`
@@ -1235,22 +1236,27 @@ private slots:
             ok = f.open(QIODevice::WriteOnly);
             uri = QUrl::fromLocalFile(path).toEncoded();
         }
-        QByteArray open() const { return "\033]8;id=k;" + uri + "\033\\"; }
-        QByteArray link(const QByteArray &text) const { return open() + text + "\033]8;;\033\\"; }
+        QByteArray link(const QByteArray &text, const QByteArray &id = "k") const {
+            return "\033]8;id=" + id + ";" + uri + "\033\\" + text + "\033]8;;\033\\";
+        }
     };
     enum class Mode { Opens, RevealOnly, Blocked };
     static Mode modeOf(const ScreenLinks::Hit &hit) {
         return !hit.valid() ? Mode::Blocked : hit.revealOnly ? Mode::RevealOnly : Mode::Opens;
     }
 
+private slots:
     void declaredFileOpensOnlyIfTheTextNamesIt() {
         FileTree t;
         QVERIFY(t.ok);
         const QByteArray full = t.path.toUtf8();
         VtScreen sc(8, 300);
-        sc.inputWrite(t.link(full) + "\r\n" + t.link("bilder/bild.png") + "\r\n" + t.link(t.uri) + "\r\n"
-                      + t.link("https://example.com/harmlos") + "\r\n" + t.link("bilder/anderes.png") + "\r\n"
-                      + t.link("bild.png") + "\r\n");
+        // Je Zeile eine eigene Kennung, sonst wären es die Zeilen EINES Links.
+        int id = 0;
+        for (const QByteArray &text : {full, QByteArray("bilder/bild.png"), t.uri,
+                                       QByteArray("https://example.com/harmlos"),
+                                       QByteArray("bilder/anderes.png"), QByteArray("bild.png")})
+            sc.inputWrite(t.link(text, QByteArray::number(++id)) + "\r\n");
         for (int row = 0; row < 6; ++row) {
             const auto hit = ScreenLinks::linkAt(sc, row, 3, t.base);
             QVERIFY2(hit.valid(), qPrintable(QString::number(row)));
@@ -1362,15 +1368,77 @@ private slots:
             QCOMPARE(modeOf(ScreenLinks::linkAt(sc, 0, 8, t.base)), Mode::RevealOnly);
             QCOMPARE(modeOf(ScreenLinks::linkAt(sc, 1, 3, t.base)), Mode::RevealOnly);
         }
-        // Auch hinter einem Zitat-Balken.
-        VtScreen quote(8, 40);
-        quote.inputWrite("\xE2\x96\x8E " + t.link(text) + "\r\n\xE2\x96\x8E " + t.link(".exe") + "\r\n");
-        QCOMPARE(modeOf(ScreenLinks::linkAt(quote, 0, 4, t.base)), Mode::RevealOnly);
-        // Mehr Zeilen, als betrachtet werden: unvollständig.
-        VtScreen many(40, 40);
-        many.inputWrite("Datei " + t.link(text) + "\r\n");
-        for (int i = 0; i < ScreenLinks::kMaxChainRows + 4; ++i) many.inputWrite("  " + t.link("x") + "\r\n");
-        QCOMPARE(modeOf(ScreenLinks::linkAt(many, 0, 8, t.base)), Mode::RevealOnly);
+        // Auch hinter einer Zitat-Marke und in einer Tabellenzelle, neben der noch etwas steht.
+        const QByteArray bar = "\xE2\x96\x8E ", box = "\xE2\x94\x82 ";
+        const QList<std::pair<QByteArray, QByteArray>> frames = {
+            {bar, ""}, {"> ", ""}, {"> > ", ""}, {box, " " + box + "12 KB " + box}, {"| ", " | 12 KB |"}};
+        for (const auto &[before, after] : frames) {
+            for (const bool more : {true, false}) {
+                VtScreen sc(8, 60);
+                sc.inputWrite(before + t.link(text) + after + "\r\n" + before
+                              + (more ? t.link(".exe") : QByteArray("x")) + "\r\n");
+                QCOMPARE(modeOf(ScreenLinks::linkAt(sc, 0, 5, t.base)), more ? Mode::RevealOnly : Mode::Opens);
+            }
+        }
+    }
+
+    void fileLinkWithMoreRowsThanAreReadIsNotComplete() {
+        // Die betrachteten Zeilen nennen zusammen genau das Ziel; erst die nächste zeigt, dass es weitergeht.
+        FileTree t(QStringLiteral("abcdefghijklmnopqrst.png"));
+        QVERIFY(t.ok);
+        const QByteArray text = "bilder/abcdefghijklmnopqrst.png";
+        const int n = ScreenLinks::kMaxChainRows;
+        QByteArrayList down{text.left(text.size() - n)}, up;
+        for (qsizetype i = text.size() - n; i < text.size(); ++i) down << text.mid(i, 1);
+        for (int i = 0; i < n; ++i) up << text.mid(i, 1);
+        up << text.mid(n);
+        for (const bool more : {false, true}) {
+            const Mode expected = more ? Mode::RevealOnly : Mode::Opens;
+            VtScreen below(40, 60), above(40, 60);
+            for (const QByteArray &piece : std::as_const(down)) below.inputWrite("  " + t.link(piece) + "\r\n");
+            if (more) below.inputWrite("  " + t.link("x") + "\r\n");
+            QCOMPARE(modeOf(ScreenLinks::linkAt(below, 0, 2, t.base)), expected);
+            if (more) above.inputWrite("  " + t.link("x") + "\r\n");
+            for (const QByteArray &piece : std::as_const(up)) above.inputWrite("  " + t.link(piece) + "\r\n");
+            QCOMPARE(modeOf(ScreenLinks::linkAt(above, n + (more ? 1 : 0), 2, t.base)), expected);
+        }
+    }
+
+    void fileLinkWithWordAcrossATerminalWrap() {
+        // Das Nachbarwort steht auf der anderen Seite eines Umbruchs des Terminals.
+        FileTree t;
+        QVERIFY(t.ok);
+        for (const bool word : {true, false}) {
+            const Mode expected = word ? Mode::RevealOnly : Mode::Opens;
+            VtScreen before(5, 20);
+            before.inputWrite("1234567890123456789" + QByteArray(word ? "." : " ") + t.link("bilder/bild.png") + "\r\n");
+            QCOMPARE(modeOf(ScreenLinks::linkAt(before, 1, 2, t.base)), expected);
+            // Ein breites Zeichen passt nicht mehr in die letzte Spalte; die bleibt leer.
+            VtScreen after(5, 17);
+            after.inputWrite("(" + t.link("bilder/bild.png") + (word ? "\xE6\x97\xA5" : ") x") + "\r\n");
+            QCOMPARE(modeOf(ScreenLinks::linkAt(after, 0, 2, t.base)), expected);
+        }
+        FileTree wide(QStringLiteral("\u65E5.png"));
+        QVERIFY(wide.ok);
+        for (const bool word : {true, false}) {
+            VtScreen sc(5, 10);
+            sc.inputWrite("12345678" + QByteArray(word ? "." : " ") + wide.link("\xE6\x97\xA5.png") + "\r\n");
+            QCOMPARE(modeOf(ScreenLinks::linkAt(sc, 1, 0, wide.base + QStringLiteral("/bilder"))),
+                     word ? Mode::RevealOnly : Mode::Opens);
+        }
+    }
+
+    void fileLinkWhoseStartLeftTheHistory() {
+        FileTree t;
+        QVERIFY(t.ok);
+        for (const bool wrapped : {true, false}) {
+            VtScreen sc(4, 20);
+            sc.inputWrite(t.link(QByteArray(20, 'x') + (wrapped ? "" : "\r\n") + "bilder/bild.png") + "\r\n");
+            for (int i = 0; sc.scrollbackDropped() < 1 && i < 20000; ++i)
+                sc.inputWrite("z\r\n");
+            QCOMPARE(sc.scrollbackDropped(), 1);
+            QCOMPARE(modeOf(ScreenLinks::linkAt(sc, 0, 2, t.base)), wrapped ? Mode::RevealOnly : Mode::Opens);
+        }
     }
 
     void fileLinkInsideAWordIsNotComplete_data() {

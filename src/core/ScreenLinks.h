@@ -106,7 +106,7 @@ Hit hitAt(const qtmux::VtScreen &screen, const Line &line,
 /// Rückmeldung nach einem Klick daneben; teurer als `hitAt`, darum nicht beim Überfahren.
 bool continuesCutLink(const qtmux::VtScreen &screen, int absRow, int col);
 
-/// Prüfungen auf der Platte für `pathAcrossRows`, je Wort höchstens eine. Der Aufrufer hält das
+/// Prüfungen auf der Platte für `pathAcrossRows` und `hyperlinkAt`, je Wort höchstens eine. Der Aufrufer hält das
 /// Objekt, solange die Maus auf derselben Zeile bleibt: Eine Mausbewegung kostet dann nichts.
 struct PathProbe {
     QString cwd;
@@ -131,9 +131,9 @@ QString hyperlinkUriAt(const qtmux::VtScreen &screen, int absRow, int col);
 ///  - Sonst `revealOnly`.
 /// Was „vollständig“ heißt: 🔑 Programme vergeben die Kennung je ZIEL, nicht je Link (an Claude Code
 /// gemessen). Zwei Zeilen untereinander mit derselben Kennung können ein umbrochener Link sein oder
-/// zwei. Es zählt darum ein zusammenhängender Block von Zeilen um die Stelle, dessen ganzer Text das
-/// Ziel ergibt, und nur, wenn dort nichts anschließt: weder dieselbe Kennung über den Zeilenrand
-/// hinweg noch ein Zeichen, das im Text zum selben Wort gehörte.
+/// zwei. Zusammen gehören die Zeilen um die Stelle, die aneinander anschließen (dazwischen nur Leerraum,
+/// Rahmen, Zitat-Marken). Ihr GANZER Text muss das Ziel nennen, und daneben darf kein Zeichen stehen, das
+/// im Text zum selben Wort gehörte.
 Hit hyperlinkAt(const qtmux::VtScreen &screen, int absRow, int col, PathProbe &probe);
 /// Dasselbe ohne Arbeitsverzeichnis und ohne gemerkte Prüfungen.
 Hit hyperlinkAt(const qtmux::VtScreen &screen, int absRow, int col);

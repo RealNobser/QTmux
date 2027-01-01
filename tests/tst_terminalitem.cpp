@@ -914,13 +914,13 @@ private slots:
         f.hover(plain);
         f.feed(cwdReport(tree.folder));
         f.click(plain, Qt::ControlModifier);
-        for (const QUrl &url : std::as_const(m_opened)) QVERIFY(ExecTree::same(url.toLocalFile(), tree.plain));
-        const auto before = m_opened.size();
+        QCOMPARE(m_opened.size(), 2);
+        QVERIFY(ExecTree::same(m_opened.last().toLocalFile(), tree.plain));
         f.hover(f.at(4, 0));
         QVERIFY(f.item.hoverLinkRevealOnly());
         QCOMPARE(f.item.hoverLinkTarget(), QDir::cleanPath(tree.plain));
         f.click(f.at(4, 0), Qt::ControlModifier);
-        QCOMPARE(m_opened.size(), before);
+        QCOMPARE(m_opened.size(), 2);
     }
 
     void fileUrlToAnExecutableAsksToo() {

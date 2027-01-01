@@ -60,7 +60,7 @@ QString declaredFilePath(const QString &uri,
 // Meint der vollständige sichtbare Text eines Hyperlinks genau die Datei `path` (aus
 // `declaredFilePath`)? Gelesen wird er nach den Regeln für Pfade im Text (`~`, relativ zu `cwd`,
 // Satzzeichen am Ende) oder als ausgeschriebene `file:`-Adresse. Anders als im Text zählt auch ein bloßer
-// Name ohne Trenner (nicht `.` und `..`), wenn er im Arbeitsverzeichnis genau das Ziel ergibt; ohne
+// Name ohne Trenner (nicht `.` und `..`, unter Windows nicht mit `:`), wenn er im Arbeitsverzeichnis genau das Ziel ergibt; ohne
 // bekanntes Arbeitsverzeichnis nicht. Verglichen wird der aufgeräumte Pfad
 // Zeichen für Zeichen: Andere Groß- und Kleinschreibung, eine andere Unicode-Form oder eine
 // symbolische Verknüpfung dazwischen gilt auf jeder Plattform als Abweichung. Ob zwei Schreibweisen

@@ -270,11 +270,13 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
        nicht geöffnet.
      - 🔑 **Die Kennung hängt am Ziel, nicht am Link** (Claude Code 2.1.358, gemessen). Der Kopf
        `Write(<Pfad>)` und „Wrote … to <Pfad>“ direkt darunter tragen dieselbe; alles derselben Kennung
-       zusammenzufassen ergäbe den Pfad doppelt. Es zählt darum ein zusammenhängender Block von Zeilen
-       um die Stelle, dessen ganzer Text das Ziel ergibt. Er gilt nur, wenn nichts anschließt: weder
-       dieselbe Kennung über den Zeilenrand (davor und danach nur Leerraum, Rahmen, Zitat-Balken) noch
-       ein Zeichen, das im Text zum selben Wort gehörte. Satzzeichen und schließende Klammern dahinter
+       zusammenzufassen ergäbe den Pfad doppelt. Zusammen gehören darum
+       nur die Zeilen um die Stelle, die aneinander anschließen: hinter dem oberen und vor dem unteren
+       Stück steht nichts, bis zum Zeilenrand oder zum Rahmen der Tabellenzelle (Zitat-Marken zählen
+       nicht). Ihr ganzer Text muss das Ziel nennen, nie nur ein Teil, und daneben darf kein Zeichen
+       stehen, das im Text zum selben Wort gehörte; fehlt der Anfang im Verlauf, gilt er als abweichend. Satzzeichen und schließende Klammern dahinter
        zählen wie beim Text-Pfad nicht, davor trennt nur eine öffnende Klammer.
+       Unter Windows zählt ein bloßer Name mit `:` nicht (laufwerk-relativ oder Datenstrom).
        Lücken, bewusst; dort wird nur gezeigt: (1) Steht dieselbe Datei als Link auf zwei Zeilen
        untereinander und sonst nichts daneben, sieht das aus wie ein Umbruch. (2) Fällt ein
        Leerzeichen im Namen beim Umbruch genau hinter den Rand, lässt Claude Code es weg (gemessen);

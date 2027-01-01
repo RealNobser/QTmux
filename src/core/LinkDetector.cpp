@@ -226,7 +226,11 @@ bool textNamesFile(const QString &text, const QString &path, const QString &cwd,
         if (word.isEmpty() || word == QLatin1String(".") || word == QLatin1String("..")) return false;
         // Ein Name ohne Trenner ist im Text kein Pfad. Hier nennt das Programm das Ziel, und `./` davor
         // ändert nichts an dem, was er meint.
-        const bool bare = std::none_of(word.cbegin(), word.cend(), isSeparator);
+        // `~` allein meint auch hier das Home-Verzeichnis.
+        const bool bare = word != QLatin1String("~") && std::none_of(word.cbegin(), word.cend(), isSeparator);
+        // Windows: `C:name` ist laufwerk-relativ, `name:strom` ein Datenstrom. Beides ist kein bloßer Name.
+        if (bare && platform == FileManagerReveal::Platform::Windows && word.contains(QLatin1Char(':')))
+            return false;
         const QString candidate =
             candidatePath(bare ? QStringLiteral("./") + word : word, cwd, nullptr, platform);
         return !candidate.isEmpty() && tidyPath(candidate, platform) == path;
