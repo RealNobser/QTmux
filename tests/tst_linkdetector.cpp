@@ -379,7 +379,17 @@ void TestLinkDetector::textNamesFilePerPlatform_data() {
         // Weicht ab.
         row("andere Datei", root + "/a/c.txt", "/a/b.txt", false);
         row("anderes Wort", "das Bild", "/a/b.txt", false);
-        row("nur der Name", "b.txt", "/w/p/b.txt", false);
+        row("nur der Name", "b.txt", "/w/p/b.txt", true);
+        row("nur der Name, Leerzeichen", "b c.txt", "/w/p/b c.txt", true);
+        row("nur der Name, Punkt am Ende", "b.txt.", "/w/p/b.txt", true);
+        row("nur der Name, anderes Verzeichnis", "b.txt", "/w/p/b.txt", false, "/w/q");
+        row("nur der Name, Verzeichnis darunter", "b.txt", "/w/p/q/b.txt", false);
+        row("nur der Name, Verzeichnis unbekannt", "b.txt", "/w/p/b.txt", false, "");
+        row("nur der Name, Verzeichnis im Netz", "b.txt", "/w/p/b.txt", false, "//server/w");
+        row("nur der Name, Grossschreibung", "B.txt", "/w/p/b.txt", false);
+        row("Punkt", ".", "/w/p", false);
+        row("zwei Punkte", "..", "/w", false);
+        row("drei Punkte", "...", "/w/p", false);
         row("Web-Adresse", "https://example.com/a/b.txt", "/a/b.txt", false);
         row("Adresse mit Rechner", "file://localhost/a/b.txt", "/a/b.txt", false);
         row("nur der Anfang", root + "/a/b", "/a/b.txt", false);

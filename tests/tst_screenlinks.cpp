@@ -1263,6 +1263,12 @@ private slots:
         // Der relative Text meint nach einem Wechsel des Arbeitsverzeichnisses eine andere Datei.
         QVERIFY(ScreenLinks::linkAt(sc, 1, 3, t.base + QStringLiteral("/bilder")).revealOnly);
         QVERIFY(ScreenLinks::linkAt(sc, 1, 3).revealOnly);
+        // Der bloße Name zählt nur in dem Ordner, in dem die Datei liegt. Im Text bleibt er kein Link.
+        QVERIFY(!ScreenLinks::linkAt(sc, 5, 3, t.base + QStringLiteral("/bilder")).revealOnly);
+        QVERIFY(ScreenLinks::linkAt(sc, 5, 3).revealOnly);
+        VtScreen text(5, 60);
+        text.inputWrite("bild.png\r\n");
+        QVERIFY(!ScreenLinks::linkAt(text, 0, 3, t.base + QStringLiteral("/bilder")).valid());
         QVERIFY(!ScreenLinks::linkAt(sc, 0, 3).revealOnly);
         // Gibt es die Datei nicht mehr, bleibt nichts zu zeigen.
         QVERIFY(QFile::remove(t.path));

@@ -5,6 +5,8 @@
 #include <QRegularExpression>
 #include <QUrl>
 
+#include <algorithm>
+
 namespace LinkDetector {
 
 bool isAllowedScheme(const QString &scheme) {
@@ -221,7 +223,12 @@ bool textNamesFile(const QString &text, const QString &path, const QString &cwd,
     if (path.isEmpty() || hidesSomethingInPath(text)) return false;
     const auto names = [&](const QString &word) {
         if (isDeclaredFileTarget(word)) return declaredFilePath(word, platform) == path;
-        const QString candidate = candidatePath(word, cwd, nullptr, platform);
+        if (word.isEmpty() || word == QLatin1String(".") || word == QLatin1String("..")) return false;
+        // Ein Name ohne Trenner ist im Text kein Pfad. Hier nennt das Programm das Ziel, und `./` davor
+        // ändert nichts an dem, was er meint.
+        const bool bare = std::none_of(word.cbegin(), word.cend(), isSeparator);
+        const QString candidate =
+            candidatePath(bare ? QStringLiteral("./") + word : word, cwd, nullptr, platform);
         return !candidate.isEmpty() && tidyPath(candidate, platform) == path;
     };
     return names(text) || names(withoutTrailingPunctuation(text));

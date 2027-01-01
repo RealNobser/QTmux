@@ -253,7 +253,9 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
      - **Der vollständige sichtbare Text nennt genau diese Datei:** Der Link verhält sich wie der Pfad
        im Text, samt Rückfrage vor ausführbaren Dateien. Gelesen wird der Text nach denselben Regeln
        (`~`, relativ zum Arbeitsverzeichnis der Session, Satzzeichen am Ende) oder als `file:///…`.
-       Der bloße Dateiname ohne Trenner zählt nicht, auch im Text ist er kein Pfad.
+       Anders als im Text zählt auch der bloße Name ohne Trenner (`Write(README.md)`), wenn
+       Arbeitsverzeichnis und Name genau das Ziel ergeben; ohne bekanntes Arbeitsverzeichnis nicht.
+       Das Verzeichnis kann aus der Ausgabe stammen (OSC 7), die Pille nennt darum den vollen Pfad.
      - **Sonst nur zeigen** (`Hit::revealOnly`): nie öffnen. Zeigen-Geste, „Link kopieren“ und der
        Menüeintrag zum Zeigen gehen. Die Pille nennt das wirkliche Ziel und „Linktext weicht ab · nur
        zeigen mit …“; ein ⌘-/Strg-Klick nennt die Geste.
@@ -273,8 +275,10 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
        dieselbe Kennung über den Zeilenrand (davor und danach nur Leerraum, Rahmen, Zitat-Balken) noch
        ein Zeichen, das im Text zum selben Wort gehörte. Satzzeichen und schließende Klammern dahinter
        zählen wie beim Text-Pfad nicht, davor trennt nur eine öffnende Klammer.
-       Lücke, bewusst: Steht dieselbe Datei als Link auf zwei Zeilen untereinander und sonst nichts
-       daneben, sieht das aus wie ein Umbruch; beide werden nur gezeigt.
+       Lücken, bewusst; dort wird nur gezeigt: (1) Steht dieselbe Datei als Link auf zwei Zeilen
+       untereinander und sonst nichts daneben, sieht das aus wie ein Umbruch. (2) Fällt ein
+       Leerzeichen im Namen beim Umbruch genau hinter den Rand, lässt Claude Code es weg (gemessen);
+       der Text ist dann nicht mehr vollständig.
      - Zwischen Überfahren und Klick gilt `contradictsPill` auch für „öffnen“ gegen „nur zeigen“.
      Gemessen ist die Form `file:///voller/pfad`, prozentkodiert, ohne Rechner, Umfang genau der Pfad,
      an den Köpfen von Write und Read, der Meldung darunter und an Markdown-Links. ⚠️ Nicht gemessen

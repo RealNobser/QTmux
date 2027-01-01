@@ -883,6 +883,46 @@ private slots:
         QVERIFY(m_opened.isEmpty());
     }
 
+    void declaredBareNameNeedsItsDirectory() {
+        // Der bloße Name zählt im Ordner der Datei. Die Pille nennt dabei den vollen Pfad.
+        ExecTree tree;
+        QVERIFY(tree.ok);
+        const QString here = QFileInfo(tree.plain).absolutePath();
+        QFile twin(tree.folder + QStringLiteral("/notiz.txt"));         // gleicher Name, anderer Ordner
+        QVERIFY(twin.open(QIODevice::WriteOnly));
+        twin.close();
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        QSignalSpy asked(&f.item, &TerminalItem::executableOpenRequested);
+        f.feed(cwdReport(here));
+        f.feed(declared(tree.plain, "notiz.txt") + "\r\n"
+               + declared(tree.exe, QFileInfo(tree.exe).fileName().toUtf8()) + "\r\n");
+        const QPointF plain = f.at(3, 0), exe = f.at(3, 1);
+        f.hover(plain);
+        QCOMPARE(f.item.hoverLinkTarget(), QDir::cleanPath(tree.plain));
+        QVERIFY(!f.item.hoverLinkRevealOnly());
+        f.click(plain, Qt::ControlModifier);
+        QCOMPARE(m_opened.size(), 1);
+        QVERIFY(ExecTree::same(m_opened.first().toLocalFile(), tree.plain));
+        // Ausführbar: erst die Rückfrage.
+        f.hover(exe);
+        f.click(exe, Qt::ControlModifier);
+        QCOMPARE(asked.count(), 1);
+        QCOMPARE(m_opened.size(), 1);
+        // Verzeichniswechsel zwischen Überfahren und Klick: Es gilt, was die Pille nannte, nie der
+        // Zwilling im neuen Ordner. Danach wird nur noch gezeigt.
+        f.hover(plain);
+        f.feed(cwdReport(tree.folder));
+        f.click(plain, Qt::ControlModifier);
+        for (const QUrl &url : std::as_const(m_opened)) QVERIFY(ExecTree::same(url.toLocalFile(), tree.plain));
+        const auto before = m_opened.size();
+        f.hover(f.at(4, 0));
+        QVERIFY(f.item.hoverLinkRevealOnly());
+        QCOMPARE(f.item.hoverLinkTarget(), QDir::cleanPath(tree.plain));
+        f.click(f.at(4, 0), Qt::ControlModifier);
+        QCOMPARE(m_opened.size(), before);
+    }
+
     void fileUrlToAnExecutableAsksToo() {
         // Als `file:///…` ausgeschrieben ist es derselbe Datei-Link.
         ExecTree tree;
