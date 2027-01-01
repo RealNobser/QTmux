@@ -16,7 +16,11 @@ struct Span {
     int     start  = 0;      // Zeichen-Index in der Zeile (Beginn des Treffers)
     int     length = 0;      // Länge in Zeichen
     QString target;          // öffnungsfertig: URL wie erkannt, oder absoluter Dateipfad
-    enum Kind { Url, FilePath } kind = Url;
+    enum Kind {
+        Url,
+        FilePath,
+        Session,            // `target` ist „#19“. Geht NIE an das System (`urlToOpen` liefert nichts).
+    } kind = Url;
 };
 
 // Findet alle Spans in einer einzelnen (bereits zu Text zusammengesetzten) Zeile.
@@ -25,6 +29,18 @@ struct Span {
 // leer, werden nur absolute/Home-Pfade geprüft. Overlappende Treffer werden zugunsten
 // des zuerst (am weitesten links) beginnenden aufgelöst.
 QList<Span> detect(const QString &line, const QString &cwd = QString());
+
+// Verweise auf Sitzungen („#19“) in einer Zeile, nur nach dem Text (QTMUX-222); ob es die Sitzung gibt, weiß der
+// Aufrufer. Kein Dateizugriff. Kein Verweis ist, was ein anderes Nummernzeichen trägt: ein Wort davor
+// („QTMUX-219“, „C#7“, „repo#12“), ein Farbwert, ein Teil einer Adresse oder eines Pfads, und eine Nummer,
+// die ein Wort davor einem anderen Ding gibt („PR #12“, auch „Issues #12, #13“).
+QList<Span> sessionRefs(const QString &line);
+
+// Nummer eines solchen Verweises („#19“ -> 19), sonst 0.
+int sessionNumber(const QString &target);
+
+// Endet der Text mit einem Wort, das eine folgende Nummer für sich beansprucht („… im Pull Request“)?
+bool claimsNumber(const QString &textBefore);
 
 // Prüft, ob `scheme` (klein) für QDesktopServices::openUrl freigegeben ist. Bewusst eng:
 // KI-Output darf nicht jedes beliebige Schema starten dürfen (`javascript:`, `data:`, …).

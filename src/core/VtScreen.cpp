@@ -49,7 +49,10 @@ Cell toCell(VTermScreen *screen, const VTermScreenCell &vc) {
     cell.reverse = vc.attrs.reverse;
     // Die Spacer-Zelle hinter einem breiten Zeichen behält in libvterm ihren ALTEN Stift,
     // ihre Kennung gehörte also zu einem früheren Inhalt.
-    if (vc.uri > 0 && vc.chars[0] != 0xffffffff) cell.link = static_cast<quint32>(vc.uri);
+    if (vc.uri > 0 && vc.chars[0] != 0xffffffff) {
+        if (vc.uri == std::numeric_limits<int>::max()) cell.restored = true;   // VtScreen::kRestoredMark
+        else cell.link = static_cast<quint32>(vc.uri);
+    }
     applyColor(screen, vc.fg, cell.fg, cell.fgDefault);
     applyColor(screen, vc.bg, cell.bg, cell.bgDefault);
     if (cell.reverse) {
@@ -426,8 +429,16 @@ quint32 VtScreen::internHyperlink(const QByteArray &idParam, const QByteArray &u
     return static_cast<quint32>(next);
 }
 
+void VtScreen::inputRestored(const QByteArray &data) {
+    m_restoring = true;
+    setPenHyperlink(0);
+    inputWrite(data);
+    m_restoring = false;
+    setPenHyperlink(0);
+}
+
 void VtScreen::setPenHyperlink(quint32 id) {
-    vterm_state_set_pen_uri(m_state, static_cast<int>(id));
+    vterm_state_set_pen_uri(m_state, id == 0 && m_restoring ? kRestoredMark : static_cast<int>(id));
 }
 
 QString VtScreen::hyperlink(quint32 id) const {

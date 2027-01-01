@@ -738,6 +738,57 @@ Hit pathAcrossRows(const VtScreen &sc, int absRow, int col, PathProbe &probe) {
     return {};
 }
 
+Hit sessionAt(const VtScreen &sc, const Line &line, const QList<int> &open, int absRow, int col) {
+    if (!line.text.contains(QLatin1Char('#'))) return {};
+    const QList<LinkDetector::Span> refs = LinkDetector::sessionRefs(line.text);
+    for (const auto &s : refs) {
+        const qsizetype end = s.start + s.length;
+        if (end > qsizetype(line.map.size())) continue;
+        Hit hit;
+        for (qsizetype i = s.start; i < end; ++i) {
+            const CellRef &ref = line.map[i];
+            if (hit.segments.isEmpty() || hit.segments.last().row != ref.row) hit.segments.append(Segment{ref.row, ref.col, ref.col});
+            else hit.segments.last().c1 = ref.col;
+        }
+        if (std::none_of(hit.segments.cbegin(), hit.segments.cend(),
+                         [&](const Segment &g) { return g.row == absRow && col >= g.c0 && col <= g.c1; }))
+            continue;
+        const CellRef first = line.map[s.start], last = line.map[end - 1];
+        if (Row(sc, first.row).at(first.col).restored) return {};
+        // Der Anfang oder das Ende der Zeile fehlt: Was danebenstand, ist unbekannt.
+        if ((line.cutTop && s.start == 0) || (line.cutBottom && end == line.text.size())) return {};
+
+        const QString lead = line.text.left(s.start);
+        const bool opensLine = std::all_of(lead.cbegin(), lead.cend(), [](QChar c) { return c.isSpace() || isBox(c); });
+        if (opensLine && line.firstRow > 0) {
+            const Row above(sc, line.firstRow - 1);
+            QString text;
+            for (int c = 0; c <= above.lastInk(); ++c) text += above.at(c).text.isEmpty() ? QStringLiteral(" ") : above.at(c).text;
+            while (!text.isEmpty() && (isBox(text.back()) || text.back().isSpace())) text.chop(1);
+            if (LinkDetector::claimsNumber(text) || continuesCutLink(sc, first.row, first.col)) return {};
+        }
+        if (Columns where; mayContinueBelow(sc, last, LinkDetector::Span::Session, &where)) {
+            const Row below(sc, last.row + 1);
+            const int at = below.firstInk(where.from, where.to);
+            if (at >= 0 && below.ch(at).isDigit()) {
+                hit = {};
+                hit.blocked = Hit::Blocked::MaybeCut;
+                return hit;
+            }
+        }
+        hit.session = LinkDetector::sessionNumber(s.target);
+        hit.kind = LinkDetector::Span::Session;
+        if (open.contains(hit.session)) {
+            hit.target = s.target;
+        } else {
+            hit.blocked = Hit::Blocked::SessionClosed;
+            hit.segments.clear();
+        }
+        return hit;
+    }
+    return {};
+}
+
 bool continuesCutLink(const VtScreen &sc, int absRow, int col) {
     if (absRow < 0 || absRow >= sc.scrollbackCount() + sc.rows()) return false;
     // Nur das erste Wort der Zeile (oder ihrer Tabellenzelle) kann die Fortsetzung sein.

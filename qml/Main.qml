@@ -1049,6 +1049,7 @@ ApplicationWindow {
         case "actZoomPane":       return qsTr("Pane zoomen")
         case "actNextSession":    return qsTr("Nächste Session")
         case "actPrevSession":    return qsTr("Vorige Session")
+        case "actLastSession":    return qsTr("Zuletzt gezeigte Sitzung")
         case "actSplitH":         return qsTr("Nebeneinander teilen")
         case "actSplitV":         return qsTr("Untereinander teilen")
         case "actCommandPalette": return qsTr("Befehlspalette")
@@ -1949,6 +1950,64 @@ ApplicationWindow {
         if (pid >= 0) w.activePaneId = pid     // loadWindow übernimmt das gemerkte Pane
         window.loadWindow(s.windowId)
     }
+    // --- Sitzungsnummern im Terminaltext und der Rückweg (QTMUX-222) ---------
+    readonly property var openSessionIds: {
+        const out = []
+        if (window.sessionsRevision < 0 || window.windowsRevision < 0) return out
+        for (let i = 0; i < sessions.count; ++i) {
+            const s = sessions.sessionAt(i)
+            if (s && s.windowId >= 0) out.push(s.sessionId)
+        }
+        return out
+    }
+    function followSessionLink(sid) {
+        window.leaveOverview()
+        window.openSessionById(sid)
+        window.focusActivePane()
+    }
+    // Die Pille über „#19“. Name und Titel stammen von Programmen: einfacher Text, gekürzt, ohne Steuer- und
+    // Richtungszeichen, und nie durch `arg` (ein „%1“ darin bleibt stehen). Seit wann die Nummer gilt, steht dabei: Jeder
+    // Lauf von QTmux zählt neu, und Text, der älter ist (ein Protokoll, eine fortgesetzte Unterhaltung), meint eine andere.
+    function sessionLinkText(sid) {
+        const s = window.sessionsRevision >= 0 && window.windowsRevision >= 0 ? window.sessionById(sid) : null
+        if (!s || s.windowId < 0) return qsTr("Die Sitzung #%1 ist nicht mehr offen").arg(sid)
+        const plain = function(t) {
+            const c = Array.from((t || "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ")
+                                          .replace(/[\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, "").trim())
+            return c.length > 40 ? c.slice(0, 39).join("") + "…" : c.join("")
+        }
+        const since = new Date(s.numberSinceMs)
+        const today = since.toDateString() === new Date().toDateString()
+        const name = plain(sessions.displayNameOf(sid))
+        const m = sessions.membershipFor(sid)
+        const place = m.projectName || !m.familyName ? window.projectLineOf(sid)
+                                                     : qsTr("Familie: %1").arg(m.familyName) + (m.roleName ? " · " + m.roleName : "")
+        return [(Qt.platform.os === "osx" ? qsTr("⌘-Klick wechselt zu #%1") : qsTr("Strg-Klick wechselt zu #%1")).arg(sid)
+                    + (name.length > 0 ? " " + qsTr("„%1“").arg(name) : ""),
+                plain(place), plain(window.sidebarStateText(sid)),
+                qsTr("Nummer gilt seit %1").arg(today ? since.toLocaleTimeString(Qt.locale(App.language), "HH:mm")
+                                                       : since.toLocaleString(Qt.locale(App.language), Locale.ShortFormat))]
+                   .filter(t => t.length > 0).join(" · ")
+    }
+    // Zuletzt gezeigte Sitzungen, die jüngste zuerst; gleich, wodurch gewechselt wurde.
+    property var shownSids: []
+    readonly property int lastShownSid: {
+        const now = statusBar.activeSid
+        const sid = window.shownSids.find(s => s !== now && window.openSessionIds.includes(s))
+        return sid === undefined ? -1 : sid
+    }
+    // Während ein Fenster lädt, nennt `activeSid` kurz andere Sitzungen. Gemerkt wird darum erst danach.
+    function noteShownSession() {
+        const now = statusBar.activeSid
+        if (now < 0 || window.shownSids[0] === now) return
+        window.shownSids = [now].concat(window.shownSids.filter(s => s !== now && window.openSessionIds.includes(s))).slice(0, 32)
+    }
+    Connections { target: statusBar; function onActiveSidChanged() { Qt.callLater(window.noteShownSession) } }
+    function goBackToLastSession() {
+        window.noteShownSession()
+        const sid = window.lastShownSid
+        if (sid >= 0) window.followSessionLink(sid)
+    }
     function paneIdOfSessionIn(tree, sid) {
         let pid = -1
         window.forEachLeaf(tree, function(l) { if (pid < 0 && l.sessionId === sid) pid = l.paneId })
@@ -2790,6 +2849,14 @@ ApplicationWindow {
         enabled: sessions.count > 1 && !prefs.capturing
         onTriggered: { window.leaveOverview(); window.cycleSession(-1) }
     }
+    Action {
+        id: actLastSession
+        objectName: "actLastSession"
+        text: qsTr("Zuletzt gezeigte Sitzung")
+        shortcut: Hotkeys.bindings["actLastSession"]
+        enabled: window.lastShownSid >= 0 && !prefs.capturing
+        onTriggered: window.goBackToLastSession()
+    }
     // Verbindungs-/Dialog-Aktionen (vorher nur Toolbar/Menü ohne Kürzel).
     Action {
         id: actNewSsh
@@ -3097,6 +3164,8 @@ ApplicationWindow {
             { title: qsTr("Suchen (Scrollback)"),        sub: window.paletteKeys("actFind"), icon: "eye",             run: function(){ if (window.activeTerminal) window.activeTerminal.beginSearch() } },
             { shows: true, title: qsTr("Nächste Session"),            sub: window.paletteKeys("actNextSession"), icon: "terminal-window", run: function(){ window.cycleSession(1) } },
             { shows: true, title: qsTr("Vorige Session"),             sub: window.paletteKeys("actPrevSession"), icon: "terminal-window", run: function(){ window.cycleSession(-1) } },
+            ...(window.lastShownSid < 0 ? [] : [
+            { shows: true, title: qsTr("Zuletzt gezeigte Sitzung"),  sub: window.paletteKeys("actLastSession"), icon: "terminal-window", run: function(){ window.goBackToLastSession() } }]),
             { title: qsTr("Nächstes Pane"),              sub: window.paletteKeys("actNextPane"), icon: "split-h",         run: function(){ window.cyclePane(1) } },
             { title: qsTr("Vorheriges Pane"),            sub: window.paletteKeys("actPrevPane"), icon: "split-h",         run: function(){ window.cyclePane(-1) } },
             { title: window.zoomedPane >= 0 ? qsTr("Pane-Zoom aufheben") : qsTr("Pane zoomen"), sub: window.paletteKeys("actZoomPane"), icon: "eye", run: function(){ window.toggleZoom() } },
@@ -3392,6 +3461,7 @@ ApplicationWindow {
             title: qsTr("&Session")
             ShortcutMenuItem { action: actNextSession }
             ShortcutMenuItem { action: actPrevSession }
+            ShortcutMenuItem { action: actLastSession }
             MenuSeparator {}
             // ⚠️ Umbenennen und Gruppe wirken auf das **Window** (die Sidebar-Kachel), nicht
             // auf die einzelne Session — seit QTMUX-83 ist die Kachel ein Window mit eigenem

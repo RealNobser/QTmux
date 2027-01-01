@@ -25,7 +25,8 @@ namespace {
 class FakeBackend final : public ITerminalBackend {
 public:
     bool start(int, int) override { return true; }
-    void write(const QByteArray &) override {}
+    void write(const QByteArray &data) override { written += data; }
+    QByteArray written;
     void resize(int, int) override {}
     void terminate() override {}
 };
@@ -1129,6 +1130,67 @@ private slots:
         for (int i = 0; i < 5; ++i) f.feed("neu\r\n");
         f.drag(f.at(0, 0), f.at(10, 0));
         QCOMPARE(f.copied(), top);
+    }
+
+    void sessionNumberFollowsOnlyWithTheGesture() {
+        Fixture f;
+        auto *pty = new FakeBackend;
+        f.session.attachBackend(pty, Session::Type::Shell, 60, 10);
+        f.item.setSession(nullptr);
+        f.item.setSession(&f.session);
+        QTRY_VERIFY(f.ready());
+        f.item.setOpenSessions({2, 19});
+        QSignalSpy go(&f.item, &TerminalItem::sessionLinkActivated);
+        f.feed("\033[?1049h\033[?1000h\033[?1006hFragen Sie #19 oder #20");       // das Programm wertet die Maus aus
+        const QPointF pos = f.at(12, 0);
+        f.click(pos);
+        QVERIFY(pty->written.contains("\033[<0;13;1M"));                            // Positivkontrolle
+        QCoreApplication::processEvents();
+        QCOMPARE(go.count(), 0);
+        pty->written.clear();
+        f.hover(pos);
+        QCOMPARE(f.item.hoverSession(), 19);
+        QCOMPARE(f.item.hoverLinkTarget(), QString());
+        f.click(pos, Qt::ControlModifier);
+        QCOMPARE(go.count(), 0);                                                    // erst nach dem Mausereignis
+        QTRY_COMPARE(go.count(), 1);
+        QCOMPARE(go.first().first().toInt(), 19);
+        f.click(pos, revealMods());                                                 // zu zeigen gibt es nichts
+        QCoreApplication::processEvents();
+        QCOMPARE(go.count(), 1);
+        QVERIFY(f.revealed.isEmpty() && m_opened.isEmpty());
+        QCOMPARE(pty->written, QByteArray());
+        QCOMPARE(contextTarget(f, pos), QString());
+        f.hover(f.at(21, 0));                                                       // #20 ist nicht offen: Text
+        QCOMPARE(f.item.hoverSession(), 0);
+    }
+
+    void sessionClosedBetweenHoverAndClick() {
+        for (const bool moved : {false, true}) {
+            Fixture f;
+            QTRY_VERIFY(f.ready());
+            f.item.setOpenSessions({2, 19});
+            QSignalSpy go(&f.item, &TerminalItem::sessionLinkActivated);
+            f.feed("Fragen Sie #19");
+            const QPointF pos = f.at(12, 0);
+            f.hover(pos);
+            QCOMPARE(f.item.hoverSession(), 19);
+            f.item.setOpenSessions({2});
+            if (moved) f.hover(pos);
+            f.click(pos, Qt::ControlModifier);
+            QCoreApplication::processEvents();
+            QCOMPARE(go.count(), 0);
+            QCOMPARE(f.item.linkNotice(), QStringLiteral("Nicht gewechselt: Die Sitzung #19 ist nicht mehr offen"));
+            QCOMPARE(f.item.hoverSession(), 0);
+            // Und zwischen Klick und Wechsel.
+            f.item.setOpenSessions({2, 19});
+            f.hover(f.at(0, 0));
+            f.hover(pos);
+            f.click(pos, Qt::ControlModifier);
+            f.item.setOpenSessions({2});
+            QCoreApplication::processEvents();
+            QCOMPARE(go.count(), 0);
+        }
     }
 
     void pillFollowsTheContentUnderARestingMouse() {

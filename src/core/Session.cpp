@@ -1312,7 +1312,7 @@ void Session::flushPendingHistory() {
     if (cols > 0 && cols != m_cols) resize(cols, m_rows);
     if (m_screen) {
         if (!m_pendingHistory.isEmpty()) {
-            m_screen->inputWrite(m_pendingHistory);
+            m_screen->inputRestored(m_pendingHistory);
             // ConPTY beginnt mit ESC[2J ESC[H und malt seinen eigenen (leeren) Puffer —
             // was vom Verlauf noch auf dem sichtbaren Bildschirm steht, wäre danach weg
             // (am Windows-11-Mitschnitt: die letzten 27 von 40 Zeilen samt Marker). Also

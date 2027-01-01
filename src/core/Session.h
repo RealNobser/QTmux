@@ -47,6 +47,8 @@ class Session : public QObject {
     // Laufzeit-eindeutige Session-ID (Counter, konstant über die Session-Lebensdauer).
     // Für QML lesbar (z. B. Agenten-Benachrichtigungs-Abos im Einstellungen-Dialog).
     Q_PROPERTY(int sessionId READ id CONSTANT)
+    /// Seit wann die Nummer zu dieser Sitzung gehört. Jeder Lauf von QTmux zählt neu.
+    Q_PROPERTY(qint64 numberSinceMs READ numberSinceMs CONSTANT)
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
     Q_PROPERTY(int state READ stateInt NOTIFY stateChanged)
     Q_PROPERTY(QString agentId READ agentId NOTIFY agentChanged)
@@ -141,6 +143,7 @@ public:
     bool conPtyHost() const { return m_conPtyHost; }
 
     int id() const { return m_id; }
+    qint64 numberSinceMs() const { return m_numberSinceMs; }
     /// Dauerhafte Kennung der Sitzung (QTMUX-166): eine UUID, die im Pane-Eintrag
     /// gespeichert wird und einen Neustart übersteht. `id()` ist ein Zähler der laufenden
     /// Anwendung und nach jedem Neustart neu vergeben; wer eine Sitzung über einen
@@ -722,6 +725,7 @@ private:
     int m_cols = 80;
     int m_rows = 24;
     int m_id = nextId();
+    qint64 m_numberSinceMs = QDateTime::currentMSecsSinceEpoch();
     QString m_uid;   // dauerhafte Kennung, s. uid()
     static int nextId();
 };

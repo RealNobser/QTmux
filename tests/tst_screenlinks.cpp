@@ -66,6 +66,80 @@ class TestScreenLinks : public QObject {
     }
 
 private slots:
+    // --- Sitzungsnummern (QTMUX-222) ---
+    static ScreenLinks::Hit ref(const VtScreen &sc, int row, int col, const QList<int> &open = {1, 12, 19, 192}) {
+        return ScreenLinks::sessionAt(sc, ScreenLinks::logicalLine(sc, row), open, row, col);
+    }
+    void sessionRefNeedsAnOpenSession() {
+        VtScreen sc(5, 40);
+        sc.inputWrite("an #19 und #20");
+        QCOMPARE(ref(sc, 0, 3).target, QStringLiteral("#19"));
+        QCOMPARE(ref(sc, 0, 5).session, 19);
+        QVERIFY(!ref(sc, 0, 2).valid() && !ref(sc, 0, 6).valid());
+        QVERIFY(!ref(sc, 0, 12).valid());
+        QCOMPARE(ref(sc, 0, 12).blocked, Blocked::SessionClosed);
+        QVERIFY(ref(sc, 0, 12, {20}).valid());
+        QVERIFY(!ScreenLinks::linkAt(sc, 0, 3).valid());        // die übrigen Wege kennen Sitzungen nicht
+    }
+    void sessionRefAcrossWrapsAndWideCharacters() {
+        VtScreen sc(5, 10);
+        sc.inputWrite("abcdefg #192");                          // das Terminal bricht in der Nummer um
+        for (const auto &[row, col] : {std::pair{0, 8}, std::pair{0, 9}, std::pair{1, 0}, std::pair{1, 1}}) {
+            const auto hit = ref(sc, row, col);
+            QCOMPARE(hit.session, 192);
+            QCOMPARE(hit.segments.size(), 2);
+        }
+        VtScreen wide(5, 40);
+        wide.inputWrite(emoji() + emoji() + " #19");
+        QCOMPARE(ref(wide, 0, 5).segments, (QList<ScreenLinks::Segment>{{0, 5, 7}}));
+        QVERIFY(!ref(wide, 0, 4).valid());
+    }
+    void sessionRefBrokenByTheProgram() {
+        VtScreen cut(5, 10);
+        cut.inputWrite("abcdefg #1\r\n92 x");                   // „#1“ oder „#192“? Unklar, also keiner
+        QVERIFY(!ref(cut, 0, 8).valid());
+        QCOMPARE(ref(cut, 0, 8).blocked, Blocked::MaybeCut);
+        VtScreen word(5, 10);
+        word.inputWrite("abcdef #19\r\nund weiter");
+        QCOMPARE(ref(word, 0, 8).session, 19);
+        VtScreen pr(5, 10);
+        pr.inputWrite("im neuen PR\x1b[2;1H#12 ist da");
+        QVERIFY(!ref(pr, 1, 1).valid());
+        VtScreen plain(5, 12);
+        plain.inputWrite("der Worker\r\n  #12 ist da");
+        QCOMPARE(ref(plain, 1, 3).session, 12);
+        VtScreen url(5, 21);
+        url.inputWrite("https://example.com/x\r\n#12");         // vielleicht der Rest der Adresse
+        QVERIFY(!ref(url, 1, 1).valid());
+    }
+    void declaredHyperlinkBeatsASessionRef() {
+        VtScreen sc(5, 40);
+        sc.inputWrite("\x1b]8;;https://example.com/pull/19\x1b\\#19\x1b]8;;\x1b\\ #19");
+        QCOMPARE(ScreenLinks::linkAt(sc, 0, 1).target, QStringLiteral("https://example.com/pull/19"));
+        QVERIFY(ref(sc, 0, 5).valid());
+    }
+    void sessionRefFromAnEarlierRunIsNone() {
+        // Der gespeicherte Verlauf wird mit Attributen und Hyperlinks eingespielt; danach schreibt das Programm.
+        VtScreen was(6, 40);
+        was.inputWrite("\x1b[1malt #19\x1b[0m\r\n\x1b]8;;https://example.com/x\x1b\\Ziel\x1b]8;;\x1b\\ alt #19\r\n");
+        VtScreen sc(6, 40);
+        sc.inputRestored(was.serializeAnsi());
+        sc.inputWrite("neu #19\r\n");
+        QVERIFY(!ref(sc, 0, 5).valid() && ref(sc, 0, 5).blocked == Blocked::None);
+        QVERIFY(!ref(sc, 1, 10).valid());
+        QCOMPARE(ScreenLinks::linkAt(sc, 1, 1).target, QStringLiteral("https://example.com/x"));
+        QCOMPARE(ScreenLinks::linkAt(sc, 1, 10).target, QString());
+        QCOMPARE(ref(sc, 2, 5).session, 19);
+        QCOMPARE(sc.cell(0, 5).link, 0u);
+        for (int i = 0; i < 10; ++i) sc.inputWrite("zeile\r\n");        // beides rollt in den Verlauf
+        QVERIFY(!ref(sc, 0, 5).valid());
+        QCOMPARE(ref(sc, 2, 5).session, 19);
+        sc.inputWrite("\x1b[2J\x1b[Hneu #19");                          // über altem Platz steht neuer Text
+        QCOMPARE(ref(sc, sc.scrollbackCount(), 5).session, 19);
+        // Der nächste Abzug enthält nichts von der Marke.
+        QVERIFY(!sc.serializeAnsi().contains("2147483647"));
+    }
+
     // --- Gesten: alle drei Plattformen auf jedem Host -------------------------------------
     void gestures_data() {
         QTest::addColumn<int>("platform");

@@ -45,7 +45,7 @@ CatPage {
     // vorhandene Aktionen werden gezeigt; unbekannte landen am Ende in „Weitere", damit nie
     // eine Aktion verschwindet.
     readonly property var groupDefs: [
-        { title: qsTr("Sitzungen"),     ids: ["actNewSession", "actNewInstance", "actCloseSession", "actNextSession", "actPrevSession"] },
+        { title: qsTr("Sitzungen"),     ids: ["actNewSession", "actNewInstance", "actCloseSession", "actNextSession", "actPrevSession", "actLastSession"] },
         { title: qsTr("Panes"),         ids: ["actClosePane", "actNextPane", "actPrevPane", "actZoomPane", "actSplitH", "actSplitV", "actBroadcast"] },
         { title: qsTr("Verbindungen"),  ids: ["actNewSsh", "actNewSerial", "actConnections", "actVault"] },
         { title: qsTr("Ansicht & App"), ids: ["actCommandPalette", "actFind", "actMcpToggle", "actZoomReset", "actToggleTheme", "actOverview", "actHeaderBarKeys", "actStatusBarKeys", "actSettings", "actAbout", "actQuit"] }

@@ -242,6 +242,8 @@ Item {
                     // Rad in Vollbild-Apps ohne Maus-Tracking (Codex): s. core/AltScroll.h.
                     altScrollMode: win.altScrollMode
                     onMultilinePasteWarning: (lines) => win.askMultilinePaste(paneTerm, lines)
+                    openSessions: win.openSessionIds
+                    onSessionLinkActivated: (sid) => win.followSessionLink(sid)
                     onExecutableOpenRequested: (path) => win.askOpenExecutable(paneTerm, path)
                     // Fokus (Klick/Tab) macht dieses Pane aktiv.
                     onActiveFocusChanged: if (activeFocus) win.setActivePaneById(pane.paneId, paneTerm)
@@ -359,7 +361,8 @@ Item {
             // so ist der (Cmd/Ctrl-gebundene) Klick überhaupt auffindbar. Nicht-interaktiv.
             Rectangle {
                 id: linkHint
-                visible: paneTerm.hoverLinkTarget !== "" || paneTerm.linkNotice !== ""
+                objectName: "linkHint"
+                visible: paneTerm.hoverLinkTarget !== "" || paneTerm.hoverSession > 0 || paneTerm.linkNotice !== ""
                 z: 70
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
@@ -373,6 +376,7 @@ Item {
                 height: hintText.implicitHeight + 10
                 Text {
                     id: hintText
+                    objectName: "linkHintText"
                     anchors.fill: parent
                     anchors.leftMargin: 10
                     anchors.rightMargin: 10
@@ -386,6 +390,7 @@ Item {
                         && App.canRevealInFileManager(paneTerm.hoverLinkTarget)
                     // Die Rückmeldung einer Geste hat Vorrang vor dem Hinweis auf die Geste.
                     text: paneTerm.linkNotice !== "" ? paneTerm.linkNotice
+                          : paneTerm.hoverSession > 0 ? win.sessionLinkText(paneTerm.hoverSession)
                           : (paneTerm.hoverLinkRevealOnly
                            // Der Linktext nennt nicht diese Datei: geöffnet wird sie nie.
                            ? (Qt.platform.os === "osx"

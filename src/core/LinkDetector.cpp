@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QRegularExpression>
+#include <QSet>
 #include <QUrl>
 
 #include <algorithm>
@@ -127,6 +128,7 @@ QUrl urlToOpen(const QString &target, Span::Kind kind, FileManagerReveal::Platfo
     // Wörtlich gelesen, nicht mit `fromUserInput`: Das rät, und aus `mailto:80` oder einer ungültigen
     // `https:`-Adresse wird dann `http://mailto:80` bzw. `http://https//…`, also ein anderer Rechner, als
     // der Hinweis nennt.
+    if (kind == Span::Session) return {};
     const QUrl url = kind == Span::FilePath ? QUrl::fromLocalFile(target) : QUrl(target);
     if (!url.isValid() || url.scheme().isEmpty() || !isAllowedScheme(url.scheme())) return {};
     if (!url.isLocalFile()) return url;
@@ -258,6 +260,83 @@ bool isNetworkPath(const QString &path) {
         i = end + 1;
     }
     return false;
+}
+
+int sessionNumber(const QString &target) {
+    // Höchstens fünf Ziffern ohne führende Null: Sechs und acht sind Farbwerte, mehr Sitzungen hat kein Lauf.
+    if (target.size() < 2 || target.size() > 6 || target.at(0) != QLatin1Char('#') || target.at(1) == QLatin1Char('0')) return 0;
+    int n = 0;
+    for (qsizetype i = 1; i < target.size(); ++i) {
+        const char16_t c = target.at(i).unicode();
+        if (c < u'0' || c > u'9') return 0;
+        n = n * 10 + (c - u'0');
+    }
+    return n;
+}
+
+bool claimsNumber(const QString &textBefore) {
+    // Zwischen dem Wort und der Nummer dürfen weitere Nummern einer Aufzählung stehen.
+    static const QRegularExpression before(QStringLiteral(
+        R"((\p{L}+)[.:]?\s*[(\[]?\s*(?:#\d+[)\]]?\s*(?:,|;|/|&|\+|-|\x{2013}|und|and|oder|or|bis|to)*\s*)*$)"));
+    static const QSet<QString> words = [] {
+        const char *const all =
+            "pr prs mr mrs pull merge request requests issue issues ticket tickets bug bugs gh fix fixes fixed close closes closed "
+            "resolve resolves resolved commit commits build builds run runs lauf job jobs task tasks aufgabe aufgaben auftrag "
+            "auftr\xC3\xA4ge vorgang vorg\xC3\xA4nge punkt punkte frage fragen question questions fehler error problem version "
+            "nr no zeile zeilen line lines seite seiten page pages schritt schritte step steps kapitel chapter beispiel example "
+            "test tests regel rule option port kommentar comment discussion diskussion milestone meilenstein versuch attempt "
+            "fall case abbildung abb figure fig tabelle table folie slide item todo anfrage anfragen bestellung order platz rank "
+            "top farbe color colour";
+        QSet<QString> out;
+        for (const QString &w : QString::fromUtf8(all).split(QLatin1Char(' '))) out.insert(w);
+        return out;
+    }();
+    // Nur das Ende zählt; eine sehr lange Zeile muss dafür nicht ganz durchsucht werden.
+    const auto m = before.match(textBefore.right(200));
+    return m.hasMatch() && words.contains(m.captured(1).toLower());
+}
+
+QList<Span> sessionRefs(const QString &line) {
+    QList<Span> out;
+    // Was vor und hinter dem Verweis stehen darf. Im Zweifel keiner: Ein Zeichen, das hier fehlt, kostet einen Link,
+    // eines zu viel führt zur falschen Sitzung.
+    const auto before = [&](qsizetype i) {
+        if (i == 0) return true;
+        const QChar c = line.at(i - 1);
+        if (c.isSpace()) return true;
+        if (c.isLowSurrogate()) {       // Emoji ja, Schriftzeichen jenseits von U+FFFF nein
+            return i > 1 && line.at(i - 2).isHighSurrogate()
+                && !QChar::isLetterOrNumber(QChar::surrogateToUcs4(line.at(i - 2), c));
+        }
+        if (c == QLatin1Char('(')) return i < 2 || line.at(i - 2) != QLatin1Char(']');      // `[Text](#12)`: Sprungziel
+        static const QString plain = QStringLiteral("[{<\"'`*,;|!?\u00B7\u2022\u2026\u2013\u2014\u2190\u2192");
+        return plain.contains(c) || c.category() == QChar::Punctuation_InitialQuote || c.category() == QChar::Punctuation_FinalQuote
+            || c.category() == QChar::Punctuation_Open || c.category() == QChar::Symbol_Other;
+    };
+    const auto after = [&](qsizetype i) {
+        if (i >= line.size()) return true;
+        const QChar c = line.at(i);
+        static const QString never = QStringLiteral("_#%=/\\@&+~$");
+        if (c.isLetterOrNumber() || never.contains(c)) return false;
+        if (c.isHighSurrogate())
+            return i + 1 < line.size() && !QChar::isLetterOrNumber(QChar::surrogateToUcs4(c, line.at(i + 1)));
+        // „#19.“ und „#19-“ am Satzende ja, „#19.5“ und „#19-fix“ nein.
+        static const QString joins = QStringLiteral(".-:,'\u2019");
+        return !joins.contains(c) || i + 1 >= line.size() || !line.at(i + 1).isLetterOrNumber();
+    };
+    for (qsizetype i = line.indexOf(QLatin1Char('#')); i >= 0; i = line.indexOf(QLatin1Char('#'), i + 1)) {
+        qsizetype end = i + 1;
+        while (end < line.size() && line.at(end) >= QLatin1Char('0') && line.at(end) <= QLatin1Char('9')) ++end;
+        const QString target = line.mid(i, std::min<qsizetype>(end - i, 8));
+        if (sessionNumber(target) == 0 || !before(i) || !after(end)) continue;
+        qsizetype from = i, to = end;
+        while (from > 0 && !line.at(from - 1).isSpace()) --from;
+        while (to < line.size() && !line.at(to).isSpace()) ++to;
+        if (QStringView(line).sliced(from, to - from).contains(QLatin1String("://"))) continue;
+        if (claimsNumber(line.left(i))) continue;
+        out.append({static_cast<int>(i), static_cast<int>(end - i), target, Span::Session});
+    }
+    return out;
 }
 
 QList<Span> detect(const QString &line, const QString &cwd) {

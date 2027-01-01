@@ -9,6 +9,8 @@
 #include "GlyphAtlas.h"
 #include "LinkDetector.h"
 #include "ScreenLinks.h"
+
+#include <QSet>
 #include "TerminalSearch.h"
 #include "TerminalSelection.h"
 
@@ -70,6 +72,11 @@ class TerminalItem : public QQuickItem {
     /// Nennt das Programm unter der Maus eine Datei, die der Linktext nicht nennt? Dann wird sie nur
     /// gezeigt, nie geöffnet, und die Pille sagt das.
     Q_PROPERTY(bool hoverLinkRevealOnly READ hoverLinkRevealOnly NOTIFY hoverLinkChanged)
+    /// Nummern der offenen Sitzungen; nur sie werden im Text zu Links (QTMUX-222).
+    Q_PROPERTY(QList<int> openSessions READ openSessions WRITE setOpenSessions NOTIFY openSessionsChanged)
+    /// Sitzung, auf die der Text unter der Maus verweist, 0 = keine. `hoverLinkTarget` ist dann leer: Eine Sitzung
+    /// geht nie an das System und steht auch nicht im Kontextmenü.
+    Q_PROPERTY(int hoverSession READ hoverSession NOTIFY hoverLinkChanged)
     // Was eine Link-Geste bewirkt hat (leer = nichts zu melden), einige Sekunden sichtbar.
     // Ohne das sehen drei Fälle gleich aus: kein Link an der Stelle, das System lehnt ab,
     // das Ziel kann die Geste nicht.
@@ -200,6 +207,9 @@ signals:
     /// cancelOpenExecutable(). `path` ist der vollständige lokale Pfad.
     void executableOpenRequested(const QString &path);
     void linkNoticeChanged();
+    void openSessionsChanged();
+    /// Geste auf einem Verweis wie „#19“. Kommt erst nach dem Mausereignis: Der Wechsel baut die Panes neu auf, auch dieses.
+    void sessionLinkActivated(int sessionId);
     /// Link unter der Maus hat gewechselt (Ziel geändert) — QML aktualisiert den Tooltip.
     void hoverLinkChanged();
     /// Link unter dem letzten Rechtsklick hat gewechselt (s. contextLinkTarget).
@@ -272,6 +282,7 @@ private:
     void activateLink(ScreenLinks::Gesture gesture, const ScreenLinks::Hit &hit);
     void showLinkNotice(const QString &text);
     static QString cutLinkNotice();
+    static QString closedSessionNotice(int id);
     /// Ziel des Links unter `pos` (URL oder aufgelöster Dateipfad); leer, wenn dort keiner liegt.
     QString linkTargetAt(const QPointF &pos);
     void clearSelection();
@@ -350,6 +361,9 @@ private:
     // Instanz gemessen). Ein eigener Timer dafür wäre doppelt.
     QPointF m_lastHoverPos{-1, -1};
     QList<ScreenLinks::Segment> m_hoverSegments;   // leer = kein aktiver Link
+    int m_hoverSession = 0;                        // > 0: m_hoverTarget ist „#<Nummer>“
+    QList<int> m_openSessions;
+    QSet<int> m_closedSessions;                    // waren offen: Ein Klick auf ihre Nummer sagt das
     QString m_hoverTarget;
     bool m_hoverRevealOnly = false;
 
@@ -389,7 +403,10 @@ private:
     void scrollToMatch(int idx); // m_scrollOffset so setzen, dass der Treffer sichtbar ist
 
 public:
-    QString hoverLinkTarget() const { return m_hoverTarget; }
+    QString hoverLinkTarget() const { return m_hoverSession > 0 ? QString() : m_hoverTarget; }
+    int hoverSession() const { return m_hoverSession; }
+    QList<int> openSessions() const { return m_openSessions; }
+    void setOpenSessions(const QList<int> &ids);
     bool hoverLinkRevealOnly() const { return m_hoverRevealOnly; }
     QString linkNotice() const { return m_linkNotice; }
     qreal cellWidth() const { return m_cellW; }

@@ -4336,6 +4336,54 @@ private slots:
         if (gone) QCOMPARE(groups(), plain);
     }
 
+    // QTMUX-222: „#<Nummer>“ führt zur Sitzung, auch aus der Übersicht und zu einem verdeckten Pane; der Rückweg geht hin
+    // und her, gleich wodurch gewechselt wurde, und nie zu einer geschlossenen.
+    void sessionNumberLeadsThereAndBack()
+    {
+        const int before = m_windows->count();
+        const auto tidy = qScopeGuard([&] {
+            m_win->setProperty("overviewVisible", false);
+            while (m_windows->count() > before) QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, m_windows->count() - 1));
+            dropClosedTiles();
+        });
+        const auto shown = [&] { QCoreApplication::processEvents(); return byId(QStringLiteral("statusBar"))->property("activeSid").toInt(); };
+        const auto back = [&] { QMetaObject::invokeMethod(byId(QStringLiteral("actLastSession")), "trigger"); };
+        qtmux::Session *a = addWindow(), *b = a ? addWindow() : nullptr, *c = b ? addWindow() : nullptr;
+        QVERIFY(a && b && c);
+        QTRY_COMPARE(shown(), c->id());
+        const auto ids = m_win->property("openSessionIds").toList();
+        QVERIFY(ids.contains(a->id()) && ids.contains(b->id()) && ids.contains(c->id()));
+        m_win->setProperty("overviewVisible", true);
+        QVERIFY(QMetaObject::invokeMethod(m_win, "followSessionLink", Q_ARG(QVariant, a->id())));
+        QTRY_COMPARE(shown(), a->id());
+        QVERIFY(!m_win->property("overviewVisible").toBool());
+        back();
+        QTRY_COMPARE(shown(), c->id());
+        back();
+        QTRY_COMPARE(shown(), a->id());
+        QMetaObject::invokeMethod(m_win, "loadWindowRow", Q_ARG(QVariant, before + 1));       // wie ein Klick in der Leiste
+        QTRY_COMPARE(shown(), b->id());
+        QCOMPARE(m_win->property("lastShownSid").toInt(), a->id());
+        QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, before));          // die vorige ist zu
+        QTRY_VERIFY(!m_win->property("openSessionIds").toList().contains(ids.at(before)));
+        QTRY_COMPARE(shown(), b->id());
+        back();
+        QTRY_COMPARE(shown(), c->id());
+
+        // Die Pille: Name als einfacher, gekürzter Text ohne Richtungszeichen.
+        b->setTitle(QStringLiteral("x%1\u202Ey\nz") + QString(80, QLatin1Char('w')));
+        const auto pill = [&](int sid) {
+            QVariant v;
+            QMetaObject::invokeMethod(m_win, "sessionLinkText", Q_RETURN_ARG(QVariant, v), Q_ARG(QVariant, sid));
+            return v.toString();
+        };
+        const QString text = pill(b->id());
+        QVERIFY2(text.contains(QStringLiteral("#%1 ").arg(b->id())) && text.contains(QStringLiteral("x%1y z")), qPrintable(text));
+        QVERIFY(text.contains(QStringLiteral("…“")) && !text.contains(QChar(0x202E)) && !text.contains(QLatin1Char('\n')));
+        QVERIFY2(text.contains(QStringLiteral("Nummer gilt seit ")), qPrintable(text));
+        QCOMPARE(pill(99999), QStringLiteral("Die Sitzung #99999 ist nicht mehr offen"));
+    }
+
     // QTMUX-209: Aus dem Kontextmenü geht der Rollensatz von der angeklickten Kachel aus, sonst vom aktiven Fenster.
     void theRoleSetStartsFromTheClickedTile()
     {

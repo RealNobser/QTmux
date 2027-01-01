@@ -30,6 +30,9 @@ private slots:
     void textNamesFilePerPlatform();
     void processDirectoryNeverDecides();
     void barewordFileInCwd();
+    void sessionRefsByTheirText_data();
+    void sessionRefsByTheirText();
+    void aSessionNeverReachesTheSystem();
     void multipleSpansOrdered();
 };
 
@@ -478,6 +481,52 @@ void TestLinkDetector::barewordFileInCwd() {
     // (looksPathish verlangt einen Trenner; ein bareword erreicht die Existenzprüfung
     //  daher NICHT. Dieser Test dokumentiert die bewusste Grenze: bareword ⇒ kein Link.)
     QVERIFY(detect(QStringLiteral("siehe README.md"), dir.path()).isEmpty());
+}
+
+void TestLinkDetector::sessionRefsByTheirText_data() {
+    QTest::addColumn<QString>("line");
+    QTest::addColumn<QStringList>("refs");
+    const auto row = [](const char *line, const QStringList &refs = {}) { QTest::newRow(line) << QString::fromUtf8(line) << refs; };
+    // Verweise
+    row("#19", {"#19"});
+    row("Worker #19 ist fertig", {"#19"});
+    row("an #2, #3 und #4.", {"#2", "#3", "#4"});
+    row("(#19) [#20] \"#21\" „#22“ `#23` *#24*", {"#19", "#20", "#21", "#22", "#23", "#24"});
+    row("fragen Sie #19!", {"#19"});
+    row("#19: fertig", {"#19"});
+    row("Ergebnis von #19", {"#19"});
+    row("│#19│", {"#19"});
+    row("✅#19 \xF0\x9F\x98\x80#20", {"#19", "#20"});
+    row("#19 – #20", {"#19", "#20"});
+    row("Tester #4", {"#4"});
+    row("#19's Bericht", {});
+    // Andere Nummern
+    for (const char *s : {"QTMUX-219", "QTMUX-#219", "C#7", "repo#12", "owner/repo#12", "#112233", "#1a2b3c", "#12ab", "color=#123", "##19", "#19#", "#",
+                          "# 19", "#0", "#07", "#123456", "#99999999999999999999", "#19-fix", "#19.5", "#19_x", "#19%", "#19/2", "&#19;",
+                          "https://example.com/a#12", "https://example.com/?a=(#12)", "foo://x/,#12", "docs/a.md#12", "a/#12", "[Ziel](#12)",
+                          "PR #12", "pr #12", "PRs #12, #13 und #14", "Issue #12", "issue: #12", "issues #12/#13", "Pull Request #12", "Merge request (#12)",
+                          "Ticket #12", "Fixes #12", "closes #12", "Aufträge #12 und #13", "Zeile #12", "build #12", "Frage #12"})
+        row(s);
+}
+
+void TestLinkDetector::sessionRefsByTheirText() {
+    QFETCH(QString, line);
+    QFETCH(QStringList, refs);
+    QStringList got;
+    for (const Span &s : sessionRefs(line)) {
+        QCOMPARE(s.kind, Span::Session);
+        QCOMPARE(line.mid(s.start, s.length), s.target);
+        QVERIFY(sessionNumber(s.target) > 0);
+        got << s.target;
+    }
+    QCOMPARE(got, refs);
+    for (const Span &s : detect(line)) QVERIFY(s.kind != Span::Session);      // die übrige Erkennung bleibt, wie sie war
+}
+
+void TestLinkDetector::aSessionNeverReachesTheSystem() {
+    for (const auto p : {FileManagerReveal::Platform::MacOS, FileManagerReveal::Platform::Windows, FileManagerReveal::Platform::Linux})
+        for (const char *t : {"#19", "https://example.com/x", "/tmp"})
+            QVERIFY(urlToOpen(QString::fromLatin1(t), Span::Session, p).isEmpty());
 }
 
 void TestLinkDetector::multipleSpansOrdered() {

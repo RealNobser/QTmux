@@ -344,6 +344,22 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Klick kein Überfahren voraus (Fenster gerade erst aktiv, Session gewechselt, Maus zuletzt auf
   einer anderen Zelle ohne Link), gibt es nichts zu widersprechen: Dann gilt das frische Ergebnis
   gegen das heutige Arbeitsverzeichnis.
+  **Sitzungsnummern (QTMUX-222).** „#19“ im Text führt mit derselben Geste zur Sitzung, wenn es sie gerade gibt. Erkannt
+  wird nur am Text (`LinkDetector::sessionRefs`, ohne Dateizugriff), nach Hyperlink, Pfad und Adresse
+  (`ScreenLinks::sessionAt`); die offenen Nummern gibt `Main.qml` hinein (`openSessionIds`). Kein Verweis ist, was ein
+  Wort davor beansprucht (`claimsNumber`: PR, Issue, Ticket …, auch in Aufzählungen und über den Zeilenwechsel), mehr als fünf
+  Ziffern hat oder an Buchstaben, Adressen und Pfaden hängt. Bewusste Lücken: „#123“ als Farbwert und „(#12)“ am Ende
+  eines Commit-Titels sind Verweise, wenn eine solche Sitzung offen ist; die Pille nennt sie vorher.
+  - **Die Art `Span::Session` geht nie an das System** (`urlToOpen` liefert nichts) und steht nicht im Kontextmenü.
+    `hoverLinkTarget` ist leer, die Pille liest `hoverSession`. Das Signal `sessionLinkActivated` kommt erst nach dem
+    Mausereignis, denn der Wechsel baut die Panes neu auf. Ist die Sitzung inzwischen zu, sagt es der Hinweis.
+  - 🔑 **Nummern gelten je Lauf.** Zellen des eingespielten Verlaufs tragen `Cell::restored` (`VtScreen::inputRestored`, eine
+    eigene Kennung im Stift, `kRestoredMark`) und sind nie Verweise; das hält auch nach Rollen, Umbruch und Neumalen. Eine
+    Zeilengrenze täte das nicht: Ein Vollbildprogramm schreibt auf dieselben Zeilen. Gibt ein Programm alten Text selbst noch
+    einmal aus (fortgesetzte Unterhaltung, `cat` eines Protokolls), ist das nicht zu erkennen. Darum nennt die Pille
+    immer, seit wann die Nummer gilt (`Session::numberSinceMs`).
+  - **Rückweg** `actLastSession` (⌘⇧J / Strg+Umschalt+J): `shownSids` merkt jede gezeigte Sitzung, gleich wodurch
+    gewechselt wurde, und überspringt geschlossene.
   **Rückfrage vor dem Öffnen ausführbarer Dateien (QTMUX-151, Owner-Entscheid 2026-11-15).**
   Ein Datei-Link aus dem Text, dessen Ziel das System AUSFÜHREN würde, öffnet erst nach einer
   Rückfrage. Der Pfad stammt aus fremder Ausgabe; ohne sie startete ein Strg-/Cmd-Klick das

@@ -154,6 +154,7 @@ once you have used it and then switched to QTmux.
 | Send input to all sessions | ⇧⌘B | Ctrl+Shift+B |
 | Sidebar | ⌘B | Ctrl+Shift+L |
 | Overview (roles) | ⇧⌘H | Ctrl+Shift+H |
+| Last shown session | ⇧⌘J | Ctrl+Shift+J |
 | Light or dark theme | ⌘D | Ctrl+D |
 | Start or stop the MCP server | ⇧⌘A | Ctrl+Shift+A |
 | Settings | ⌘, | Ctrl+, |

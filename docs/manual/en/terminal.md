@@ -66,6 +66,20 @@ QTmux deliberately doesn't open:
   text does not name, QTmux doesn't open it. The hint at the bottom names the file; you can show it in the
   file manager or copy the link. If the path itself is shown, it opens like any other.
 
+### Session numbers
+
+If the text contains the number of an open session, for example “#19”, a ⌘-click (macOS) or Ctrl-click (Windows,
+Linux) takes you there. Only the view changes; nothing is sent to any session. The hint at the bottom tells you the
+session's name, project, role and state beforehand.
+
+**To go back** to the last shown session, press ⌘⇧J (macOS) or Ctrl+Shift+J, or use the **Session** menu or the command
+palette. Press it again to return. You can change the shortcut under **Settings › Keyboard shortcuts**.
+
+- **Other numbers** are not links, such as “PR #12”, “Issue #12”, “QTMUX-219” or color values like “#112233”.
+- **Numbers start anew each time QTmux starts.** In restored history they are therefore not links. QTmux cannot recognize
+  older text that a program prints again itself, such as a resumed conversation. That is why the hint says since when the
+  number has been in use.
+
 ### Question before executable files
 
 What you see in the terminal can come from anywhere. If a click would start a program, QTmux therefore asks

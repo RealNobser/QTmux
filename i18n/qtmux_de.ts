@@ -4658,6 +4658,41 @@ Qt %1</translation>
         <source>Rollensatz angelegt: 1 Sitzung im Projekt „%1“.</source>
         <translation>Rollensatz angelegt: 1 Sitzung im Projekt „%1“.</translation>
     </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1052"/>
+        <source>Zuletzt gezeigte Sitzung</source>
+        <translation>Zuletzt gezeigte Sitzung</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1985"/>
+        <source>⌘-Klick wechselt zu #%1</source>
+        <translation>⌘-Klick wechselt zu #%1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1985"/>
+        <source>Strg-Klick wechselt zu #%1</source>
+        <translation>Strg-Klick wechselt zu #%1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1986"/>
+        <source>„%1“</source>
+        <translation>„%1“</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1984"/>
+        <source>Familie: %1</source>
+        <translation>Familie: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1988"/>
+        <source>Nummer gilt seit %1</source>
+        <translation>Nummer gilt seit %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1973"/>
+        <source>Die Sitzung #%1 ist nicht mehr offen</source>
+        <translation>Die Sitzung #%1 ist nicht mehr offen</translation>
+    </message>
 </context>
 <context>
     <name>McpAccess</name>
@@ -8662,6 +8697,11 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <location filename="../src/terminal/TerminalItem.cpp" line="1350"/>
         <source>Kein Link an dieser Stelle</source>
         <translation>Kein Link an dieser Stelle</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1052"/>
+        <source>Nicht gewechselt: Die Sitzung #%1 ist nicht mehr offen</source>
+        <translation>Nicht gewechselt: Die Sitzung #%1 ist nicht mehr offen</translation>
     </message>
 </context>
 <context>

@@ -7,6 +7,7 @@
 #include <QRect>
 #include <QPoint>
 #include <deque>
+#include <limits>
 #include <vector>
 
 struct VTerm;
@@ -32,6 +33,7 @@ struct Cell {
     quint8 width = 1;             // 1 = normal, 2 = doppelt breit (CJK)
     quint32 link = 0;             // Hyperlink des Programms (OSC 8): Kennung für
                                   // VtScreen::hyperlink(), 0 = keiner
+    bool restored = false;        // aus dem Verlauf eines früheren Laufs (inputRestored)
 };
 
 /// Wrapper um libvterm: parst VT-/ANSI-Bytes, hält den Screen-State + Scrollback
@@ -44,6 +46,9 @@ public:
 
     /// Bytes vom Backend (PTY/SSH/…) in den Parser geben.
     void inputWrite(const QByteArray &data);
+    /// Dasselbe für den gespeicherten Verlauf eines früheren Laufs: Seine Zellen tragen `Cell::restored`, auch nachdem sie
+    /// gerollt oder umgebrochen sind. Sitzungsnummern darin meinen heute andere Sitzungen.
+    void inputRestored(const QByteArray &data);
 
     /// „Bildschirm leeren" **unter Erhalt des Scrollbacks** (QTMUX-61): Alles oberhalb der
     /// Cursorzeile wandert in den Scrollback, die Cursorzeile (typischerweise der Prompt)
@@ -302,6 +307,9 @@ private:
     // voll, fällt der älteste Eintrag heraus; seine Zellen sind dann keine Links mehr.
     quint32 internHyperlink(const QByteArray &idParam, const QByteArray &uri);
     void setPenHyperlink(quint32 id);
+    /// Kennung des Stifts für Text ohne Hyperlink aus einem früheren Lauf. internHyperlink vergibt sie nie.
+    static constexpr int kRestoredMark = std::numeric_limits<int>::max();
+    bool m_restoring = false;
     std::deque<QByteArray> m_linkKeys;
     QHash<QByteArray, quint32> m_linkIds;
     quint32 m_linkBase = 1;

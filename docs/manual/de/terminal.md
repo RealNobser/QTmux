@@ -67,6 +67,20 @@ Ziele öffnet QTmux mit Absicht nicht:
   die der Text nicht nennt, öffnet QTmux sie nicht. Der Hinweis unten nennt die Datei; Sie können sie im
   Dateimanager zeigen oder den Link kopieren. Steht der Pfad selbst da, öffnet er wie jeder andere.
 
+### Sitzungsnummern
+
+Steht im Text die Nummer einer offenen Sitzung, zum Beispiel „#19“, führt ein ⌘-Klick (macOS) oder Strg-Klick
+(Windows, Linux) dorthin. Es wechselt nur die Ansicht; an keine Sitzung wird etwas gesendet. Der Hinweis unten nennt
+vorher Name, Projekt, Rolle und Stand der Sitzung.
+
+**Zurück** zur zuletzt gezeigten Sitzung kommen Sie mit ⌘⇧J (macOS) oder Strg+Umschalt+J, über das Menü **Session** oder die
+Befehlspalette. Nochmals gedrückt, geht es wieder hin. Das Kürzel ändern Sie unter **Einstellungen › Tastenkürzel**.
+
+- **Andere Nummern** sind keine Links, etwa „PR #12“, „Issue #12“, „QTMUX-219“ oder Farbwerte wie „#112233“.
+- **Jeder Start von QTmux zählt neu.** Im wiederhergestellten Verlauf sind Nummern darum keine Links. Älteren Text, den ein
+  Programm selbst noch einmal ausgibt, erkennt QTmux nicht, etwa eine fortgesetzte Unterhaltung. Der Hinweis nennt deshalb,
+  seit wann die Nummer gilt.
+
 ### Rückfrage vor ausführbaren Dateien
 
 Was im Terminal steht, kann von überall stammen. Würde ein Klick ein Programm starten, fragt QTmux

@@ -136,7 +136,7 @@ private slots:
         const QStringList buckets = {
             // Sitzungen
             QStringLiteral("actNewSession"), QStringLiteral("actCloseSession"),
-            QStringLiteral("actNextSession"), QStringLiteral("actPrevSession"),
+            QStringLiteral("actNextSession"), QStringLiteral("actPrevSession"), QStringLiteral("actLastSession"),
             // Panes
             QStringLiteral("actClosePane"), QStringLiteral("actSplitH"),
             QStringLiteral("actSplitV"), QStringLiteral("actBroadcast"),

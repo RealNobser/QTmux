@@ -86,10 +86,12 @@ struct Hit {
         None,
         MaybeCut,   // Text-Link endet am Rand und könnte in der nächsten Zeile weitergehen
         Refused,    // Hyperlink des Programms mit einem Ziel, das nicht geöffnet wird
+        SessionClosed, // Verweis auf eine Sitzung, die gerade nicht offen ist: gewöhnlicher Text
         RefusedFile, // Hyperlink des Programms auf eine Datei, die gesperrt ist oder die es nicht gibt
     };
     Blocked blocked = Blocked::None;
     QString refused;             // bei Refused und RefusedFile: das abgelehnte Ziel
+    int session = 0;             // Kind::Session (und SessionClosed): Nummer der Sitzung
 
     bool valid() const { return !target.isEmpty(); }
 };
@@ -100,6 +102,14 @@ struct Hit {
 /// Fortsetzungs-Marke weitergehen könnte (`Blocked::MaybeCut`).
 Hit hitAt(const qtmux::VtScreen &screen, const Line &line,
           const QList<LinkDetector::Span> &spans, int absRow, int col);
+
+/// Verweis auf eine offene Sitzung („#19“) an der Zelle (QTMUX-222). Erst fragen, wenn dort weder ein Hyperlink des
+/// Programms noch ein anderer Link steht. `open`: die Nummern der offenen Sitzungen.
+///  - Text aus einem früheren Lauf (`Cell::restored`) ist nie ein Verweis: Nummern werden je Lauf neu vergeben.
+///  - Steht der Verweis am Rand und beginnt die nächste Zeile mit einer Ziffer, kann die Nummer länger sein: keiner.
+///  - Steht er am Anfang einer Zeile, zählt auch, womit die Zeile darüber endet („PR“ / „#12“), und ob dort eine
+///    Adresse in ihn hineinlaufen kann.
+Hit sessionAt(const qtmux::VtScreen &screen, const Line &line, const QList<int> &open, int absRow, int col);
 
 /// Steht (`absRow`, `col`) im ersten Wort einer Zeile, über der ein am Rand endender
 /// Text-Link steht? Dann ist die Stelle vielleicht dessen Fortsetzung. Nur für die

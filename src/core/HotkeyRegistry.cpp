@@ -31,6 +31,8 @@ HotkeyRegistry::HotkeyRegistry(QObject *parent) : QObject(parent) {
         {QStringLiteral("actNextSession"),    QStringLiteral("Ctrl+Tab")},
         {QStringLiteral("actPrevSession"),    QStringLiteral("Ctrl+Shift+Tab")},
 #endif
+        // QTMUX-222: zurück zur zuletzt gezeigten Sitzung (J wie „jump back“), hin und her wie tmux „last window“.
+        {QStringLiteral("actLastSession"),    QStringLiteral("Ctrl+Shift+J")},
         // Scrollback-Suche (QTMUX-71): macOS Cmd+F (Qt-"Ctrl"=Cmd); sonst Ctrl+Shift+F,
         // damit die Shell/TUI ihr eigenes Ctrl+F (vorwärts / Seite runter) behält.
 #if defined(Q_OS_MACOS)

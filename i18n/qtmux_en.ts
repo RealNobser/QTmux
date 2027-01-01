@@ -4639,6 +4639,41 @@ Qt %1</translation>
         <source>Rollensatz angelegt: 1 Sitzung im Projekt „%1“.</source>
         <translation>Role set created: 1 session in project “%1”.</translation>
     </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1052"/>
+        <source>Zuletzt gezeigte Sitzung</source>
+        <translation>Last shown session</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1985"/>
+        <source>⌘-Klick wechselt zu #%1</source>
+        <translation>⌘-click switches to #%1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1985"/>
+        <source>Strg-Klick wechselt zu #%1</source>
+        <translation>Ctrl-click switches to #%1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1986"/>
+        <source>„%1“</source>
+        <translation>“%1”</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1984"/>
+        <source>Familie: %1</source>
+        <translation>Family: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1988"/>
+        <source>Nummer gilt seit %1</source>
+        <translation>number in use since %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="1973"/>
+        <source>Die Sitzung #%1 ist nicht mehr offen</source>
+        <translation>Session #%1 is no longer open</translation>
+    </message>
 </context>
 <context>
     <name>McpAccess</name>
@@ -8637,6 +8672,11 @@ Click: stop MCP server · Right-click: settings</translation>
         <location filename="../src/terminal/TerminalItem.cpp" line="1350"/>
         <source>Kein Link an dieser Stelle</source>
         <translation>No link at this position</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1052"/>
+        <source>Nicht gewechselt: Die Sitzung #%1 ist nicht mehr offen</source>
+        <translation>Not switched: session #%1 is no longer open</translation>
     </message>
 </context>
 <context>

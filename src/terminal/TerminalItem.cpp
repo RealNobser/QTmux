@@ -250,6 +250,7 @@ void TerminalItem::setSession(QObject *session) {
     if (!m_hoverSegments.isEmpty() || !m_hoverTarget.isEmpty()) {
         m_hoverSegments.clear();
         m_hoverTarget.clear();
+        m_hoverSession = 0;
         m_hoverRevealOnly = false;
         emit hoverLinkChanged();
     }
@@ -996,7 +997,17 @@ ScreenLinks::Hit TerminalItem::linkAt(const QPointF &pos, LinkCheck check) {
     const ScreenLinks::Hit path =
         ScreenLinks::pathAcrossRows(*sc, ac.y(), ac.x(), m_linkCacheProbe);
     if (path.valid()) return path;
-    return ScreenLinks::hitAt(*sc, line, m_linkCacheSpans, ac.y(), ac.x());
+    const ScreenLinks::Hit text = ScreenLinks::hitAt(*sc, line, m_linkCacheSpans, ac.y(), ac.x());
+    if (text.valid() || text.blocked != ScreenLinks::Hit::Blocked::None) return text;
+    return ScreenLinks::sessionAt(*sc, line, m_openSessions, ac.y(), ac.x());
+}
+
+void TerminalItem::setOpenSessions(const QList<int> &ids) {
+    if (ids == m_openSessions) return;
+    for (const int id : std::as_const(m_openSessions)) if (!ids.contains(id)) m_closedSessions.insert(id);
+    for (const int id : ids) m_closedSessions.remove(id);
+    m_openSessions = ids;
+    emit openSessionsChanged();
 }
 
 void TerminalItem::updateHoverLink(const QPointF &pos) {
@@ -1008,6 +1019,7 @@ void TerminalItem::updateHoverLink(const QPointF &pos) {
     if (hit.segments == m_hoverSegments && !targetChanged) return;
     m_hoverSegments = hit.segments;
     m_hoverTarget = hit.target;
+    m_hoverSession = hit.valid() ? hit.session : 0;
     m_hoverRevealOnly = hit.revealOnly;
     setCursor(hit.valid() ? Qt::PointingHandCursor : Qt::ArrowCursor);
     if (targetChanged) emit hoverLinkChanged();
@@ -1036,6 +1048,10 @@ QString TerminalItem::cutLinkNotice() {
         "Nicht geöffnet: Der Link ist am Zeilenrand umbrochen, sein Ende ist nicht sicher erkennbar");
 }
 
+QString TerminalItem::closedSessionNotice(int id) {
+    return QCoreApplication::translate("TerminalItem", "Nicht gewechselt: Die Sitzung #%1 ist nicht mehr offen").arg(id);
+}
+
 void TerminalItem::showLinkNotice(const QString &text) {
     m_linkNotice = text;
     emit linkNoticeChanged();
@@ -1043,6 +1059,18 @@ void TerminalItem::showLinkNotice(const QString &text) {
 }
 
 void TerminalItem::activateLink(ScreenLinks::Gesture gesture, const ScreenLinks::Hit &hit) {
+    if (hit.kind == LinkDetector::Span::Session) {
+        // Nur die Ansicht wechselt. Hier endet der Weg: Nichts davon geht an das System oder ein Programm.
+        const int id = hit.session;
+        if (gesture == ScreenLinks::Gesture::Open)
+            QMetaObject::invokeMethod(this, [this, id] {
+                if (m_openSessions.contains(id)) emit sessionLinkActivated(id);
+                else showLinkNotice(closedSessionNotice(id));
+            }, Qt::QueuedConnection);
+        else
+            showLinkNotice(QCoreApplication::translate("TerminalItem", "Anzeigen geht nur bei lokalen Dateien: %1").arg(hit.target));
+        return;
+    }
     if (gesture == ScreenLinks::Gesture::Reveal) {
         // Nur lokal Existierendes (Dateipfad, file://). Bei http/https/mailto/ftp gibt es
         // nichts zu zeigen, und ein unverlangt startender Browser wäre die Überraschung.
@@ -1126,6 +1154,7 @@ void TerminalItem::cancelOpenExecutable() {
 
 QString TerminalItem::linkTargetAt(const QPointF &pos) {
     const ScreenLinks::Hit hit = linkAt(pos, LinkCheck::Fresh);
+    if (hit.kind == LinkDetector::Span::Session) return {};     // nichts zu kopieren oder zu zeigen
     if (!hit.valid() || !contradictsPill(hit, pos)) return hit.target;
     refreshPill(pos);
     return {};
@@ -1366,6 +1395,12 @@ void TerminalItem::mousePressEvent(QMouseEvent *event) {
                                    "gibt es auf diesem Rechner nicht, oder ihre Adresse ist "
                                    "gesperrt. Ziel: %1")
                                    .arg(hit.refused));
+                event->accept();
+                return;
+            }
+            if (hit.blocked == ScreenLinks::Hit::Blocked::SessionClosed && m_closedSessions.contains(hit.session)) {
+                showLinkNotice(closedSessionNotice(hit.session));
+                refreshPill(event->position());
                 event->accept();
                 return;
             }

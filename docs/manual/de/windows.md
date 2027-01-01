@@ -159,6 +159,7 @@ es nach, sobald Sie sie benutzt und danach zu QTmux gewechselt haben.
 | Eingabe an alle Sessions | ⇧⌘B | Strg+Umschalt+B |
 | Seitenleiste | ⌘B | Strg+Umschalt+L |
 | Übersicht (Rollen) | ⇧⌘H | Strg+Umschalt+H |
+| Zuletzt gezeigte Sitzung | ⇧⌘J | Strg+Umschalt+J |
 | Helles oder dunkles Design | ⌘D | Strg+D |
 | MCP-Server starten oder stoppen | ⇧⌘A | Strg+Umschalt+A |
 | Einstellungen | ⌘, | Strg+, |
