@@ -137,7 +137,11 @@ QStringList carriers(const Hierarchy &h, const QString &projectId, const QString
 struct Staff {
     QHash<QString, QStringList> steps;      ///< wer über den Schritt urteilen kann
     QHash<QString, QStringList> profiles;   ///< wer das Prüfprofil trägt
+    QList<std::pair<QString, QStringList>> stray;   ///< wie `strayProfiles`
 };
+/// Prüfprofile, die jemand am Projekt trägt oder ein Schritt verlangt (`required`), das Projekt aber nicht führt, mit
+/// ihren Trägern. Ein Prüfer der Familie darf ein Prüfprofil eines anderen Projekts tragen und zählt dafür allein nicht.
+QList<std::pair<QString, QStringList>> strayProfiles(const Hierarchy &h, const QString &projectId, QStringList required);
 /// Wer prüfen könnte, wäre dieser Entwurf gespeichert: gerechnet mit `apply` an einer Kopie, damit vor dem
 /// Speichern dasteht, was danach gilt. Der Entwurf darf Fehler haben, denn gefragt wird bei jedem Zeichen. Ein Name,
 /// der so nicht gespeichert würde, zählt nicht: Ein gespeichertes Prüfprofil behält so lange seinen, ein neues trägt

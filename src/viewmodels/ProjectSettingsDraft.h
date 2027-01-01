@@ -50,8 +50,8 @@ public:
     /// Nummer einer Sitzung nennt `RoleOverview::session`.
     Q_INVOKABLE QVariantMap load(const QString &projectId) const;
 
-    /// Wer mit diesem Entwurf prüfen könnte: {steps: {Kennung: [C]}, profiles: {Kennung: [C]}}, dasselbe, was `load`
-    /// nach dem Speichern nennt (`checkers`, `reviewers`). Der Entwurf darf noch Fehler haben (`projectdraft::staff`).
+    /// Wer mit diesem Entwurf prüfen könnte: {steps: {Kennung: [C]}, profiles: {Kennung: [C]},
+    /// strayProfiles: [{name, reviewers}]}, dasselbe, was `load` nach dem Speichern nennt (`checkers`, `reviewers`). Der Entwurf darf noch Fehler haben (`projectdraft::staff`).
     Q_INVOKABLE QVariantMap staff(const QString &projectId, const QVariantMap &draft) const;
 
     /// Prüft den Entwurf und nennt seine Folgen; ändert nichts. {errors: [{kind, place, id, field, other}],

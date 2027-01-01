@@ -239,6 +239,13 @@ private slots:
                 before.insert(list + v.toMap().value("name").toString().trimmed(),
                               sorted(staff.value(QString::fromLatin1(list)).toMap().value(v.toMap().value("id").toString())));
         QCOMPARE(before.value("stepsLesen"), step);
+        const auto stray = [&](const QVariantMap &of) {
+            QStringList out;
+            for (const QVariant &v : of.value("strayProfiles").toList()) out << v.toMap().value("name").toString() + ": " + sorted(v.toMap().value("reviewers")).join(' ');
+            return out;
+        };
+        const QStringList strayBefore = stray(staff);
+        if (what.contains(u"jeden")) QCOMPARE(strayBefore.size(), 1);       // r1 trägt das entfernte weiter
 
         QVERIFY(rig.save(d, true).value("ok").toBool());
         const QVariantMap now = rig.draft.load("P1");
@@ -247,6 +254,7 @@ private slots:
         for (const QVariant &v : now.value("profiles").toList())
             after.insert("profiles" + v.toMap().value("name").toString(), sorted(v.toMap().value("reviewers")));
         QCOMPARE(before, after);
+        QCOMPARE(strayBefore, stray(now));
     }
 
     // Gefragt wird bei jedem Zeichen, auch solange der Entwurf Fehler hat.
@@ -299,9 +307,9 @@ private slots:
         edit(&d, "steps", 1, "profile", "");
         QCOMPARE(at(rig.plan(d).value("consequences").toList(), "kind", "profile-removed").value("count").toInt(), 2);
         add(&d, "profiles", {{"id", "new-1"}, {"isNew", true}, {"name", "intern"}, {"description", ""}});
-        const QVariantMap c = at(rig.plan(d).value("consequences").toList(), "kind", "profile-removed");
-        QCOMPARE(c.value("name").toString(), QStringLiteral("intern"));
-        QCOMPARE(c.value("count").toInt(), 0);
+        // Den Namen gibt es danach wieder, mit denselben Reviewern: Es fällt nichts weg.
+        QVERIFY(rig.plan(d).value("ok").toBool());
+        QVERIFY(at(rig.plan(d).value("consequences").toList(), "kind", "profile-removed").isEmpty());
     }
 
     void unchangedAndHarmless()

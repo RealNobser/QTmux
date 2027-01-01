@@ -74,8 +74,7 @@ AppDialog {
     readonly property bool twoColumns: dlg.width >= 640
     readonly property int most: draft.maxText.length > 0 ? parseInt(draft.maxText, 10) : 0
     readonly property bool overLimit: most > 0 && (now.sessions || 0) > most
-    readonly property var strayReviewers: draft.rev >= 0 ? (now.strayProfiles || []).filter(p => p.reviewers.length > 0
-        && !draft.liveProfiles().some(q => q.name.trim() === p.name)) : []
+    readonly property var strayReviewers: ((staff.ok ? staff.strayProfiles : now.strayProfiles) || []).filter(p => p.reviewers.length > 0)
 
     // --- öffnen, neu rechnen -------------------------------------------------------------
     function openFor(id) { return openAt(id, "") }

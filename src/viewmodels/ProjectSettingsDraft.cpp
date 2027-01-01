@@ -170,15 +170,8 @@ QVariantMap ProjectSettingsDraft::load(const QString &projectId) const
                              {"profile", s.profile}, {"instructions", s.instructions},
                              {"checkers", checkerList(h, familyrules::gateStaff(h, projectId, p->gates.at(i)))}};
     }
-    QStringList strayNames;
-    for (const hierarchy::Gate &g : p->gates)
-        if (g.kind == GateKind::Review && !g.profile.isEmpty() && !p->reviewProfiles.contains(g.profile)) strayNames << g.profile;
-    // Nur am Projekt selbst: Ein Prüfer der Familie darf ein Prüfprofil eines anderen Projekts tragen.
-    for (const hierarchy::Membership &m : h.memberships())
-        if (m.node == hierarchy::NodeRef{NodeKind::Project, projectId} && m.role == hierarchy::Role::Reviewer
-            && !m.reviewProfile.isEmpty() && !p->reviewProfiles.contains(m.reviewProfile))
-            strayNames << m.reviewProfile;
-    strayNames.removeDuplicates();
+    QStringList required;
+    for (const hierarchy::Gate &g : p->gates) if (g.kind == GateKind::Review) required << g.profile;
     const auto requiring = [&d](const QString &profile) {
         QStringList out;
         for (const projectdraft::Step &s : d.steps)
@@ -188,9 +181,8 @@ QVariantMap ProjectSettingsDraft::load(const QString &projectId) const
     for (const projectdraft::Profile &x : d.profiles)
         profiles << QVariantMap{{"id", x.id}, {"name", x.name}, {"description", x.description},
                                 {"requiredBy", requiring(x.id)}, {"reviewers", checkerList(h, projectdraft::carriers(h, projectId, x.name))}};
-    for (const QString &name : strayNames)
-        stray << QVariantMap{{"name", name}, {"reviewers", checkerList(h, projectdraft::carriers(h, projectId, name))},
-                             {"steps", requiring(projectdraft::missingProfile(name))}};
+    for (const auto &[name, who] : projectdraft::strayProfiles(h, projectId, required))
+        stray << QVariantMap{{"name", name}, {"reviewers", checkerList(h, who)}, {"steps", requiring(projectdraft::missingProfile(name))}};
     namespace lim = hierarchy::limits;
     return {{"ok", true}, {"error", QString()}, {"project", rolebrief::cleanName(p->name)}, {"base", baseOf(d)},
             {"steps", steps}, {"profiles", profiles}, {"strayProfiles", stray}, {"maxSessions", d.maxSessions},
@@ -215,7 +207,9 @@ QVariantMap ProjectSettingsDraft::staff(const QString &projectId, const QVariant
         for (auto it = of.cbegin(); it != of.cend(); ++it) out.insert(it.key(), checkerList(h, it.value()));
         return out;
     };
-    return {{"ok", true}, {"error", QString()}, {"steps", named(s.steps)}, {"profiles", named(s.profiles)}};
+    QVariantList stray;
+    for (const auto &[name, who] : s.stray) stray << QVariantMap{{"name", name}, {"reviewers", checkerList(h, who)}};
+    return {{"ok", true}, {"error", QString()}, {"steps", named(s.steps)}, {"profiles", named(s.profiles)}, {"strayProfiles", stray}};
 }
 
 QVariantMap ProjectSettingsDraft::plan(const QString &projectId, const QVariantMap &draft) const

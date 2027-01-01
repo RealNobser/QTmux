@@ -371,6 +371,19 @@ QStringList carriers(const Hierarchy &h, const QString &projectId, const QString
     return out;
 }
 
+QList<std::pair<QString, QStringList>> strayProfiles(const Hierarchy &h, const QString &projectId, QStringList required)
+{
+    QList<std::pair<QString, QStringList>> out;
+    const Project *p = h.project(projectId);
+    if (!p) return out;
+    for (const Membership &m : h.memberships())
+        if (m.node == NodeRef{NodeKind::Project, projectId} && m.role == Role::Reviewer) required << m.reviewProfile;
+    required.removeDuplicates();
+    for (const QString &name : std::as_const(required))
+        if (!name.isEmpty() && !p->reviewProfiles.contains(name)) out.append({name, carriers(h, projectId, name)});
+    return out;
+}
+
 Staff staff(const Hierarchy &h, const QString &projectId, const Draft &given)
 {
     Staff out;
@@ -399,12 +412,15 @@ Staff staff(const Hierarchy &h, const QString &projectId, const Draft &given)
     Hierarchy after = h;
     if (!apply(&after, projectId, people)) return out;
     for (const Profile &x : std::as_const(d.profiles)) out.profiles.insert(x.id, carriers(after, projectId, x.name));
+    QStringList required;
     for (const Step &s : std::as_const(d.steps)) {
         const QString name = requiredName(d, s.profile);
         // Ein Verweis ins Leere verlangt etwas, das niemand trägt; ohne Namen hieße es „jeder Reviewer“.
         if (!s.profile.isEmpty() && name.isEmpty()) { out.steps.insert(s.id, {}); continue; }
         out.steps.insert(s.id, checkers(after, projectId, s.kind, name));
+        if (s.kind == GateKind::Review) required << name;
     }
+    out.stray = strayProfiles(after, projectId, required);
     return out;
 }
 
@@ -512,7 +528,8 @@ Consequences consequences(const Hierarchy &before, const Hierarchy &after, const
     if (was->release != will->release && !i.agentsRelease) plain("human-releases", Weight::Info);
     const Draft now = fromProject(*was);
     for (const Profile &p : now.profiles) {
-        if (byId(d.profiles, p.id)) continue;
+        // Führt der Entwurf den Namen wieder (neu angelegt oder umbenannt), fällt er nicht weg.
+        if (byId(d.profiles, p.id) || will->reviewProfiles.contains(p.name)) continue;
         Consequence c;
         c.kind = QStringLiteral("profile-removed");
         c.id = p.id;
@@ -520,8 +537,7 @@ Consequences consequences(const Hierarchy &before, const Hierarchy &after, const
         for (const Membership &m : after.memberships()) {
             const bool here = m.node == NodeRef{NodeKind::Project, projectId}
                               || (!will->familyId.isEmpty() && m.node == NodeRef{NodeKind::Family, will->familyId});
-            // Führt der Entwurf den Namen wieder (neu angelegt oder umbenannt), tragen sie danach dieses.
-            if (here && m.role == Role::Reviewer && m.reviewProfile == p.name && !will->reviewProfiles.contains(p.name))
+            if (here && m.role == Role::Reviewer && m.reviewProfile == p.name)
                 c.sessions << m.sessionUid;
         }
         c.count = int(c.sessions.size());

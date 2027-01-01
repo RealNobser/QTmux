@@ -437,6 +437,7 @@ private slots:
         r.mouse("newProfileCreate");
         if (QTest::currentTestFailed()) return;
         const auto seen = [&] {
+            r.choose(QStringLiteral("Lesen"));
             QStringList out{r.text("rowSub", 1), QString::number(r.count("checkerChip")), r.item("noChecker") ? "Warnung" : ""};
             r.choose(QStringLiteral("profilesRow"));
             out << r.text("profileWorn", 2);
