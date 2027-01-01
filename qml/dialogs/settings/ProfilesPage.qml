@@ -92,6 +92,7 @@ ColumnLayout {
             required property string description
             readonly property var required: page.draft.rev >= 0 ? page.draft.requiredBy(sid).map(s => s.name.trim()) : []
             readonly property var reviewers: page.host.reviewersOf(sid)
+            readonly property var stillWorn: page.host.leftWith(sid)
             readonly property bool asked: page.asking === sid
             Layout.fillWidth: true
             implicitHeight: inner.implicitHeight + 20
@@ -154,7 +155,7 @@ ColumnLayout {
                             text: qsTr("Entfernen")
                             Accessible.name: page.host.fill(qsTr("%1 entfernen"), [row.name.trim()])
                             onClicked: {
-                                if (row.required.length === 0 && row.reviewers.length === 0) { page.drop(row.sid); return }
+                                if (row.required.length === 0 && row.stillWorn.length === 0) { page.drop(row.sid); return }
                                 page.host.restFocus()
                                 page.asking = row.sid
                                 page.host.settle()
@@ -243,7 +244,7 @@ ColumnLayout {
                     text: page.host.sentences([
                         row.required.length === 0 ? "" : page.host.fill(row.required.length === 1
                             ? qsTr("%1 nimmt danach jeden Reviewer.") : qsTr("%1 nehmen danach jeden Reviewer."), [page.host.quoted(row.required)]),
-                        row.reviewers.length === 0 ? "" : qsTr("Reviewer, die es noch tragen: %1.").arg(row.reviewers.length)])
+                        row.stillWorn.length === 0 ? "" : qsTr("Reviewer, die es noch tragen: %1.").arg(row.stillWorn.length)])
                     Flow {
                         id: choice
                         Layout.fillWidth: true

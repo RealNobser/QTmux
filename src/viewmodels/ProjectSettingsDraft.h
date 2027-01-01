@@ -50,9 +50,9 @@ public:
     /// Nummer einer Sitzung nennt `RoleOverview::session`.
     Q_INVOKABLE QVariantMap load(const QString &projectId) const;
 
-    /// Wer über einen Schritt dieser Art mit diesem Prüfprofil heute urteilen kann: {checkers: [C]}.
-    /// `profile` wie im Entwurf; ein noch nicht gespeichertes Prüfprofil trägt niemand.
-    Q_INVOKABLE QVariantMap checkersFor(const QString &projectId, const QString &kind, const QString &profile) const;
+    /// Wer mit diesem Entwurf prüfen könnte: {steps: {Kennung: [C]}, profiles: {Kennung: [C]}}, dasselbe, was `load`
+    /// nach dem Speichern nennt (`checkers`, `reviewers`). Der Entwurf darf noch Fehler haben (`projectdraft::staff`).
+    Q_INVOKABLE QVariantMap staff(const QString &projectId, const QVariantMap &draft) const;
 
     /// Prüft den Entwurf und nennt seine Folgen; ändert nichts. {errors: [{kind, place, id, field, other}],
     /// weight: "none" | "info" | "confirm" | "severe", line: {kind, count}, consequences: [{kind, weight,

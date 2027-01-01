@@ -130,5 +130,18 @@ Consequences consequences(const Hierarchy &before, const Hierarchy &after, const
 /// Prüfer für einen Schritt dieser Art mit diesem Prüfprofil (Name, leer = jeder), im Projekt und an
 /// dessen Familie, sortiert.
 QStringList checkers(const Hierarchy &h, const QString &projectId, hierarchy::GateKind kind, const QString &profileName);
+/// Reviewer am Projekt und an dessen Familie, die genau dieses Prüfprofil tragen.
+QStringList carriers(const Hierarchy &h, const QString &projectId, const QString &profileName);
+
+/// Kennung im Entwurf → Sitzungen.
+struct Staff {
+    QHash<QString, QStringList> steps;      ///< wer über den Schritt urteilen kann
+    QHash<QString, QStringList> profiles;   ///< wer das Prüfprofil trägt
+};
+/// Wer prüfen könnte, wäre dieser Entwurf gespeichert: gerechnet mit `apply` an einer Kopie, damit vor dem
+/// Speichern dasteht, was danach gilt. Der Entwurf darf Fehler haben, denn gefragt wird bei jedem Zeichen. Ein Name,
+/// der so nicht gespeichert würde, zählt nicht: Ein gespeichertes Prüfprofil behält so lange seinen, ein neues trägt
+/// niemand.
+Staff staff(const Hierarchy &h, const QString &projectId, const Draft &d);
 
 }  // namespace qtmux::projectdraft

@@ -418,6 +418,49 @@ private slots:
         QCOMPARE(r.p().profileDetails.value(QStringLiteral("Sicherheit")).description, QStringLiteral("Kennt %1."));
     }
 
+    // Trägt ein Reviewer den Namen des neuen Prüfprofils schon, steht er da, bevor gespeichert ist; die Warnung
+    // folgt dem Namen beim Tippen.
+    void aNewProfileKnowsWhoAlreadyCarriesIt()
+    {
+        Rig r;
+        LOAD(r, true);
+        QVERIFY(r.store.setMembership({"rf", {NodeKind::Family, "F1"}, Role::Reviewer, "Familie"}));
+        r.choose(QStringLiteral("Lesen"));
+        QTRY_COMPARE(r.text("rowSub", 1), QStringLiteral("Reviewer #4 · ohne Anweisung"));
+        const auto pick = [&] {
+            QMetaObject::invokeMethod(r.item("stepProfile"), "activated", Q_ARG(int, 3));
+            QTRY_VERIFY(r.item("profileCreateBox"));
+        };
+        pick();
+        if (QTest::currentTestFailed()) return;
+        r.type("newProfileName", QStringLiteral("Familie"));
+        r.mouse("newProfileCreate");
+        if (QTest::currentTestFailed()) return;
+        const auto seen = [&] {
+            QStringList out{r.text("rowSub", 1), QString::number(r.count("checkerChip")), r.item("noChecker") ? "Warnung" : ""};
+            r.choose(QStringLiteral("profilesRow"));
+            out << r.text("profileWorn", 2);
+            r.choose(QStringLiteral("Lesen"));
+            return out;
+        };
+        const QStringList before = seen();
+        QCOMPARE(before, (QStringList{"Reviewer #9 · ohne Anweisung", "1", "", "Reviewer: Lauf %2 rf #9"}));
+        // Ein anderer Name: niemand, mit Warnung. Und zurück.
+        r.choose(QStringLiteral("profilesRow"));
+        r.type("profileName", QStringLiteral("Familien"), 2);
+        QCOMPARE(seen(), (QStringList{"kein Prüfer, hält alles an", "0", "Warnung", "Noch kein Reviewer"}));
+        r.choose(QStringLiteral("profilesRow"));
+        r.type("profileName", QStringLiteral("Familie"), 2);
+        r.choose(QStringLiteral("Lesen"));
+        r.click("settingsApply");
+        if (r.open()) r.click("settingsApply");         // Folgenseite
+        QCOMPARE(r.p().gates.at(1).profile, QStringLiteral("Familie"));
+        QTRY_VERIFY(!r.open());
+        open(r);
+        r.choose(QStringLiteral("Lesen"));
+        QCOMPARE(seen(), before);
+    }
+
     // Ein entferntes Prüfprofil lässt den Schritt jeden Reviewer nehmen; zurückgeholt verlangt er es wieder.
     void droppedProfileFreesTheStep()
     {

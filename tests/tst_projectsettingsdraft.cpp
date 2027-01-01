@@ -3,6 +3,7 @@
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QSignalSpy>
+#include <QMap>
 #include <QTemporaryDir>
 
 #include "HierarchyStore.h"
@@ -175,21 +176,132 @@ private slots:
         QCOMPARE(rig.draft.save("weg", rig.open(), "x").value("error").toString(), QStringLiteral("project-gone"));
     }
 
-    void checkersForNeedsNoValidDraft()
+    // Was der Dialog vor dem Speichern über Prüfer und Prüfprofile sagt, gilt danach genauso. Verglichen wird unter
+    // den Namen: Die Kennung eines neuen Prüfprofils entsteht erst beim Speichern.
+    void whatIsShownBeforeSavingHoldsAfterwards_data()
+    {
+        QTest::addColumn<QString>("what");
+        QTest::addColumn<QStringList>("step");      // wer danach über „Lesen“ urteilen kann
+        const auto row = [](const char *what, const QStringList &step) { QTest::newRow(what) << QString::fromUtf8(what) << step; };
+        row("neu, Träger an der Familie", {"rf"});
+        row("neu, Träger am Projekt", {"r1"});
+        row("neu, Name mit Rand", {"rf"});
+        row("neu, niemand trägt es", {});
+        row("umbenannt", {"r1", "rf"});
+        row("umbenannt, neues unter dem alten Namen", {});
+        row("entfernt und neu angelegt", {"r1", "rf"});
+        row("umbenannt, ein anderes Projekt führt es noch", {"r1"});
+        row("so, und neues unter dem alten Namen", {"rf"});
+        row("zwei tauschen den Namen", {"r1", "rf"});
+        row("umbenannt auf einen Namen, den jemand schon trägt", {"r1", "r9", "rf"});
+        row("entfernt, Schritt nimmt jeden", {"r1", "rf"});
+    }
+    void whatIsShownBeforeSavingHoldsAfterwards()
+    {
+        QFETCH(QString, what);
+        QFETCH(QStringList, step);
+        Rig rig;
+        const NodeRef P{NodeKind::Project, "P1"}, F{NodeKind::Family, "F1"};
+        const auto carries = [&](const char *uid, const NodeRef &at, const char *profile) {
+            QVERIFY(rig.store.setMembership({QString::fromLatin1(uid), at, Role::Reviewer, QString::fromLatin1(profile)}));
+        };
+        if (what.contains(u"anderes Projekt") || what.startsWith(u"so, ")) {
+            Project other;
+            other.id = QStringLiteral("P2");
+            other.name = QStringLiteral("Beta");
+            other.familyId = QStringLiteral("F1");
+            other.reviewProfiles = QStringList{"intern"};
+            QVERIFY(rig.store.upsertProject(other));
+        }
+        if (what.contains(u"an der Familie") || what.contains(u"mit Rand")) carries("rf", F, "Familie");
+        if (what.contains(u"am Projekt")) carries("r1", P, "Familie");
+        if (what.contains(u"schon trägt")) carries("r9", P, "alt");
+
+        QVariantMap d = rig.open();
+        const auto fresh = [&](const char *name) {
+            add(&d, "profiles", {{"id", "new-1"}, {"isNew", true}, {"name", name}, {"description", ""}});
+            edit(&d, "steps", 1, "profile", "new-1");
+        };
+        if (what.startsWith(u"neu")) fresh(what.contains(u"Rand") ? "  Familie " : "Familie");
+        if (what.startsWith(u"umbenannt") || what.startsWith(u"so, "))
+            edit(&d, "profiles", 0, "name", what.contains(u"schon trägt") ? "alt" : "sicher");
+        if (what.startsWith(u"zwei")) { edit(&d, "profiles", 0, "name", "extern"); edit(&d, "profiles", 1, "name", "intern"); }
+        if (what.startsWith(u"entfernt")) removeAt(&d, "profiles", 0);
+        if (what.contains(u"alten Namen") || what.contains(u"neu angelegt")) fresh("intern");
+        if (what.contains(u"jeden")) edit(&d, "steps", 1, "profile", "");
+
+        const auto sorted = [](const QVariant &list) { QStringList l = column(list.toList(), "uid"); l.sort(); return l; };
+        QMap<QString, QStringList> before, after;
+        const QVariantMap staff = rig.draft.staff("P1", d);
+        QVERIFY(staff.value("ok").toBool());
+        for (const char *list : {"steps", "profiles"})
+            for (const QVariant &v : d.value(QString::fromLatin1(list)).toList())
+                before.insert(list + v.toMap().value("name").toString().trimmed(),
+                              sorted(staff.value(QString::fromLatin1(list)).toMap().value(v.toMap().value("id").toString())));
+        QCOMPARE(before.value("stepsLesen"), step);
+
+        QVERIFY(rig.save(d, true).value("ok").toBool());
+        const QVariantMap now = rig.draft.load("P1");
+        for (const QVariant &v : now.value("steps").toList())
+            after.insert("steps" + v.toMap().value("name").toString(), sorted(v.toMap().value("checkers")));
+        for (const QVariant &v : now.value("profiles").toList())
+            after.insert("profiles" + v.toMap().value("name").toString(), sorted(v.toMap().value("reviewers")));
+        QCOMPARE(before, after);
+    }
+
+    // Gefragt wird bei jedem Zeichen, auch solange der Entwurf Fehler hat.
+    void staffNeedsNoValidDraft()
     {
         Rig rig;
-        const auto who = [&](const char *kind, const QString &profile) {
-            const QVariantMap r = rig.draft.checkersFor("P1", kind, profile);
-            return r.value("ok").toBool() ? column(r.value("checkers").toList(), "uid") : QStringList{"Fehler"};
+        QVariantMap d = rig.open();
+        const auto of = [&](const char *list, const QString &id) {
+            const QVariantMap r = rig.draft.staff("P1", d);
+            return r.value("ok").toBool() ? column(r.value(QString::fromLatin1(list)).toMap().value(id).toList(), "uid") : QStringList{"Fehler"};
         };
-        QCOMPARE(who("test", {}), QStringList{"t1"});
-        QCOMPARE(who("review", {}), (QStringList{"r1", "rf"}));
-        QCOMPARE(who("review", rig.pid("intern")), (QStringList{"r1", "rf"}));
-        QCOMPARE(who("review", rig.pid("extern")), QStringList{});
-        QCOMPARE(who("review", "neu:1"), QStringList{});              // noch nicht gespeichert
-        QCOMPARE(who("review", "missing:intern"), (QStringList{"r1", "rf"}));
-        QCOMPARE(who("review", "missing:nix"), QStringList{});
-        QCOMPARE(who("lesen", {}), QStringList{"Fehler"});
+        const QString intern = rig.pid("intern"), external = rig.pid("extern");
+        const QStringList both{"r1", "rf"};
+        QCOMPARE(of("steps", "u"), QStringList{"t1"});
+        QCOMPARE(of("steps", "s"), both);
+        QCOMPARE(of("profiles", external), QStringList{});
+        edit(&d, "steps", 0, "name", "");               // anderswo wird gerade getippt
+        d.insert("maxSessions", -1);
+        QCOMPARE(of("steps", "s"), both);
+        edit(&d, "profiles", 0, "name", "");            // ein gespeichertes behält seine Reviewer
+        QCOMPARE(of("steps", "s"), both);
+        edit(&d, "profiles", 0, "name", "extern");      // doppelt: So wird nichts gespeichert
+        QCOMPARE(of("profiles", intern), both);
+        QCOMPARE(of("profiles", external), QStringList{});
+        edit(&d, "profiles", 0, "name", "intern");
+        add(&d, "profiles", {{"id", "new-1"}, {"isNew", true}, {"name", ""}, {"description", ""}});
+        edit(&d, "steps", 1, "profile", "new-1");
+        QCOMPARE(of("steps", "s"), QStringList{});      // ohne Namen heißt nicht „jeder Reviewer“
+        edit(&d, "profiles", 2, "name", "Intern");
+        QCOMPARE(of("steps", "s"), QStringList{});
+        QCOMPARE(of("profiles", intern), both);
+        edit(&d, "steps", 1, "profile", "new-9");       // gibt es im Entwurf nicht
+        QCOMPARE(of("steps", "s"), QStringList{});
+        edit(&d, "steps", 1, "profile", "missing:intern");
+        QCOMPARE(of("steps", "s"), both);
+        edit(&d, "steps", 1, "profile", "missing:nix");
+        QCOMPARE(of("steps", "s"), QStringList{});
+        edit(&d, "steps", 1, "profile", "");
+        QCOMPARE(of("steps", "s"), both);
+        edit(&d, "steps", 1, "kind", "lesen");
+        QCOMPARE(of("steps", "s"), QStringList{"Fehler"});
+    }
+
+    // „fällt weg, Reviewer tragen es noch“ gilt nur, wenn es den Namen danach nicht mehr gibt.
+    void aRemovedProfileUnderItsOldNameLosesNobody()
+    {
+        Rig rig;
+        QVariantMap d = rig.open();
+        removeAt(&d, "profiles", 0);
+        edit(&d, "steps", 1, "profile", "");
+        QCOMPARE(at(rig.plan(d).value("consequences").toList(), "kind", "profile-removed").value("count").toInt(), 2);
+        add(&d, "profiles", {{"id", "new-1"}, {"isNew", true}, {"name", "intern"}, {"description", ""}});
+        const QVariantMap c = at(rig.plan(d).value("consequences").toList(), "kind", "profile-removed");
+        QCOMPARE(c.value("name").toString(), QStringLiteral("intern"));
+        QCOMPARE(c.value("count").toInt(), 0);
     }
 
     void unchangedAndHarmless()

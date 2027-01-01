@@ -106,6 +106,12 @@ QString profileName(const Draft &d, const QString &profile)
     return {};
 }
 
+/// Name des Prüfprofils, den ein Schritt mit diesem Verweis verlangt; auch der eines fehlenden.
+static QString requiredName(const Draft &d, const QString &profile)
+{
+    return profile.startsWith(kMissing) ? profile.mid(kMissing.size()) : profileName(d, profile);
+}
+
 Draft tidied(Draft d)
 {
     for (Step &s : d.steps) {
@@ -299,8 +305,7 @@ bool apply(Hierarchy *h, const QString &projectId, const Draft &d, Applied *appl
         g.id = old && old->kind == s.kind && sameProfile() ? s.id : Hierarchy::newId();
         g.name = s.name;
         g.instructions = s.instructions;
-        if (s.kind == GateKind::Review)
-            g.profile = s.profile.startsWith(kMissing) ? s.profile.mid(kMissing.size()) : profileName(d, s.profile);
+        if (s.kind == GateKind::Review) g.profile = requiredName(d, s.profile);
         out.stepOf.insert(g.id, s.id);
         p.gates << g;
     }
@@ -351,6 +356,56 @@ QStringList checkers(const Hierarchy &h, const QString &projectId, GateKind kind
     g.kind = kind;
     g.profile = kind == GateKind::Review ? profileName : QString();
     return familyrules::gateStaff(h, projectId, g);
+}
+
+QStringList carriers(const Hierarchy &h, const QString &projectId, const QString &profileName)
+{
+    const Project *p = h.project(projectId);
+    QStringList out;
+    if (!p || profileName.isEmpty()) return out;
+    for (const Membership &m : h.memberships()) {
+        const bool here = m.node == NodeRef{NodeKind::Project, projectId}
+                          || (!p->familyId.isEmpty() && m.node == NodeRef{NodeKind::Family, p->familyId});
+        if (here && m.role == Role::Reviewer && m.reviewProfile == profileName) out << m.sessionUid;
+    }
+    return out;
+}
+
+Staff staff(const Hierarchy &h, const QString &projectId, const Draft &given)
+{
+    Staff out;
+    const Project *p = h.project(projectId);
+    if (!p) return out;
+    const Draft now = fromProject(*p);
+    Draft d = tidied(given);
+    QSet<QString> bad, used;
+    for (const InputError &e : check(d, now))
+        if (e.place == QLatin1String("profile") && e.field == QLatin1String("name")) bad.insert(e.id);
+    for (const Profile &x : std::as_const(d.profiles))
+        if (!bad.contains(x.id)) used.insert(x.name.toCaseFolded());
+    for (Profile &x : d.profiles) {
+        x.description.clear();
+        if (!bad.contains(x.id)) continue;
+        // Eine frische Kennung als Platzhalter: Diesen Namen trägt niemand, und er stößt an keinen anderen.
+        const Profile *saved = x.isNew ? nullptr : byId(now.profiles, x.id);
+        x.name = saved && !used.contains(saved->name.toCaseFolded()) ? saved->name : Hierarchy::newId();
+        used.insert(x.name.toCaseFolded());
+    }
+    // `apply` bekommt nur, was über Reviewer entscheidet: Ein halb getippter Schritt oder eine zu große Zahl hielte es
+    // sonst auf. Die Schritte fragt danach jeder für sich.
+    Draft people = d;
+    people.steps.clear();
+    people.maxSessions = now.maxSessions;
+    Hierarchy after = h;
+    if (!apply(&after, projectId, people)) return out;
+    for (const Profile &x : std::as_const(d.profiles)) out.profiles.insert(x.id, carriers(after, projectId, x.name));
+    for (const Step &s : std::as_const(d.steps)) {
+        const QString name = requiredName(d, s.profile);
+        // Ein Verweis ins Leere verlangt etwas, das niemand trägt; ohne Namen hieße es „jeder Reviewer“.
+        if (!s.profile.isEmpty() && name.isEmpty()) { out.steps.insert(s.id, {}); continue; }
+        out.steps.insert(s.id, checkers(after, projectId, s.kind, name));
+    }
+    return out;
 }
 
 Consequences consequences(const Hierarchy &before, const Hierarchy &after, const QString &projectId,
@@ -465,7 +520,9 @@ Consequences consequences(const Hierarchy &before, const Hierarchy &after, const
         for (const Membership &m : after.memberships()) {
             const bool here = m.node == NodeRef{NodeKind::Project, projectId}
                               || (!will->familyId.isEmpty() && m.node == NodeRef{NodeKind::Family, will->familyId});
-            if (here && m.role == Role::Reviewer && m.reviewProfile == p.name) c.sessions << m.sessionUid;
+            // Führt der Entwurf den Namen wieder (neu angelegt oder umbenannt), tragen sie danach dieses.
+            if (here && m.role == Role::Reviewer && m.reviewProfile == p.name && !will->reviewProfiles.contains(p.name))
+                c.sessions << m.sessionUid;
         }
         c.count = int(c.sessions.size());
         out.all << c;

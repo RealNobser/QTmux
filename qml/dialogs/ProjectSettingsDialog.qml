@@ -68,6 +68,8 @@ AppDialog {
 
     // Der gespeicherte Stand von jetzt, für Prüfer und Zahl der Sitzungen.
     readonly property var now: dlg.projectId.length > 0 && dlg.core.revision >= 0 ? dlg.core.load(dlg.projectId) : ({ ok: false })
+    // Wer mit dem Entwurf prüfen könnte und wer welches Prüfprofil trägt: vor dem Speichern dasselbe wie danach.
+    readonly property var staff: dlg.now.ok === true && draft.rev >= 0 ? dlg.core.staff(dlg.projectId, draft.draft()) : ({ ok: false })
     readonly property var kinds: [{ id: "test", label: qsTr("Test"), role: "tester" }, { id: "review", label: qsTr("Review"), role: "reviewer" }]
     readonly property bool twoColumns: dlg.width >= 640
     readonly property int most: draft.maxText.length > 0 ? parseInt(draft.maxText, 10) : 0
@@ -142,8 +144,7 @@ AppDialog {
     function people(uids) { return listed((uids || []).map(person), 1000, p => p.label) }
     function checkersOf(step) {
         if (!step || step.gone || now.ok !== true) return []
-        const r = core.checkersFor(projectId, step.kind, draft.profileOf(step))
-        const all = (r.checkers || []).map(c => Object.assign({ role: c.role, family: c.family === true }, person(c.uid)))
+        const all = ((staff.steps || {})[step.sid] || []).map(c => Object.assign({ role: c.role, family: c.family === true }, person(c.uid)))
         return running(all).concat(all.filter(p => p.id < 0))
     }
     // Nur wer läuft, prüft heute. Wer nicht läuft, darf es, sobald er läuft; bis dahin gilt der Schritt als unbesetzt.
@@ -161,7 +162,10 @@ AppDialog {
         const p = (now.profiles || []).find(x => x.id === id)
         return p ? p.name : id.startsWith("missing:") ? id.slice(8) : ""
     }
-    function reviewersOf(id) { const p = (now.profiles || []).find(x => x.id === id); return p ? p.reviewers : [] }
+    function reviewersOf(id) { return (staff.profiles || {})[id] || [] }
+    // Wer den Namen trägt, wenn das Prüfprofil geht: Ein umbenanntes geht unter dem alten, denn bis zum Speichern ist
+    // niemand umgezogen.
+    function leftWith(id) { const p = (now.profiles || []).find(x => x.id === id); return p ? p.reviewers : reviewersOf(id) }
     function profileOptions(wanted) {
         const none = qsTr("Noch ohne Beschreibung.")
         const out = [{ id: "", title: qsTr("Jeder Reviewer"), sub: qsTr("Der Schritt verlangt kein Prüfprofil.") }]

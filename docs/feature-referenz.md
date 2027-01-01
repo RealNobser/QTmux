@@ -1954,6 +1954,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
     Rückfrage bleibt, was kein Mensch im Dialog tut: eine Sitzung endet, ein Rollensatz wird zurückgenommen, ein Agent per MCP.
   - „Wer heute prüfen kann“ zählt nur laufende Sitzungen (Owner 2026-12-23). Läuft keine, warnen Liste und Seite wie bei einem
     Schritt ohne Prüfer. Das ist reine Anzeige: Urteilen und Speichern richten sich danach, wer darf, nicht, wer läuft.
+  - 🔑 Prüfer und Träger eines Prüfprofils stehen vor dem Speichern so da wie danach (QTMUX-265): `projectdraft::staff` wendet
+    den Entwurf mit `apply` auf eine Kopie an, statt ein zweites Mal auszulegen, wer bei Umbenennen, Entfernen und
+    Neuanlegen welchen Namen trägt. Nur die Rückfrage vor dem Entfernen nennt die heutigen Träger (`leftWith`).
   - Ändert jemand anderes dieselben Einstellungen, sagt es die Folgenzeile; „Speichern“ lehnt der Kern dann ab, und der
     Dialog zeigt, was er aus dem Entwurf nahm. Auf der Folgenseite bleibt stehen, was der Mensch gerade liest.
   - Esc und „Abbrechen“ gehen eine Stufe zurück; mit Änderungen fragt die Fußzeile „Änderungen verwerfen?“, auch nach einem
