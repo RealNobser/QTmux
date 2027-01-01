@@ -147,6 +147,10 @@ class TestProjectSettingsDialog : public QObject {
             QVERIFY(sceneStill(win));
             const QPointF at = b->mapToScene(QPointF(b->width() / 2, b->height() / 2));
             QVERIFY2(QRectF(QPointF(0, 0), win->size()).contains(at), name);
+            // Erst hinfahren: Ohne Bewegung weiß der Dialog nicht, dass die Maus über ihm steht, und hielte den Druck für
+            // einen daneben. Zwei Schritte, weil eine Bewegung auf dieselbe Stelle keine ist.
+            QTest::mouseMove(win, at.toPoint() - QPoint(3, 0));
+            QTest::mouseMove(win, at.toPoint());
             QTest::mouseClick(win, Qt::LeftButton, Qt::NoModifier, at.toPoint());
             QCoreApplication::processEvents();
         }

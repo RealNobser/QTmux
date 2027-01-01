@@ -380,7 +380,7 @@ private slots:
                     const QByteArray head = s->readAll();
                     if (!head.contains("\r\n\r\n")) return;
                     asked << head.split(' ').value(1);
-                    if (answersSignature && asked.last().endsWith(".sig"))
+                    if (answersSignature && asked.last().split('?').first().endsWith(".sig"))
                         s->write("HTTP/1.1 200 OK\r\nContent-Length: 64\r\n\r\n"
                                  + QByteArray(64, 'x'));
                 });

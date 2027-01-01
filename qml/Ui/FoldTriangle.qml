@@ -7,7 +7,7 @@ import QtQuick.Shapes
 Item {
     id: mark
     property bool open: true
-    property color color: "gray"
+    required property color color
     property real size: 10      // die lange Seite
     implicitWidth: size
     implicitHeight: size

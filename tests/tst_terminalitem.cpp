@@ -1161,6 +1161,7 @@ private slots:
         QVERIFY(f.revealed.isEmpty() && m_opened.isEmpty());
         QCOMPARE(pty->written, QByteArray());
         f.feed("\033[?1000l\r\nhttps://example.com/x");                             // das Programm gibt die Maus frei
+        f.hover(f.at(3, 1));                                                        // die Pille nennt das neue Ziel
         QCOMPARE(contextTarget(f, f.at(3, 1)), QStringLiteral("https://example.com/x"));
         QCOMPARE(contextTarget(f, pos), QString());                                 // nichts zu zeigen oder zu kopieren
         f.hover(f.at(21, 0));                                                       // #20 ist nicht offen: Text
