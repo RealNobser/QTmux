@@ -7,6 +7,7 @@
 #include <QStringList>
 #include <QVariantList>
 #include <QVariantMap>
+#include <functional>
 #include <qqmlintegration.h>
 
 #include "Hierarchy.h"
@@ -99,6 +100,10 @@ public:
     /// Kopie des Aufbaus), nicht frei getextet.
     Q_INVOKABLE QStringList capabilities(const QString &uid, const QString &nodeKind,
                                          const QString &nodeId, const QString &role) const;
+    /// Dasselbe zum Vergleichen: die vorgesetzten Stellen mit ihrer Kennung statt mit dem Namen. Den
+    /// Titel einer Sitzung setzt ihr Programm laufend; ein neuer ändert nicht, was eine Rolle darf.
+    Q_INVOKABLE QStringList capabilityState(const QString &uid, const QString &nodeKind,
+                                            const QString &nodeId, const QString &role) const;
     /// Ziehen: {allowed, text}. `role` leer = Rolle beibehalten (Sitzung auf einen Knoten),
     /// `nodeKind` leer = Knoten beibehalten (Rollenzeichen auf eine Sitzung).
     Q_INVOKABLE QVariantMap dropCheck(const QString &uid, const QString &nodeKind,
@@ -152,6 +157,9 @@ private:
     Session *live(const QString &uid) const;
     QVariantMap sessionEntry(const QString &uid, const hierarchy::Membership *m) const;
     QString labelOf(const QString &uid) const;
+    /// Eine Rechnung für Text und Vergleich: Nur `nameOf` sagt, womit eine vorgesetzte Stelle darin steht.
+    QStringList capabilityLines(const QString &uid, const QString &nodeKind, const QString &nodeId, const QString &role,
+                                const std::function<QString(const QString &)> &nameOf) const;
     /// Probe: Aufbau mit dieser Zugehörigkeit; leer = kein neuer Befund, sonst der Grund.
     /// `asDrop` wählt die Sätze für das Ziehen statt der kurzen Gründe des Dialogs.
     QString probe(const hierarchy::Hierarchy &h, const QString &uid,

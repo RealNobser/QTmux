@@ -639,6 +639,22 @@ private slots:
                  qPrintable(c.join('\n')));
     }
 
+    // Zum Vergleichen dieselben Sätze, die vorgesetzte Stelle aber mit ihrer Kennung: Ein neuer Titel ändert nur
+    // den Text, eine andere Sitzung beides.
+    void theStateNamesWhoIsAboveByItsKey()
+    {
+        Rig rig;
+        const auto text = [&] { return rig.view.capabilities(uid(5), "project", "beta", "worker"); };
+        const auto state = [&] { return rig.view.capabilityState(uid(5), "project", "beta", "worker"); };
+        QCOMPARE(QString(text().join(u'\n')).replace(rig.view.session(uid(4)).value("label").toString(), uid(4)), state().join(u'\n'));
+        const QStringList said = text(), was = state();
+        rig.sessions.sessionById(rig.ids.value(uid(4)))->setTitle(QStringLiteral("Anderer Titel"));
+        QVERIFY(text() != said);
+        QCOMPARE(state(), was);
+        QVERIFY(rig.store.clearMembership(uid(4)));
+        QVERIFY(state() != was);
+    }
+
     // --- Ändern -----------------------------------------------------------------------
 
     void assignReachesStoreAndWhoami()

@@ -2320,6 +2320,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Regel wie beim Wechsel der Familie: Ein Auftrag gehört zu Knoten UND Rolle); ändert sich die
   Antwort, während er offen ist, zeigt der erste Klick sie nur. Ändert jemand anderes die
   Zugehörigkeit oder endet die Sitzung, sperrt er sich mit einem Satz („Neu laden“).
+  🔑 Ein neuer Titel der vorgesetzten Sitzung beginnt die Sperrzeit nicht (QTMUX-264): Verglichen wird
+  `capabilityState`, dieselbe Rechnung wie der Text (`capabilities`), nur mit der Kennung statt dem Namen.
   **Wegweiser:** Beim Reviewer steht unter dem Prüfprofil, wo Profile herkommen. An einem Projekt führt
   „Projekteinstellungen …“ zum GEWÄHLTEN Projekt; der Rollen-Dialog schließt so lange und kommt mit `resume()` auf
   demselben Stand zurück (nicht mit `openFor`, das eine fremde Änderung von unterwegs still übernähme). An einer

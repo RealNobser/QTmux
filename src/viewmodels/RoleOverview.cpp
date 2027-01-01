@@ -411,6 +411,18 @@ QVariantMap RoleOverview::dropCheck(const QString &uid, const QString &nodeKind,
 QStringList RoleOverview::capabilities(const QString &uid, const QString &nodeKind,
                                        const QString &nodeId, const QString &role) const
 {
+    return capabilityLines(uid, nodeKind, nodeId, role, [this](const QString &u) { return labelOf(u); });
+}
+
+QStringList RoleOverview::capabilityState(const QString &uid, const QString &nodeKind,
+                                          const QString &nodeId, const QString &role) const
+{
+    return capabilityLines(uid, nodeKind, nodeId, role, [](const QString &u) { return u; });
+}
+
+QStringList RoleOverview::capabilityLines(const QString &uid, const QString &nodeKind, const QString &nodeId,
+                                          const QString &role, const std::function<QString(const QString &)> &nameOf) const
+{
     const std::optional<Role> r = roleFrom(role);
     if (!r || *r == Role::None) return {tr("Eine Sitzung wie bisher.")};
     const HierarchyStore *st = store();
@@ -442,7 +454,7 @@ QStringList RoleOverview::capabilities(const QString &uid, const QString &nodeKi
     };
 
     QStringList superiors;
-    for (const QString &u : roleaccess::reportTargets(trial, uid)) superiors << labelOf(u);
+    for (const QString &u : roleaccess::reportTargets(trial, uid)) superiors << nameOf(u);
 
     QStringList out;
     // Der Satz des Entwurfs (Texttabelle „Was darf“).

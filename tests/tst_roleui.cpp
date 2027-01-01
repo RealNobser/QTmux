@@ -15,6 +15,7 @@
 #include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QImage>
+#include <QJsonDocument>
 #include <QQmlComponent>
 #include <functional>
 #include <QQmlContext>
@@ -3401,6 +3402,83 @@ private slots:
         rig.dlg->setProperty("role", QStringLiteral("coordinator"));
         rig.click("applyButton");
         QTRY_COMPARE(rig.roleOf(3), Role::Coordinator);
+    }
+
+    // Den Titel der vorgesetzten Sitzung setzt ihr Programm laufend. Er steht im Dialog, beim Worker in zwei
+    // Zeilen, sonst in einer; „Übernehmen“ bleibt dabei frei, auch während die Maustaste gedrückt ist.
+    void aNewTitleAboveLeavesTheButtonFree_data()
+    {
+        QTest::addColumn<QString>("role");
+        QTest::addColumn<int>("lines");
+        QTest::newRow("Worker") << QStringLiteral("worker") << 2;
+        QTest::newRow("Reviewer") << QStringLiteral("reviewer") << 1;
+        QTest::newRow("Tester") << QStringLiteral("tester") << 1;
+    }
+    void aNewTitleAboveLeavesTheButtonFree()
+    {
+        QFETCH(QString, role);
+        QFETCH(int, lines);
+        setDark(false);
+        DialogRig rig;
+        QVERIFY2(openDialog(rig, uid(3) + "|project|alpha|" + role), qPrintable(m_why));
+        QVERIFY(dialogsSettled(rig.root.data()));
+        QVERIFY(sceneStill(rig.win));
+        QVERIFY(rig.item("applyButton")->isEnabled());
+        rig.dlg->property("settleLock").value<QObject *>()->setProperty("interval", 60000);
+        QSignalSpy settling(rig.dlg, SIGNAL(settlingChanged()));
+        QSignalSpy enabled(rig.item("applyButton"), SIGNAL(enabledChanged()));
+        QVERIFY(settling.isValid() && enabled.isValid());
+        auto *above = static_cast<qtmux::Session *>(rig.sessions.sessionAt(0));
+        // In wie vielen Zeilen des Dialogs steht dieser Text?
+        const auto shown = [&](const QString &title) {
+            int n = 0;
+            const std::function<void(QQuickItem *)> walk = [&](QQuickItem *i) {
+                if (i->objectName() == QLatin1String("capLine") && i->property("text").toString().contains(title)) ++n;
+                for (QQuickItem *c : i->childItems()) walk(c);
+            };
+            walk(rig.item("capabilities"));
+            return n;
+        };
+        for (const QString &title : {QStringLiteral("✳ Bauen"), QStringLiteral("· Bauen"), QStringLiteral("✳ Bauen"), QStringLiteral("Prüfen")}) {
+            above->setTitle(title);
+            QTRY_COMPARE(shown(title), lines);   // Positivkontrolle: der neue Name ist angekommen
+            QVERIFY(rig.item("applyButton")->isEnabled());
+        }
+        QVERIFY(sceneStill(rig.win));
+        const QPoint at = centerOf(rig.item("applyButton"));
+        QTest::mousePress(rig.win, Qt::LeftButton, {}, at);
+        above->setTitle(QStringLiteral("Packen"));
+        QTRY_COMPARE(shown(QStringLiteral("Packen")), lines);
+        QCOMPARE(settling.count(), 0);
+        QCOMPARE(enabled.count(), 0);
+        QTest::mouseRelease(rig.win, Qt::LeftButton, {}, at);
+        QTRY_COMPARE(qtmux::hierarchy::roleKey(rig.roleOf(3)), role);
+    }
+
+    // Eine andere vorgesetzte Sitzung ist eine echte Änderung, auch wenn sie genauso heißt. Der Platz liegt an der
+    // Familie: Das Rollenangebot am Projekt bleibt dabei gleich, die Sperre kommt allein aus dieser Kennung.
+    void anotherSessionAboveLocksEvenWithTheSameTitle()
+    {
+        using namespace qtmux::hierarchy;
+        setDark(false);
+        DialogRig rig(3, false);
+        QVERIFY(rig.store.upsertFamily({QStringLiteral("fam"), QStringLiteral("Familie")}));
+        Project p;
+        p.id = "e1"; p.name = "Eins"; p.shortName = "E1"; p.familyId = "fam";
+        QVERIFY(rig.store.upsertProject(gatehelp::old(p)));
+        QVERIFY(rig.store.setMembership({uid(1), {NodeKind::Family, "fam"}, Role::MetaCoordinator, {}}));
+        for (int row : {0, 1}) static_cast<qtmux::Session *>(rig.sessions.sessionAt(row))->setTitle(QStringLiteral("Leitung"));
+        QVERIFY2(openDialog(rig, uid(3) + "|project|e1|coordinator"), qPrintable(m_why));
+        QVERIFY(dialogsSettled(rig.root.data()));
+        QVERIFY(rig.item("applyButton")->isEnabled());
+        rig.dlg->property("settleLock").value<QObject *>()->setProperty("interval", 60000);
+        const auto offered = [&] { return QJsonDocument::fromVariant(rig.view.roleOptions(uid(3), "project", "e1")).toJson(); };
+        const QByteArray before = offered();
+        QVERIFY(rig.store.clearMembership(uid(1)));
+        QVERIFY(rig.store.setMembership({uid(2), {NodeKind::Family, "fam"}, Role::MetaCoordinator, {}}));
+        QCOMPARE(offered(), before);
+        QTRY_VERIFY(rig.dlg->property("settling").toBool());
+        QVERIFY(!rig.item("applyButton")->isEnabled());
     }
 
     // Auch ein Knopf, der nur den Platz wechselt, liegt plötzlich unter dem Zeiger: Bricht die Reihe anders um

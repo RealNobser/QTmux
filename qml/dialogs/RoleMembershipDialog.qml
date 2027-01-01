@@ -114,11 +114,12 @@ AppDialog {
     // Darum fragt jedes Rechnen, gleich wodurch ausgelöst, nach dem Angebot für die zuletzt GEZEIGTE Wahl:
     // Lautet es anders als gezeigt, kam die Änderung von außen. Die Meldung der Übersicht allein genügte
     // nicht, sie kommt eine Runde der Ereignisschleife später als ein eigener Klick.
+    // Der Name der vorgesetzten Sitzung zählt nicht, nur welche es ist: Ihr Programm ändert den Titel laufend.
     property var shownChoice: null
     property string shownOffer: ""
     function offerOf(c) {
         return JSON.stringify([overview.roleOptions(c.uid, c.kind, c.id), overview.reviewProfiles(c.kind, c.id),
-                               overview.capabilities(c.uid, c.kind, c.id, c.role)])
+                               overview.capabilityState(c.uid, c.kind, c.id, c.role)])
     }
     function watchOffer() {
         if (!visible || sessionUid.length === 0) { shownChoice = null; return }
