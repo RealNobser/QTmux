@@ -26,6 +26,8 @@ ThemedMenu {
     // Arbeitsverzeichnis des aktiven Panes (QTMUX-103) — beim Öffnen des Menüs gesetzt,
     // damit die beiden Einträge nicht bei jedem Zeichnen einen Getter aufrufen.
     property string currentDir: ""
+    // Die Sitzung, der dieses Verzeichnis gehört (-1 = keine).
+    property int dirSid: -1
     // Vorrang der Eingabe des Menschen: Session mit wartenden Einträgen bzw. mit
     // getipptem, nicht abgeschicktem Text (-1 = keine).
     property int queueSid: -1
@@ -63,8 +65,8 @@ ThemedMenu {
         visible: !moves || root.moveTargets.length > 0
         height: !moves || root.moveTargets.length > 0 ? implicitHeight : 0
     }
-    // QTMUX-172: Rollensatz für das Verzeichnis dieses Windows.
-    signal roleSetRequested(string dir)
+    // QTMUX-172: Rollensatz für das Verzeichnis dieses Windows, aus dieser Sitzung heraus.
+    signal roleSetRequested(string dir, int sessionId)
 
     // Gleiche Adresse wie window.icon in Main.qml. Der Wächter test_icons erfasst Aufrufe
     // von icon und iconSrc mit festem Namen; darum dieser Name und kein anderer. Nicht
@@ -118,7 +120,7 @@ ThemedMenu {
         text: qsTr("Rollensatz anlegen …")
         enabled: root.currentDir.length > 0
         icon.source: root.iconSrc("robot")
-        onTriggered: root.roleSetRequested(root.currentDir)
+        onTriggered: root.roleSetRequested(root.currentDir, root.dirSid)
     }
     AppMenuItem {
         text: qsTr("Rolle und Zugehörigkeit …")

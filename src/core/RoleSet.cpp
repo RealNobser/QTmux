@@ -241,6 +241,24 @@ QString issueText(const Issue &i)
     return {};
 }
 
+QString originText(const PlannedOrigin &o, const QString &label)
+{
+    using O = PlannedOrigin::Outcome;
+    // `arg` mit beiden zugleich: Ein Titel darf „%2“ enthalten.
+    switch (o.outcome) {
+    case O::None: break;
+    case O::Joins: return tr("%1 kommt ohne Rolle in das Projekt. Sonst ändert sich an der Sitzung nichts.").arg(label);
+    case O::Gone: return tr("Die Sitzung, von der Sie ausgegangen sind, gibt es nicht mehr.");
+    case O::HasPlace:
+        return (o.place.kind == NodeKind::Family ? tr("%1 gehört schon zur Familie „%2“ und bleibt dort.")
+                                                 : tr("%1 gehört schon zum Projekt „%2“ und bleibt dort.")).arg(label, o.detail);
+    case O::NoDirectory: return tr("%1 kommt nicht mit: Das Arbeitsverzeichnis der Sitzung ist nicht bekannt.").arg(label);
+    case O::OtherDirectory: return tr("%1 kommt nicht mit: Die Sitzung arbeitet in keinem Verzeichnis dieses Projekts.").arg(label);
+    case O::LimitReached: return tr("%1 kommt nicht mit: Das Projekt erlaubt höchstens %2 Sitzungen.").arg(label, o.detail);
+    }
+    return {};
+}
+
 bool Plan::executable() const
 {
     for (const Issue &i : issues)
@@ -274,6 +292,8 @@ QByteArray Plan::fingerprint() const
                         {"short", shortName}, {"family", familyName}, {"dirs", ds}, {"sessions", ss},
                         {"issues", is}};
     if (!familyId.isEmpty()) o.insert("familyId", familyId);
+    if (!origin.uid.isEmpty())
+        o.insert("origin", QJsonObject{{"uid", origin.uid}, {"outcome", int(origin.outcome)}, {"place", origin.place.id}});
     return QCryptographicHash::hash(QJsonDocument(o).toJson(QJsonDocument::Compact),
                                     QCryptographicHash::Sha256)
         .toHex()
@@ -353,7 +373,48 @@ bool homeOrRoot(const QString &dir, const Environment &env, const hierarchy::Pat
 }
 }  // namespace
 
-Plan plan(const QString &dirIn, const Template &tpl, const Hierarchy &h, const Environment &envIn)
+/// Gehört die Ausgangssitzung danach zum Projekt? `members` sind die Sitzungen, die es mit dem Satz hätte.
+static PlannedOrigin planOrigin(const Origin &origin, const Plan &p, const Hierarchy &h, int members, int maxSessions,
+                                const hierarchy::PathNormalizer &norm)
+{
+    using O = PlannedOrigin::Outcome;
+    PlannedOrigin out;
+    out.uid = origin.uid;
+    if (origin.uid.isEmpty()) return out;
+    if (!origin.exists) { out.outcome = O::Gone; return out; }
+    if (const auto m = h.membershipOf(origin.uid)) {
+        out.outcome = O::HasPlace;
+        out.place = m->node;
+        if (const hierarchy::Project *pr = m->node.kind == NodeKind::Project ? h.project(m->node.id) : nullptr) out.detail = pr->name;
+        if (const hierarchy::Family *f = m->node.kind == NodeKind::Family ? h.family(m->node.id) : nullptr) out.detail = f->name;
+        return out;
+    }
+    if (origin.workingDir.isEmpty()) { out.outcome = O::NoDirectory; return out; }
+    // Dieselbe Regel, nach der QTmux sonst ein Verzeichnis einem Projekt zuordnet (Ordnergrenzen, Worktrees, das
+    // nächstliegende Projekt gewinnt); ein neues steht dafür schon im Aufbau.
+    QString target = p.projectId;
+    Hierarchy with = h;
+    if (!p.projectExists) {
+        hierarchy::Project fresh;
+        fresh.id = target = Hierarchy::newId();
+        fresh.name = QStringLiteral("neu");
+        fresh.dirs = p.dirs;
+        if (!with.upsertProject(fresh)) { out.outcome = O::OtherDirectory; return out; }
+    }
+    if (target.isEmpty() || with.projectForDirectory(origin.workingDir, norm) != target) {
+        out.outcome = O::OtherDirectory;
+        return out;
+    }
+    if (maxSessions > 0 && members + 1 > maxSessions) {
+        out.outcome = O::LimitReached;      // der Satz geht vor
+        out.detail = QString::number(maxSessions);
+        return out;
+    }
+    out.outcome = O::Joins;
+    return out;
+}
+
+Plan plan(const QString &dirIn, const Template &tpl, const Hierarchy &h, const Environment &envIn, const Origin &origin)
 {
     Plan p;
     // J8: Kein Schritt des Plans fasst einen Netzpfad an, auch keinen, der als Verzeichnis eines
@@ -451,6 +512,7 @@ Plan plan(const QString &dirIn, const Template &tpl, const Hierarchy &h, const E
         p.issues << Issue{Problem::LimitReached, -1, QString::number(maxSessions), true};
     if (!tpl.entries.isEmpty() && p.createCount() == 0)
         p.issues << Issue{Problem::NothingToCreate, -1, {}, true};
+    p.origin = planOrigin(origin, p, h, existingMembers + p.createCount(), maxSessions, norm);
     return p;
 }
 

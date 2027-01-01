@@ -1826,6 +1826,12 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   (`AgentNotInstalled`): Es startet in der Shell der Sitzung, und die hat einen eigenen `PATH`; aus Dock
   oder Finder gestartet kennt die App `~/.local/bin` nicht. Der Abdruck (`fingerprint`)
   lässt die zufälligen Kennungen aus.
+  **Ausgangssitzung** (QTMUX-209, `roleset::Origin`, Feld `origin` des Plans): Sie wird Mitglied ohne Rolle, wenn sie
+  nirgends hingehört und ihr Arbeitsverzeichnis zum Projekt zählt (`projectForDirectory`, ein neues Projekt probeweise
+  eingetragen). Sonst nennt `originText` den Grund. Für die Höchstzahl zählt sie mit, der Satz geht aber vor. Im Abdruck stehen
+  ihre Kennung und die Entscheidung, nicht der Titel. Beide Rückwege nehmen nur die Zuordnung zurück, geschlossen wird sie nie;
+  hat der Mensch ihr inzwischen eine Rolle gegeben, bleibt sie. Aus dem Kontextmenü ist es die Sitzung der angeklickten Kachel,
+  aus Menü und Palette die aktive, am Projektkopf und bei einer Familie keine.
 - **Rollensatz für eine Familie** (`roleset::planFamily`, `RoleSetup::planFamilySet` und
   `executeFamilySet`): eine Sitzung, der Meta-Coordinator, mit Agent und Modell aus der Zeile `family`
   der Vorlage. Ohne genanntes Verzeichnis gilt der Vorschlag `suggestedDir`, das gemeinsame

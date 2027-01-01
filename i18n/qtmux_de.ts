@@ -10849,6 +10849,11 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <source>Das ließ sich nicht speichern: Gespeichert ist der Stand von vorher, nach einem Neustart fehlt, was hier geblieben ist.</source>
         <translation>Das ließ sich nicht speichern: Gespeichert ist der Stand von vorher, nach einem Neustart fehlt, was hier geblieben ist.</translation>
     </message>
+    <message>
+        <location filename="../src/viewmodels/RoleSetup.cpp" line="620"/>
+        <source>„%1“ (#%2)</source>
+        <translation>„%1“ (#%2)</translation>
+    </message>
 </context>
 <context>
     <name>qtmux::SavedViews</name>
@@ -12746,6 +12751,41 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <location filename="../src/core/RoleSet.cpp" line="283"/>
         <source>Netzpfad, wird erst beim Anlegen geprüft.</source>
         <translation>Netzpfad, wird erst beim Anlegen geprüft.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="250"/>
+        <source>%1 kommt ohne Rolle in das Projekt. Sonst ändert sich an der Sitzung nichts.</source>
+        <translation>%1 kommt ohne Rolle in das Projekt. Sonst ändert sich an der Sitzung nichts.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="251"/>
+        <source>Die Sitzung, von der Sie ausgegangen sind, gibt es nicht mehr.</source>
+        <translation>Die Sitzung, von der Sie ausgegangen sind, gibt es nicht mehr.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="253"/>
+        <source>%1 gehört schon zur Familie „%2“ und bleibt dort.</source>
+        <translation>%1 gehört schon zur Familie „%2“ und bleibt dort.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="254"/>
+        <source>%1 gehört schon zum Projekt „%2“ und bleibt dort.</source>
+        <translation>%1 gehört schon zum Projekt „%2“ und bleibt dort.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="255"/>
+        <source>%1 kommt nicht mit: Das Arbeitsverzeichnis der Sitzung ist nicht bekannt.</source>
+        <translation>%1 kommt nicht mit: Das Arbeitsverzeichnis der Sitzung ist nicht bekannt.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="256"/>
+        <source>%1 kommt nicht mit: Die Sitzung arbeitet in keinem Verzeichnis dieses Projekts.</source>
+        <translation>%1 kommt nicht mit: Die Sitzung arbeitet in keinem Verzeichnis dieses Projekts.</translation>
+    </message>
+    <message>
+        <location filename="../src/core/RoleSet.cpp" line="257"/>
+        <source>%1 kommt nicht mit: Das Projekt erlaubt höchstens %2 Sitzungen.</source>
+        <translation>%1 kommt nicht mit: Das Projekt erlaubt höchstens %2 Sitzungen.</translation>
     </message>
 </context>
 <context>

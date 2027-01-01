@@ -520,6 +520,46 @@ private slots:
         QTRY_VERIFY(!rig.dlg->property("visible").toBool());
     }
 
+    /// QTMUX-209: Der Plan nennt die Ausgangssitzung, ein anderes Verzeichnis entscheidet neu, ihr Titel sperrt
+    /// nichts, und angelegt wird mit der beim Öffnen gemerkten.
+    void roleSetNamesTheSessionItStartsFrom()
+    {
+        Rig rig(m_dir.path());
+        const QString uid = rig.add(1, QStringLiteral("/w/alpha/src"));
+        rig.add(2, QStringLiteral("/w/alpha"));
+        Session *self = rig.sessions.sessions().first();
+        self->setTitle(QStringLiteral("Werkbank"));
+        QVERIFY(rig.open("RoleSetDialog"));
+        QSignalSpy created(rig.dlg, SIGNAL(roleSetCreated(QString,int)));
+        const auto seen = [&] { const auto l = all(rig.dlg, "originText"); return !l.isEmpty() && l.first()->isVisible() ? l.first()->property("text").toString() : QString(); };
+        const auto start = [&](const QVariant &from) {
+            QVERIFY(QMetaObject::invokeMethod(rig.dlg, "start", Q_ARG(QVariant, QStringLiteral("/w/alpha")), Q_ARG(QVariant, from)));
+            QTRY_VERIFY(rig.dlg->property("opened").toBool());
+        };
+        start(QString());                       // vom Projektkopf: keine
+        QCOMPARE(seen(), QString());
+        QMetaObject::invokeMethod(rig.dlg, "close");
+        QTRY_VERIFY(!rig.dlg->property("visible").toBool());
+        start(uid);
+        const QString label = QStringLiteral("„Werkbank“ (#%1) ").arg(self->id());
+        QCOMPARE(seen(), label + QStringLiteral("kommt ohne Rolle in das Projekt. Sonst ändert sich an der Sitzung nichts."));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "setDirectory", Q_ARG(QVariant, QStringLiteral("/w/beta"))));
+        QCOMPARE(seen(), label + QStringLiteral("kommt nicht mit: Die Sitzung arbeitet in keinem Verzeichnis dieses Projekts."));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "setDirectory", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));
+        QVERIFY(seen().contains(QStringLiteral("kommt ohne Rolle")));
+        QVERIFY(dialogsSettled(rig.win));
+        self->setTitle(QStringLiteral("⠂ Werkbank"));
+        QVERIFY(QMetaObject::invokeMethod(rig.dlg, "replan", Q_ARG(QVariant, false)));
+        QVERIFY(!rig.dlg->property("settling").toBool());
+        QVERIFY(press(rig.win, all(rig.dlg, "runButton").value(0)));
+        QTRY_COMPARE(rig.sessions.count(), 5);
+        for (Session *s : rig.sessions.sessions()) if (s->windowId() < 0) rig.addWindowFor(s);
+        QTRY_COMPARE(created.count(), 1);
+        QCOMPARE(created.first(), (QVariantList{QStringLiteral("alpha"), 3}));      // sie zählt nicht als angelegt
+        QCOMPARE(rig.store.hierarchy().membershipOf(uid)->role, hierarchy::Role::None);
+        QVERIFY(!rig.store.hierarchy().membershipOf(uidOf(2)));
+    }
+
     /// Start aus dem Dock: QTmux findet den Agenten im eigenen PATH nicht, die Shell der Sitzung vielleicht schon.
     /// Der Dialog weist darauf hin und legt an. Mehr als „angelegt“ behauptet er nicht: Findet auch die Shell
     /// nichts, bleiben die Sitzungen mit ihrer Rolle stehen (dass dann kein Agent gilt: tst_agentpresence).
@@ -959,6 +999,7 @@ private slots:
                  "run: function(){ window.openProjectDialog(true) }",
                  "run: function(){ window.openRoleSetDialog() }",
                  "onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)",
+                 "onRoleSetRequested: (dir, sid) => window.openRoleSetDialog(dir, sid)",
                  "onProposalViewRequested: window.openProjectDialog(false)",
                  "proposalName: window.firstProposalName",
                  // Ein Name, eine Quelle: `SessionModel::displayName`; dass die Kachel ihn zeigt, misst

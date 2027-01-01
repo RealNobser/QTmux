@@ -116,8 +116,10 @@ public:
     /// executable, fingerprint, sessions: [{slot, role, roleName, agent, model, extraArgs, title, line,
     /// skipped}], issues: [{kind, slot, text, blocking}]}. Dazu `dirUnchecked` und `dirNote` (J8): Ein
     /// Netzpfad wird beim Planen nicht angefasst, erst beim Anlegen; `dirNote` ist der Satz dafür,
-    /// sonst leer.
-    Q_INVOKABLE QVariantMap planRoleSet(const QString &dir) const;
+    /// sonst leer. `originUid` ist die Sitzung, aus der heraus der Mensch anlegt (QTMUX-209, leer = keine);
+    /// `origin` nennt sie: {uid, joins, text}. Sie kommt ohne Rolle ins Projekt, wenn sie nirgends hingehört und
+    /// in einem seiner Verzeichnisse arbeitet.
+    Q_INVOKABLE QVariantMap planRoleSet(const QString &dir, const QString &originUid = {}) const;
     /// `family` (Stufe 5) nur für ein neues Projekt: leer = ohne Familie, ein unbekannter Name legt
     /// sie an. Für ein vorhandenes Projekt lehnt eine andere Familie den Lauf ab; wechseln lässt
     /// sie sich dort nur über den Aufbau.
@@ -125,7 +127,8 @@ public:
     /// ist alles oder nichts: {ok, error, projectId, sessions: [{id, uid, title, role}],
     /// placement: "pending"}. Bei einem Fehler mitten im Anlegen nimmt der Lauf sich zurück und nennt
     /// das Ergebnis mit denselben Feldern wie `roleSetPlaced` (H7): rolledBack, undone, remaining,
-    /// saved. Lässt sich eine Sitzung nicht schließen, behält sie Rolle und Projekt.
+    /// saved. Lässt sich eine Sitzung nicht schließen, behält sie Rolle und Projekt. Die Ausgangssitzung
+    /// schließt kein Rückweg; sie gehört danach wieder nirgends hin.
     /// 🔑 Ein Window bekommt eine neue Sitzung erst NACH der Rückkehr (die Oberfläche legt es
     /// beim Einfügen der Zeile verzögert an). Darum hängt das Ergebnis nicht daran: Sobald jede
     /// angelegte Sitzung ein Window hat, setzt RoleSetup dessen Gruppe und meldet
@@ -147,7 +150,7 @@ public:
     /// Standardprofil wirkt die Variable nie.
     Q_INVOKABLE QVariantMap executeRoleSet(const QString &dir, const QString &fingerprint,
                                            const QString &name = {}, const QString &shortName = {},
-                                           const QString &family = {});
+                                           const QString &family = {}, const QString &originUid = {});
 
     /// Rollensatz für eine Familie (QTMUX-170): der Meta-Coordinator mit Agent und Modell aus der
     /// Vorlage. `dir` leer = der Vorschlag. Felder wie `planRoleSet` (`familyId`, `family` = Name der
@@ -181,6 +184,7 @@ private:
     roleset::Template currentTemplate() const;
     roleset::Environment environment() const;
     QList<proposal::SessionInfo> sessionInfos() const;
+    roleset::Origin originOf(const QString &uid) const;
     static QString keyOf(const proposal::Proposal &p);
     void scheduleRefresh();
     QVariantMap planMap(const roleset::Plan &p) const;
@@ -190,10 +194,11 @@ private:
                         bool projectCreated, const QString &createdFamilyId);
     void watchPlacement(const QList<int> &ids, const QStringList &uids,
                         const hierarchy::NodeRef &node, bool projectCreated, const QString &createdFamilyId,
-                        const QVariantList &sessions);
+                        const QVariantList &sessions, const QString &joined);
+    /// `joined`: die Ausgangssitzung, wenn dieser Lauf sie ins Projekt genommen hat.
     QVariantMap rollBackRoleSet(const QVariantList &sessions, const QStringList &uids, const hierarchy::NodeRef &node,
                                 bool projectCreated, const QString &createdFamilyId, const QString &reason,
-                                bool wasSaved = true);
+                                const QString &joined, bool wasSaved = true);
     QVariantMap proposalMap(const proposal::Proposal &p) const;
     proposal::DirectoryProposal forDirectory(const QString &dir) const;
     /// Zu welchem vorhandenen Projekt ein Vorschlag passt.

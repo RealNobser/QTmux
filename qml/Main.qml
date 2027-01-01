@@ -166,8 +166,12 @@ ApplicationWindow {
         if (withRejected) roleSetup.refreshProposals()
         projectDialog.start(withRejected)
     }
-    function openRoleSetDialog(dir) {
-        roleSetDialog.start(dir !== undefined ? dir : window.currentWorkingDir())
+    // Ohne Angabe aus der aktiven Sitzung heraus. Mit Verzeichnis nennt der Aufrufer auch die Sitzung, der es
+    // gehört; ein Projektkopf hat keine.
+    function openRoleSetDialog(dir, sessionId) {
+        const own = dir === undefined
+        const sid = own ? window.windowActiveSessionId(windows.windowById(window.activeWindowId)) : sessionId
+        roleSetDialog.start(own ? window.currentWorkingDir() : dir, sid >= 0 ? roleOverview.uidForId(sid) : "")
     }
     function openFamilySetDialog(familyId) { roleSetDialog.startFamily(familyId) }
     // Flyout-Zeile zur Zugehörigkeit (leer, solange die Sitzung zu keinem Projekt gehört).
@@ -3536,6 +3540,7 @@ ApplicationWindow {
                 windowMenu.groupLock = sidebarModel.groupLock(tile.wobj)
                 windowMenu.isController = tile.controller
                 windowMenu.currentDir = now.dir
+                windowMenu.dirSid = now.activeSid
                 windowMenu.queueSid = tile.queueSid
                 windowMenu.typingSid = now.typingSid
                 windowMenu.groupList = windows.groups()
@@ -4958,7 +4963,7 @@ ApplicationWindow {
         // Gibt es das Fenster nicht mehr, ist die Zeile -1, und es geschieht nichts.
         onGroupRequested: (id, group) => window.groupWindow(windows.rowForId(id), group)
         onNewGroupRequested: (id) => { if (windows.windowById(id)) window.askGroupName(id) }
-        onRoleSetRequested: (dir) => window.openRoleSetDialog(dir)
+        onRoleSetRequested: (dir, sid) => window.openRoleSetDialog(dir, sid)
         // Die Ziele galten der Sitzung beim Öffnen. Steckt sie nicht mehr in diesem Fenster, geschieht nichts.
         onMoveRequested: (windowId, sid, kind, id) => {
             const w = windows.windowById(windowId)

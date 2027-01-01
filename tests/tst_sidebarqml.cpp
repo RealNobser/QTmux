@@ -509,6 +509,7 @@ private slots:
         QVERIFY(!enabledAt(4) && !enabledAt(6) && !enabledAt(7) && !enabledAt(8) && !enabledAt(16));
         menu->setProperty("currentName", QStringLiteral("Build"));
         menu->setProperty("currentDir", QStringLiteral("/tmp/x"));
+        menu->setProperty("dirSid", 21);
         menu->setProperty("currentGroup", QStringLiteral("Beta"));
         menu->setProperty("typingSid", 5);
 
@@ -522,7 +523,7 @@ private slots:
         QSignalSpy newGroup(menu, SIGNAL(newGroupRequested(int)));
         QSignalSpy close(menu, SIGNAL(closeRequested(int)));
         QSignalSpy ctrl(menu, SIGNAL(clearControllerRequested(int)));
-        QSignalSpy roleSet(menu, SIGNAL(roleSetRequested(QString)));
+        QSignalSpy roleSet(menu, SIGNAL(roleSetRequested(QString,int)));
         QSignalSpy role(menu, SIGNAL(roleRequested(int)));
         for (QSignalSpy *s : {&queue, &release, &rename, &autoName, &openDir, &copyPath, &group,
                               &newGroup, &close, &ctrl, &roleSet, &role})
@@ -536,7 +537,7 @@ private slots:
         QCOMPARE(autoName.count(), 1); QCOMPARE(autoName.at(0).at(0).toInt(), 7);
         QCOMPARE(openDir.count(), 1);  QCOMPARE(openDir.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
         QCOMPARE(copyPath.count(), 1); QCOMPARE(copyPath.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
-        QCOMPARE(roleSet.count(), 1);  QCOMPARE(roleSet.at(0).at(0).toString(), QStringLiteral("/tmp/x"));
+        QCOMPARE(roleSet.count(), 1);  QCOMPARE(roleSet.at(0), (QVariantList{QStringLiteral("/tmp/x"), 21}));
         QCOMPARE(role.count(), 1);     QCOMPARE(role.at(0).at(0).toInt(), 12);
         QSignalSpy moved(menu, SIGNAL(moveRequested(int,int,QString,QString)));
         QVERIFY(QMetaObject::invokeMethod(menuItem(menu->findChild<QObject *>(QStringLiteral("moveMenu")), 0), "triggered"));

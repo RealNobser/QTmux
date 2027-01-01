@@ -202,6 +202,9 @@ Danach stehen die Sitzungen unter ihrem Projekt, jede mit ihrer Rolle:
 <img src="../images/roles/role-set-done-de.png" width="1120" alt="Hauptfenster nach dem Anlegen: Projekt Kiosk mit Coordinator, Reviewer und Tester">
 
 - **Gibt es das Projekt schon,** ergänzt der Rollensatz nur die fehlenden Rollen. Der Dialog nennt, was er überspringt.
+- **Die Sitzung, aus der heraus Sie den Rollensatz anlegen,** kommt mit in das Projekt, ohne Rolle und sonst unverändert. Das
+  gilt, wenn sie in einem Verzeichnis des Projekts arbeitet und noch zu keinem Projekt und keiner Familie gehört. Der Dialog
+  sagt vorher, ob sie mitkommt, und wenn nicht, warum.
 - **„QTmux findet „claude“ nicht selbst“** ist nur ein Hinweis. Er kommt unter macOS oft, wenn QTmux aus dem Dock
   gestartet ist: QTmux kennt dann nicht alle Verzeichnisse, die Ihre Shell kennt. Die Sitzung startet trotzdem. Findet auch
   die Shell den Agenten nicht, steht das im Terminal; Sitzung und Rolle bleiben.

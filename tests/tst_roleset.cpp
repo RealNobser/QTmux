@@ -225,6 +225,78 @@ private slots:
         QVERIFY(has(plan("/w/alpha", Template{}, Hierarchy{}, env()), Problem::EmptyTemplate));
     }
 
+    /// QTMUX-209: Die Ausgangssitzung kommt nur mit, wenn sie nirgends hingehört und im Projekt arbeitet.
+    void originJoinsOnlyFromInsideTheProject()
+    {
+        using O = PlannedOrigin::Outcome;
+        const auto of = [&](const Hierarchy &h, const QString &dir, bool exists = true) {
+            return plan(QStringLiteral("/w/alpha"), defaultTemplate(), h, env(), Origin{QStringLiteral("o"), exists, dir});
+        };
+        QCOMPARE(plan(QStringLiteral("/w/alpha"), defaultTemplate(), Hierarchy{}, env()).origin.outcome, O::None);
+        // Neues Projekt: Wurzel und Worktree, mit Ordnergrenze.
+        for (const char *in : {"/w/alpha", "/w/alpha/src/x", "/w/alpha/src/..", "/w/alpha-wt/tief"})
+            QVERIFY2(of({}, QString::fromLatin1(in)).origin.joins(), in);
+        for (const char *out : {"/w/alpha2", "/w/alph", "/w", "/w/alpha/..", "/home/u"})
+            QCOMPARE(of({}, QString::fromLatin1(out)).origin.outcome, O::OtherDirectory);
+        QCOMPARE(of({}, {}).origin.outcome, O::NoDirectory);
+        QCOMPARE(of({}, QStringLiteral("/w/alpha"), false).origin.outcome, O::Gone);
+        // Vorhandenes Projekt; es führt nur die Wurzel.
+        QVERIFY(of(withAlpha(), QStringLiteral("/w/alpha/src")).origin.joins());
+        QCOMPARE(of(withAlpha(), QStringLiteral("/w/alpha2")).origin.outcome, O::OtherDirectory);
+        // Darin liegt ein anderes Projekt: Was dort arbeitet, gehört zu jenem.
+        for (Hierarchy h : {Hierarchy{}, withAlpha()}) {
+            Project inner;
+            inner.id = inner.name = QStringLiteral("Innen");
+            inner.dirs << ProjectDir{QStringLiteral("/w/alpha/innen"), DirKind::GitRoot};
+            QVERIFY(h.upsertProject(inner));
+            QCOMPARE(of(h, QStringLiteral("/w/alpha/innen/x")).origin.outcome, O::OtherDirectory);
+            QVERIFY(of(h, QStringLiteral("/w/alpha/innen2")).origin.joins());
+            // Ein vorhandener Platz bleibt, auch im selben Projekt und ohne Rolle.
+            h.upsertFamily({"F", "Werkzeuge"});
+            for (const auto &[node, name] : {std::pair{NodeRef{NodeKind::Project, "Innen"}, "Innen"}, std::pair{NodeRef{NodeKind::Family, "F"}, "Werkzeuge"}}) {
+                QVERIFY(h.setMembership(Membership{QStringLiteral("o"), node, Role::None, {}}));
+                const PlannedOrigin o = of(h, QStringLiteral("/w/alpha")).origin;
+                QCOMPARE(o.outcome, O::HasPlace);
+                QCOMPARE(o.detail, QString::fromLatin1(name));
+                QVERIFY(originText(o, "L").contains(QString::fromLatin1(name)));
+            }
+        }
+    }
+
+    /// Sie zählt für die Höchstzahl mit, aber der Satz geht vor.
+    void originCountsForTheLimit()
+    {
+        using O = PlannedOrigin::Outcome;
+        const auto of = [&](int most) {     // der Coordinator ist da, zwei Zeilen kommen dazu
+            return plan(QStringLiteral("/w/alpha"), defaultTemplate(), withAlpha(most), env(), Origin{QStringLiteral("o"), true, QStringLiteral("/w/alpha")});
+        };
+        QVERIFY(of(0).origin.joins() && of(4).origin.joins());
+        const Plan tight = of(3);
+        QCOMPARE(tight.origin.outcome, O::LimitReached);
+        QVERIFY(tight.executable());
+        QVERIFY(originText(tight.origin, "L").contains(QLatin1Char('3')));
+        QVERIFY(!of(2).executable() && !of(2).origin.joins());
+    }
+
+    void originIsPartOfTheFingerprint()
+    {
+        const auto print = [&](const QString &uid, const QString &dir, bool exists = true) {
+            return plan(QStringLiteral("/w/alpha"), defaultTemplate(), Hierarchy{}, env(), Origin{uid, exists, dir}).fingerprint();
+        };
+        const QByteArray in = print("o", "/w/alpha");
+        QCOMPARE(print("o", "/w/alpha/src"), in);       // dieselbe Entscheidung
+        QVERIFY(print("p", "/w/alpha") != in);
+        QVERIFY(print("o", "/w/beta") != in);
+        QVERIFY(print("o", "/w/alpha", false) != in);
+        QVERIFY(print({}, {}) != in);
+        // Ein Titel mit Platzhaltern bleibt wörtlich.
+        PlannedOrigin o;
+        o.outcome = PlannedOrigin::Outcome::HasPlace;
+        o.place = NodeRef{NodeKind::Project, "P"};
+        o.detail = QStringLiteral("Alpha");
+        QVERIFY(originText(o, QStringLiteral("„%2 %1“")).startsWith(QStringLiteral("„%2 %1“ ")));
+    }
+
     void existingProjectKeepsItsCoordinator()
     {
         const Plan p = plan(QStringLiteral("/w/alpha"), defaultTemplate(), withAlpha(), env());

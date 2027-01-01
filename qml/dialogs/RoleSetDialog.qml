@@ -51,9 +51,13 @@ AppDialog {
 
     // 🔑 Ein offener Dialog startet nicht neu (Menü, Palette, Kontextmenü): Beim Warten ginge sonst
     // das Ergebnis des laufenden Rollensatzes verloren, samt Fehlschlag und Rücknahme (Q4).
-    function start(startDir) {
+    // `uid`: die Sitzung, aus der heraus der Mensch anlegt (QTMUX-209). Gemerkt ist sie beim Öffnen, damit ein
+    // Wechsel des Fensters danach keine andere ins Projekt nimmt.
+    property string originUid: ""
+    function start(startDir, uid) {
         if (dlg.busy || dlg.visible) return
         dlg.familyId = ""
+        dlg.originUid = uid || ""
         dlg.errorText = ""
         dlg.family = ""
         dlg.dir = startDir || ""
@@ -69,6 +73,7 @@ AppDialog {
     function startFamily(id) {
         if (dlg.busy || dlg.visible) return
         dlg.familyId = id
+        dlg.originUid = ""
         dlg.errorText = ""
         dlg.family = ""
         const first = dlg.setup.planFamilySet(id)
@@ -90,7 +95,7 @@ AppDialog {
     // `keepNames`: nach einem Fehlschlag bleiben getippter Name und Kürzel stehen (Q8).
     function replan(keepNames) {
         dlg.plan = (dlg.setup && dlg.dir.length > 0)
-                 ? (dlg.forFamily ? dlg.setup.planFamilySet(dlg.familyId, dlg.dir) : dlg.setup.planRoleSet(dlg.dir)) : null
+                 ? (dlg.forFamily ? dlg.setup.planFamilySet(dlg.familyId, dlg.dir) : dlg.setup.planRoleSet(dlg.dir, dlg.originUid)) : null
         dlg.families = dlg.setup ? dlg.setup.familyNames() : []
         if (dlg.families.indexOf(dlg.family) < 0) dlg.family = ""
         familyBox.currentIndex = dlg.families.indexOf(dlg.family) + 1
@@ -132,7 +137,7 @@ AppDialog {
                                 : dlg.setup.executeRoleSet(dlg.dir, dlg.plan.fingerprint,
                                            dlg.newProject ? name : "",
                                            dlg.newProject ? shortField.text.trim() : "",
-                                           dlg.newProject ? dlg.family : "")
+                                           dlg.newProject ? dlg.family : "", dlg.originUid)
         if (!r.ok) { dlg.starting = false; dlg.showFailure(r); return }
         dlg.errorText = ""
         dlg.pendingNodeId = dlg.forFamily ? r.familyId : r.projectId
@@ -417,6 +422,19 @@ AppDialog {
                         }
                     }
                 }
+            }
+
+            // Die Ausgangssitzung: kommt sie mit, und wenn nicht, warum.
+            Text {
+                objectName: "originText"
+                textFormat: Text.PlainText
+                readonly property var origin: dlg.plan && dlg.plan.executable === true && dlg.plan.origin ? dlg.plan.origin : ({})
+                visible: text.length > 0
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: origin.joins === true ? Theme.textBright : Theme.muted
+                font.pixelSize: 12
+                text: origin.text || ""
             }
 
             // Hinweise zum ganzen Satz, die nichts verhindern (Heimatverzeichnis bei einer Familie).

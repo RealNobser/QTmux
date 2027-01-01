@@ -4336,6 +4336,46 @@ private slots:
         if (gone) QCOMPARE(groups(), plain);
     }
 
+    // QTMUX-209: Aus dem Kontextmenü geht der Rollensatz von der angeklickten Kachel aus, sonst vom aktiven Fenster.
+    void theRoleSetStartsFromTheClickedTile()
+    {
+        const int before = m_windows->count();
+        QObject *dlg = byId(QStringLiteral("roleSetDialog"));
+        QVERIFY(dlg);
+        const auto shut = [&](QObject *o) {
+            QMetaObject::invokeMethod(o, "close");
+            return QTest::qWaitFor([o] { return !o->property("visible").toBool(); });
+        };
+        const auto tidy = qScopeGuard([&] {
+            shut(dlg);
+            shut(windowMenu());
+            while (m_windows->count() > before) QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, m_windows->count() - 1));
+            dropClosedTiles();
+        });
+        qtmux::Session *clicked = addWindow(), *active = clicked ? addWindow() : nullptr;
+        QVERIFY(clicked && active);
+        const int tile = windowIds()[before];
+        QTRY_VERIFY(tileOf(tile));
+        QVERIFY(sceneStill(m_win));
+        QObject *menu = windowMenu();
+        QTest::mouseClick(m_win, Qt::RightButton, {}, sceneCenter(tileOf(tile)));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(m_windows->activeRow(), before + 1);           // der Klick wechselt das Fenster nicht
+        bool chosen = false;
+        for (int i = 0; i < menu->property("count").toInt() && !chosen; ++i) {
+            QQuickItem *it = nullptr;
+            QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem *, it), Q_ARG(int, i));
+            chosen = it && it->property("text").toString() == QStringLiteral("Rollensatz anlegen …") && QMetaObject::invokeMethod(it, "triggered");
+        }
+        QVERIFY(chosen);
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QCOMPARE(dlg->property("originUid").toString(), clicked->uid());
+        QVERIFY(shut(dlg) && shut(menu));
+        QVERIFY(QMetaObject::invokeMethod(m_win, "openRoleSetDialog", Q_ARG(QVariant, QVariant()), Q_ARG(QVariant, QVariant())));
+        QTRY_VERIFY(dlg->property("opened").toBool());
+        QCOMPARE(dlg->property("originUid").toString(), active->uid());
+    }
+
     // Die Zähler, an denen Bindungen hängen, laufen um, statt am Ende von `int` negativ zu werden: Danach
     // lieferte jede Bindung `zaehler >= 0 ? … : …` nur noch ihren Ersatzwert.
     void revisionCountersWrapAround()

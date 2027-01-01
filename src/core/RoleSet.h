@@ -141,6 +141,24 @@ struct PlannedSession {
     bool operator==(const PlannedSession &) const = default;
 };
 
+/// Die Sitzung, aus der heraus der Mensch den Satz anlegt (QTMUX-209).
+struct Origin {
+    QString uid;            ///< leer = es gibt keine
+    bool exists = false;    ///< steht noch in QTmux
+    QString workingDir;     ///< leer = nicht bekannt
+};
+/// Was mit ihr geschieht. Sie wird höchstens Mitglied ohne Rolle; ein vorhandener Platz bleibt, wie er ist.
+struct PlannedOrigin {
+    enum class Outcome { None, Joins, Gone, HasPlace, NoDirectory, OtherDirectory, LimitReached };
+    QString uid;
+    Outcome outcome = Outcome::None;
+    hierarchy::NodeRef place;   ///< bei `HasPlace`
+    QString detail;             ///< bei `HasPlace` Name des Projekts oder der Familie, bei `LimitReached` die Zahl
+    bool joins() const { return outcome == Outcome::Joins; }
+};
+/// Der Satz dazu; `label` nennt die Sitzung. Leer ohne Ausgangssitzung.
+QString originText(const PlannedOrigin &o, const QString &label);
+
 struct Plan {
     QString dir;                        ///< normalisiert
     /// J8: Netzpfad (`//server/…` oder `\\server\…`): Der Plan fasst ihn nicht an, denn schon das
@@ -158,19 +176,20 @@ struct Plan {
     QList<hierarchy::ProjectDir> dirs;  ///< nur bei neuem Projekt
     QList<PlannedSession> sessions;     ///< je Zeile der Vorlage eine, in Reihenfolge
     QList<Issue> issues;
+    PlannedOrigin origin;               ///< nur beim Rollensatz für ein Projekt
 
     /// Ausführbar: kein blockierender Befund und mindestens eine Zeile, die angelegt wird.
     bool executable() const;
     int createCount() const;
     /// Abdruck ohne die zufälligen Kennungen: Hat sich zwischen Anzeige und Ausführen etwas
-    /// geändert, unterscheidet er sich.
+    /// geändert, unterscheidet er sich. Die Ausgangssitzung zählt mit ihrer Kennung, nie mit ihrem Titel.
     QByteArray fingerprint() const;
 };
 
 /// Der Satz dazu für den Dialog („Netzpfad, wird erst beim Anlegen geprüft.“).
 QString uncheckedDirText();
 /// Der Plan. Rein; ändert nichts und fasst keinen Netzpfad an.
-Plan plan(const QString &dir, const Template &tpl, const Hierarchy &h, const Environment &env);
+Plan plan(const QString &dir, const Template &tpl, const Hierarchy &h, const Environment &env, const Origin &origin = {});
 
 /// Benennt die Sitzungen des Plans neu: Kürzel (an einer Familie ihr Name) und Rolle, bei Bedarf
 /// hochgezählt („KI Reviewer 2“), bis der Name weder in `env.windowNames` noch im Plan vorkommt.

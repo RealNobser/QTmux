@@ -489,6 +489,170 @@ private slots:
         Q_UNUSED(placedSpy);   // Platzierung: eigene Tests unten
     }
 
+    /// QTMUX-209: Die Ausgangssitzung wird Mitglied ohne Rolle, wenn sie keinen Platz hat und im Projekt arbeitet.
+    /// Sonst ändert sich an ihr nichts, auch nicht Titel, Fenstername oder Brief.
+    void theOriginJoinsWithoutARole_data()
+    {
+        QTest::addColumn<QString>("dir");
+        QTest::addColumn<bool>("placed");       // hat schon eine Rolle in einem anderen Projekt
+        QTest::addColumn<bool>("projectExists");
+        QTest::addColumn<bool>("joins");
+        for (const bool there : {false, true}) {
+            const char *p = there ? "vorhanden" : "neu";
+            QTest::addRow("%s, im Verzeichnis", p) << "/w/alpha/src" << false << there << true;
+            QTest::addRow("%s, anderes Verzeichnis", p) << "/w/alpha2" << false << there << false;
+            QTest::addRow("%s, Verzeichnis unbekannt", p) << "" << false << there << false;
+            QTest::addRow("%s, schon anderswo", p) << "/w/alpha" << true << there << false;
+        }
+    }
+    void theOriginJoinsWithoutARole()
+    {
+        QFETCH(QString, dir);
+        QFETCH(bool, placed);
+        QFETCH(bool, projectExists);
+        QFETCH(bool, joins);
+        Rig rig;
+        rig.setup.setSessions(&rig.sessions);
+        if (projectExists) {
+            QCOMPARE(rig.setup.proposalForDirectory("/w/alpha").value("error").toString(), QString());
+            QCOMPARE(rig.setup.acceptProposal("root:/w/alpha", "Alpha", "AL"), QString());
+        }
+        const QString uid = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-0000000000a1"), dir, {});
+        const QString other = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-0000000000a2"), "/w/alpha", {});
+        if (placed) {
+            hierarchy::Project p2;
+            p2.id = QStringLiteral("P2");
+            p2.name = QStringLiteral("Zweites");
+            QVERIFY(rig.store.upsertProject(p2));
+            QVERIFY(rig.store.setMembership({uid, {NodeKind::Project, "P2"}, Role::Worker, {}}));
+        }
+        const auto was = rig.store.hierarchy().membershipOf(uid);
+        auto *self = static_cast<Session *>(rig.sessions.sessionAt(0));
+        QCOMPARE(self->uid(), uid);
+        self->setTitle(QStringLiteral("Meine %1"));
+
+        const QVariantMap plan = rig.setup.planRoleSet("/w/alpha", uid);
+        QCOMPARE(plan.value("projectExists").toBool(), projectExists);
+        const QVariantMap origin = plan.value("origin").toMap();
+        QCOMPARE(origin.value("joins").toBool(), joins);
+        const QString label = QStringLiteral("„Meine %1“ (#") + QString::number(self->id()) + QStringLiteral(") ");
+        QVERIFY2(origin.value("text").toString().startsWith(label), qPrintable(origin.value("text").toString()));
+        QVERIFY(rig.setup.planRoleSet("/w/alpha").value("origin").toMap().isEmpty());
+        // Ein neuer Titel ändert am Plan nichts.
+        self->setTitle(QStringLiteral("anders"));
+        const QVariantMap res = rig.setup.executeRoleSet("/w/alpha", plan.value("fingerprint").toString(), "Alpha", "AL", {}, uid);
+        QVERIFY2(res.value("ok").toBool(), qPrintable(res.value("error").toString()));
+        QCOMPARE(rig.sessions.count(), 5);
+        QCOMPARE(rig.lines.size(), 3);
+        const QString pid = res.value("projectId").toString();
+        const auto check = [&](const hierarchy::Hierarchy &h) {
+            const auto m = h.membershipOf(uid);
+            if (joins) {
+                QVERIFY(m);
+                QCOMPARE(*m, (hierarchy::Membership{uid, {NodeKind::Project, pid}, Role::None, {}}));
+            } else {
+                QVERIFY(m == was);
+            }
+            QVERIFY(!h.membershipOf(other));            // nur die eine
+        };
+        check(rig.store.hierarchy());
+        QCOMPARE(self->title(), QStringLiteral("anders"));
+        QVERIFY(rig.windows.windowById(self->windowId())->name().isEmpty());
+        QVERIFY(!rig.store.expectsStartBrief(uid));
+        // Übersteht den Neustart.
+        QVERIFY(rig.store.saveNow());
+        HierarchyStore again(rig.dir.filePath(QStringLiteral("h.json")), rig.dir.filePath(QStringLiteral("a2.jsonl")));
+        again.load();
+        QVERIFY(again.hierarchy().project(pid));
+        check(again.hierarchy());
+    }
+
+    /// Endet sie oder bekommt sie einen Platz, während der Dialog offen steht, gilt der gezeigte Plan nicht mehr.
+    void theOriginChangedSinceShown()
+    {
+        for (const bool ends : {true, false}) {
+            Rig rig;
+            rig.setup.setSessions(&rig.sessions);
+            const QString uid = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-0000000000a1"), "/w/alpha", {});
+            const QString print = rig.setup.planRoleSet("/w/alpha", uid).value("fingerprint").toString();
+            if (ends) {
+                rig.sessions.closeSession(0);
+            } else {
+                hierarchy::Project p2;
+                p2.id = QStringLiteral("P2");
+                p2.name = QStringLiteral("Zweites");
+                QVERIFY(rig.store.upsertProject(p2));
+                QVERIFY(rig.store.setMembership({uid, {NodeKind::Project, "P2"}, Role::None, {}}));
+            }
+            const int before = rig.sessions.count();
+            const QVariantMap res = rig.setup.executeRoleSet("/w/alpha", print, {}, {}, {}, uid);
+            QVERIFY(!res.value("ok").toBool());
+            QVERIFY2(res.value("error").toString().startsWith(QStringLiteral("Seit der Anzeige hat sich etwas geändert.")), qPrintable(res.value("error").toString()));
+            QCOMPARE(rig.sessions.count(), before);
+            QVERIFY(!rig.setup.planRoleSet("/w/alpha", uid).value("origin").toMap().value("joins").toBool());
+        }
+    }
+
+    /// Scheitert der Satz, gehört sie wieder nirgends hin und läuft weiter, auch wenn sich eine andere Sitzung
+    /// nicht schließen lässt. Ein neues Projekt bleibt nur, wenn noch jemand darin steht.
+    void theOriginIsReleasedAgain_data()
+    {
+        QTest::addColumn<QString>("when");
+        QTest::addColumn<bool>("stubborn");
+        for (const char *w : {"anlegen", "speichern", "platzieren"})
+            for (const bool s : {false, true}) QTest::addRow("%s%s", w, s ? ", eine bleibt" : "") << QString::fromLatin1(w) << s;
+        QTest::addRow("platzieren, inzwischen mit Rolle") << "rolle" << false;
+    }
+    void theOriginIsReleasedAgain()
+    {
+        QFETCH(QString, when);
+        QFETCH(bool, stubborn);
+        Rig rig;
+        rig.setup.m_placementTimeoutMs = 50;
+        rig.setup.setSessions(&rig.sessions);
+        const QString uid = rig.addSession(QStringLiteral("a0000000-0000-4000-8000-0000000000a1"), "/w/alpha", {});
+        const int self = static_cast<Session *>(rig.sessions.sessionAt(0))->id();
+        QStringList closed;
+        QString stays;
+        rig.setup.m_closeForTest = [&](int row) {
+            const QString u = static_cast<Session *>(rig.sessions.sessionAt(row))->uid();
+            closed << u;
+            if (stubborn && stays.isEmpty()) stays = u;
+            if (u != stays) rig.sessions.closeSession(row);
+        };
+        if (when == QLatin1String("anlegen")) rig.failCreateAt = 3;
+        if (when == QLatin1String("speichern"))
+            rig.store.setWriterForTest([](const QString &, const QByteArray &, QString *why) {
+                if (why) *why = QStringLiteral("Platte voll");
+                return false;
+            });
+        QSignalSpy placed(&rig.setup, &RoleSetup::roleSetPlaced);
+        const QString print = rig.setup.planRoleSet("/w/alpha", uid).value("fingerprint").toString();
+        const QVariantMap res = rig.setup.executeRoleSet("/w/alpha", print, "Alpha", "AL", {}, uid);
+        if (when == QLatin1String("platzieren") || when == QLatin1String("rolle")) {
+            QVERIFY2(res.value("ok").toBool(), qPrintable(res.value("error").toString()));
+            QVERIFY(rig.store.hierarchy().membershipOf(uid));      // Positivkontrolle: Sie war dabei
+            if (when == QLatin1String("rolle"))
+                QVERIFY(rig.store.setMembership({uid, {NodeKind::Project, res.value("projectId").toString()}, Role::Worker, {}}));
+            QTRY_COMPARE(placed.count(), 1);
+            QVERIFY(!placed.first().first().toMap().value("ok").toBool());
+        } else {
+            QVERIFY(!res.value("ok").toBool());
+        }
+        const auto &h = rig.store.hierarchy();
+        QVERIFY(!closed.isEmpty() && !closed.contains(uid));
+        QVERIFY(rig.sessions.sessionById(self));
+        QCOMPARE(rig.sessions.count(), stubborn ? 2 : 1);
+        if (when == QLatin1String("rolle")) {           // das tat der Mensch
+            QCOMPARE(h.membershipOf(uid)->role, Role::Worker);
+            QCOMPARE(h.projects().size(), 1);
+            return;
+        }
+        QVERIFY(!h.membershipOf(uid));
+        QCOMPARE(h.projects().size(), stubborn ? 1 : 0);
+        if (stubborn) QVERIFY(h.membershipOf(stays));
+    }
+
     /// QTMUX-170: Der Meta-Coordinator einer Familie mit einem Handgriff; zurückgenommen wird wie
     /// beim Projekt, die Familie bleibt.
     void familySet()
