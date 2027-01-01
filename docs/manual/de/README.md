@@ -34,7 +34,8 @@ in einem [eigenen Kapitel](roles.md).
 
 ## Für welche Version gilt das?
 
-Das Handbuch beschreibt Version 1.14.2. Neu seit 1.14.0 sind die **gespeicherten Sichten** („Sicht speichern …“, „Sichten …“) und die
+Das Handbuch beschreibt Version 1.14.3. Neu seit 1.14.3 sind die **Links auf Sitzungsnummern** wie „#19“ und der Weg zurück zur
+zuletzt gezeigten Sitzung. Neu seit 1.14.0 sind die **gespeicherten Sichten** („Sicht speichern …“, „Sichten …“) und die
 Rückfrage vor dem Schließen. In Versionen vor 1.13.0 fehlen auch **Rollen und Hierarchie** und mit ihnen die Menüpunkte
 „Übersicht“, „Projekt anlegen …“, „Familie anlegen …“, „Rollensatz anlegen …“ und „Rolle und Zugehörigkeit …“, die
 Einstellungsseiten „Rollensatz“ und „Rechte der Rollen“ und der Hinweis „Projekt erkannt“.
