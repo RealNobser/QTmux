@@ -28,6 +28,8 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTimer>
 
@@ -358,6 +360,57 @@ private slots:
 
     // Ein FREMDER Schlüssel darf ein korrekt signiertes Manifest nicht annehmen —
     // sonst prüfte der Test oben nur, dass irgendeine Prüfung stattfindet.
+    // Ein Server, der die Verbindung annimmt und dann schweigt: Jede Anfrage einer
+    // Prüfung endet an ihrer Frist, die Signatur wie das Manifest (QTMUX-262).
+    void aSilentServerEndsTheCheck_data() {
+        QTest::addColumn<bool>("answersSignature");
+        QTest::addColumn<QString>("step");
+        QTest::newRow("schweigt sofort") << false << QStringLiteral("signature");
+        QTest::newRow("schweigt beim Manifest") << true << QStringLiteral("manifest");
+    }
+    void aSilentServerEndsTheCheck() {
+        QFETCH(bool, answersSignature);
+        QFETCH(QString, step);
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+        QList<QByteArray> asked;
+        QObject::connect(&server, &QTcpServer::newConnection, &server, [&] {
+            while (QTcpSocket *s = server.nextPendingConnection()) {
+                QObject::connect(s, &QTcpSocket::readyRead, s, [s, &asked, answersSignature] {
+                    const QByteArray head = s->readAll();
+                    if (!head.contains("\r\n\r\n")) return;
+                    asked << head.split(' ').value(1);
+                    if (answersSignature && asked.last().endsWith(".sig"))
+                        s->write("HTTP/1.1 200 OK\r\nContent-Length: 64\r\n\r\n"
+                                 + QByteArray(64, 'x'));
+                });
+            }
+        });
+        UpdateChecker checker(QUrl(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort())),
+                              QStringLiteral("qtmux"), m_key.pub);
+        ProxyConfig direct;
+        direct.mode = ProxyConfig::Mode::None;
+        checker.setProxyConfig(direct);
+        QCOMPARE(checker.checkStallTimeout(), 30000);   // die Frist im Betrieb
+        checker.setCheckStallTimeoutForTests(400);
+
+        bool done = false;
+        bool found = false;
+        QString error;
+        checker.checkForUpdate([&](std::optional<UpdateManifest> m, QString e) {
+            found = m.has_value();
+            error = e;
+            done = true;
+        });
+        spinUntil(done, 20000);
+        QCOMPARE(asked.size(), answersSignature ? 2 : 1);   // Anker: die Anfragen kamen an
+        QVERIFY2(done, "die Prüfung endete nicht");
+        QVERIFY(!found);
+        QCOMPARE(error, step + QStringLiteral(": no data from the update server for 0.4 s"));
+        QCOMPARE(checker.lastErrorKind(), UpdateChecker::ErrorKind::Network);
+        QVERIFY(!checker.busy());
+    }
+
     void foreignKeyRejectsAValidManifest() {
         QByteArray otherSeed(32, '\x7f');
         QByteArray otherSecret(64, '\0'), otherPub(32, '\0');

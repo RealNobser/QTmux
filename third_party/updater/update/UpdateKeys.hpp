@@ -3,19 +3,19 @@
 // appupdate — the production update-signing public key (Ed25519, 32 raw
 // bytes), owner-generated 2026-08-02.
 //
-// Counterpart of the private key at ~/.keys/updates_ed25519_private.pem,
-// which tools/updates/publish.py signs manifests with. The private key
+// Counterpart of the private key that tools/updates/publish.py signs
+// manifests with (where it lives: tools/updates/README.md). The private key
 // never enters any repository (and mind the documented trap: rsync/scp do
 // not respect .gitignore — keep it out of trees that get tarballed to
 // build hosts).
 //
-// THESE BYTES ARE SHARED VERBATIM with the firmware side: AstroCore's
-// libs/AstroCAN/ota/ota_public_key.h, DeskStarter's vendored copy and
-// EnzoEnigmaNG's boot_pubkey.hpp must carry the identical 32 bytes — one
+// THESE BYTES ARE SHARED VERBATIM with the firmware side: every firmware
+// that verifies our images must carry the identical 32 bytes (the list of
+// copies: tools/updates/README.md, section "Signing key") — one
 // signing key for every product. Regenerate one, regenerate all.
 //
 // To re-derive from the private key:
-//   openssl pkey -in ~/.keys/updates_ed25519_private.pem \
+//   openssl pkey -in <private key>.pem \
 //       -pubout -outform DER | tail -c 32 | xxd -i
 //
 // Tests do NOT use this key — UpdateChecker takes an explicit key via its

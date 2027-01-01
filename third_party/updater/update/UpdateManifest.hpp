@@ -1,8 +1,8 @@
 #pragma once
 
 // appupdate::UpdateManifest — parsed view of one product's manifest.json
-// (schema 1, shared across RAFTNG / MacPCAN / QTmux / DeskStarter /
-// EnzoEnigmaNG / AstroCAN modules):
+// (schema 1, shared across MacPCAN, QTmux, the other desktop consumers
+// and the firmware products):
 //
 //   { schema, product, channel, version[, serial], published, notes{de,en},
 //     artifacts{ <key>: {url,size,sha256,kind[,minOsVersion][,minHw][,sig]} } }
@@ -16,8 +16,8 @@
 //
 // The signature contract lives one layer up: UpdateChecker verifies the
 // Ed25519 detached signature over the EXACT manifest bytes BEFORE this
-// parser ever sees them. Partial artifact maps are legal (RAFTNG starts
-// with win-x86_64 only) — a missing key for the running platform is "no
+// parser ever sees them. Partial artifact maps are legal (a product may
+// start with win-x86_64 only) — a missing key for the running platform is "no
 // package for this OS", not a parse error.
 
 #include <QMap>
@@ -32,7 +32,7 @@ struct UpdateArtifact {
     QString url;
     qint64 size = 0;
     QString sha256;        // lowercase hex
-    QString kind;          // "msi" | "dmg" | "appimage" | "bin" | "enzoimg"
+    QString kind;          // "msi" | "dmg" | "appimage" | "bin" | ... (see publish.py)
     QString minOsVersion;  // optional
     QString minHw;         // optional (ESP32 products)
     QString sig;           // optional detached artifact signature (hex)

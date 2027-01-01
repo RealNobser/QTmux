@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Regression gate for the "white taskbar icon after every update" failure
-    (measured 2026-10-10 on RTZBLD01 with QTmux 1.9.6 -> 1.9.7).
+    (measured 2026-10-10 on the Windows build machine with QTmux 1.9.6 -> 1.9.7).
 
     A <Shortcut Icon="x.ico"> fills the Shortcut table's Icon_ column. Windows
     Installer then writes the shortcut with
@@ -67,7 +67,7 @@ $installer = $null; $db = $null; $view = $null
 try {
     $installer = New-Object -ComObject WindowsInstaller.Installer
     # [string] matters: a PSObject-wrapped path is rejected by COM late
-    # binding with DISP_E_TYPEMISMATCH (measured in RAFTNG build-msi.ps1).
+    # binding with DISP_E_TYPEMISMATCH (measured in a consumer's build-msi.ps1).
     $db   = $installer.GetType().InvokeMember("OpenDatabase", "InvokeMethod", $null, $installer, @([string]$msiPath, 0))
     $view = $db.GetType().InvokeMember("OpenView", "InvokeMethod", $null, $db, @("SELECT Shortcut, Target, Icon_ FROM Shortcut"))
     $view.GetType().InvokeMember("Execute", "InvokeMethod", $null, $view, $null) | Out-Null

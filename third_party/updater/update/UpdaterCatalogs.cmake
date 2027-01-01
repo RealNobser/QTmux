@@ -6,7 +6,7 @@
 # so the hub and QTmux embed the catalogues the SAME way:
 #
 #   hub     src/CMakeLists → appupdate_add_catalogs(MacPCANUpdater)
-#           (a consumer via add_subdirectory — RAFTNG, EmbyStudio with
+#           (a consumer via add_subdirectory — with or without
 #           MACPCAN_NO_CAN — gets the resource through the static lib, no
 #           step of its own; measured 2026-11-19)
 #   QTmux   include(third_party/updater/update/UpdaterCatalogs.cmake)

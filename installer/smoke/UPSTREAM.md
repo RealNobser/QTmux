@@ -24,8 +24,13 @@ seinem MacPCAN-Submodul auf).
 | | |
 |---|---|
 | Repository | `MacPCAN` (Hub-Repo; Pfad des Checkouts: siehe lokale Notizen) |
-| Commit | `e53ec8462894a26a833fc795d99afd69d86196ce` |
-| Datum | 2026-10-10 |
+| Commit | `aef67ede01b0534069876fa5158638b1e8f894d8` (MacPCAN 0.8.3, Tag `v0.8.3`) |
+| Datum | 2027-01-01 |
+
+Abgleich 2027-01-01 (QTMUX-262): `git log e53ec84..aef67ed` über die fünf Dateien nennt nur `e8a1bdd`.
+Geändert sind nur Kommentare in `msiexec-path-smoke.ps1`, `msi-shortcut-icon-check.ps1` und
+`smoke/msi-path-smoke.wxs` (neutrale Wörter statt Rechner- und Produktnamen); das MSI der Probe
+ist unverändert. Wächter „byte-identisch“ (5 Dateien).
 
 Abgleich 2026-10-10 (QTMUX-143): `git log 8242342..e53ec84 -- platform/windows/`
 nennt genau `e53ec84` (MAC-74) — er bringt `msi-shortcut-icon-check.ps1` neu

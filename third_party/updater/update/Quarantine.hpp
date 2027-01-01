@@ -2,7 +2,7 @@
 
 // appupdate::quarantineState — does a file carry macOS' download mark?
 //
-// CANONICAL: RAFTNG consumes this via submodule, QTmux vendors src/update/
+// CANONICAL: some consumers use this via submodule, QTmux vendors src/update/
 // byte-identically. It is built once, here, and depends on nothing outside
 // this directory.
 //

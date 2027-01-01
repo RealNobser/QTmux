@@ -139,8 +139,8 @@ constexpr Entry kTable[] = {
     QT_TRANSLATE_NOOP3("UpdateTexts", "Cancel", "s15.cancel"),
     // Einstellungen › Updates
     QT_TRANSLATE_NOOP3("UpdateTexts", "Updates", "set.section"),
-    QT_TRANSLATE_NOOP3("UpdateTexts", "Check for updates automatically at startup", "set.auto"),
-    QT_TRANSLATE_NOOP3("UpdateTexts", "The check runs quietly. If {product} finds an update, a notice appears in the main window; no window opens.", "set.auto.desc"),
+    QT_TRANSLATE_NOOP3("UpdateTexts", "Check for updates automatically", "set.auto"),
+    QT_TRANSLATE_NOOP3("UpdateTexts", "At startup and every six hours after that. The check runs quietly. If {product} finds an update, a notice appears in the main window; no window opens.", "set.auto.desc"),
     QT_TRANSLATE_NOOP3("UpdateTexts", "Installed version", "set.version"),
     QT_TRANSLATE_NOOP3("UpdateTexts", "Check now", "set.check"),
     QT_TRANSLATE_NOOP3("UpdateTexts", "Skipped version", "set.skipped"),

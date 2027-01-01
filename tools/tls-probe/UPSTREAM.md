@@ -10,8 +10,11 @@ ist QTmux-eigen und gehört nicht zum Kontrakt.
 | | |
 |---|---|
 | Repository | `MacPCAN` (privat; abgeglichen gegen einen Checkout neben QTmux bzw. `MACPCAN_DIR`) |
-| Commit | `e8605ade5ab846268a2ff1fc67ae300cd7e5374f` (MacPCAN 0.8.2, Tag `v0.8.2`) |
-| Datum | 2026-12-12 |
+| Commit | `aef67ede01b0534069876fa5158638b1e8f894d8` (MacPCAN 0.8.3, Tag `v0.8.3`) |
+| Datum | 2027-01-01 |
+
+Abgleich 2027-01-01 (QTMUX-262): `git log e8605ad..aef67ed -- tools/tls-probe/` ist leer, Wächter
+„byte-identisch“ (3 Dateien). Nur der Pin wandert.
 
 Übernommen 2026-12-12 (QTMUX-163) gegen einen `git archive` von `e8605ad`: vorher Exit 1
 (dreimal „TLS FEHLT VENDIERT“), nach `--update` Exit 0 mit 3 verglichenen Dateien;

@@ -1,7 +1,7 @@
 #pragma once
 
 // appupdate::UpdateChecker — thin QNetworkAccessManager wrapper (modelled on
-// RAFTNG's raftng::ai::AiClient): one in-flight request at a time, abort()
+// a consumer app's AI client): one in-flight request at a time, abort()
 // cancels it, all callbacks run on the owner's thread via QNetworkReply
 // signals.
 //
@@ -37,12 +37,12 @@
 //   here (desktop)   manifest.json.sig is fetched and the Ed25519 signature
 //                    over the exact manifest bytes is verified BEFORE any
 //                    field is parsed. The signature is the anchor.
-//   AstroCore (ESP32, astrocan-* channels)
+//   the ESP32 firmware (its own product channels)
 //                    does not fetch manifest.json.sig at all. It trusts TLS
 //                    for the manifest, and authenticity comes one layer
 //                    down, from the Ed25519 signature in the 96-byte trailer
 //                    of the firmware image that the bootloader checks before
-//                    committing. See AstroCAN's ota/UpdateManifest.h.
+//                    committing. See the manifest reader in the firmware.
 //
 // The practical consequence sits in tools/updates/publish.py: it publishes
 // the .sig for every product because the desktop channels need it, and it
@@ -62,6 +62,7 @@
 #include <QUrl>
 
 #include <functional>
+#include <memory>
 #include <optional>
 
 class QFile;
@@ -76,6 +77,13 @@ namespace appupdate {
 // clock restarts with every chunk that arrives, so a slow but steady download
 // is never cut, and it rests while the proxy asks for credentials.
 inline constexpr int kDownloadStallTimeoutMs = 60'000;
+
+// The same for each request of a check (signature, then manifest). Shorter:
+// these are a few hundred bytes, and an app that checks several products one
+// after the other waits once per product. It also stays below the flow's limit
+// for a whole check (kCheckDeadlineMs), so a silent server always ends here,
+// and that limit is left for an answer that trickles.
+inline constexpr int kCheckStallTimeoutMs = 30'000;
 
 class UpdateChecker : public QObject {
     Q_OBJECT
@@ -118,6 +126,9 @@ public:
     // Applies to downloads started afterwards. 0 or less switches it off.
     void setDownloadStallTimeoutForTests(int ms) { m_downloadStallTimeoutMs = ms; }
     [[nodiscard]] int downloadStallTimeout() const { return m_downloadStallTimeoutMs; }
+    // The same for the requests of a check (default kCheckStallTimeoutMs).
+    void setCheckStallTimeoutForTests(int ms) { m_checkStallTimeoutMs = ms; }
+    [[nodiscard]] int checkStallTimeout() const { return m_checkStallTimeoutMs; }
     // Bytes of the last download that reached the file, counted here (not
     // taken from the throttled progress signal) - also when it failed. For
     // "the connection dropped at X of Y".
@@ -127,7 +138,7 @@ public:
     // Applies to BOTH network paths — manifest fetch and artifact download.
     // Set per instance, never through QNetworkProxyFactory's process-wide
     // switch: this library lives inside three applications, and a global
-    // side effect from a vendored lib would hit RAFTNG's AiClient and
+    // side effect from a vendored lib would hit a host app's own HTTP client and
     // QTmux's own network paths too.
     void setProxyConfig(const ProxyConfig& cfg);
     [[nodiscard]] ProxyConfig proxyConfig() const { return m_proxy; }
@@ -152,7 +163,7 @@ public:
     void setProxyCredentialProvider(ProxyCredentialProvider provider);
 
     // Why the last operation failed. Additive: the existing QString error
-    // in both callbacks is unchanged, so RAFTNG and QTmux keep compiling
+    // in both callbacks is unchanged, so existing consumers keep compiling
     // and can adopt this at their own pace.
     enum class ErrorKind : std::uint8_t {
         None = 0,
@@ -194,6 +205,11 @@ signals:
 
 private:
     QNetworkReply* get(const QUrl& url);
+    // get() with the stall deadline of a check. The flag says whether it was
+    // the deadline that ended the reply.
+    QNetworkReply* getForCheck(const QUrl& url, std::shared_ptr<bool>* stalled);
+    // Error text and kind for a check's request that failed.
+    QString checkFailure(QNetworkReply* reply, const QString& what, bool stalled);
     // Clears the in-flight marker and schedules the reply for deletion. Call
     // this BEFORE invoking a user callback — see the definition for why.
     void finishActive(QNetworkReply* reply);
@@ -216,6 +232,7 @@ private:
     SerialStore m_serialStore;
     bool m_warnedNoSerialStore = false;
     int m_downloadStallTimeoutMs = kDownloadStallTimeoutMs;
+    int m_checkStallTimeoutMs = kCheckStallTimeoutMs;
     qint64 m_lastDownloadReceived = 0;
 
     ProxyConfig m_proxy;

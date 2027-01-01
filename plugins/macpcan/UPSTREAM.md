@@ -10,9 +10,12 @@ Kanonische Quelle ist MacPCAN; dasselbe Einbahnstraßen-Muster wie bei
 | | |
 |---|---|
 | Repository | `MacPCAN` (Hub-Repo; Pfad des Checkouts: siehe lokale Notizen) |
-| Commit | `6a46ffffcc21dc9080da1b660382f0dccca83da0` |
-| Datum | 2026-12-17 |
-| Betreff | `HISTORY und BACKLOG: PCAN-Adapter bei Warning nicht mehr taub (MAC-140)` |
+| Commit | `aef67ede01b0534069876fa5158638b1e8f894d8` (MacPCAN 0.8.3, Tag `v0.8.3`) |
+| Datum | 2027-01-01 |
+
+Nachzug 2027-01-01 (QTMUX-262): `git log 6a46fff..aef67ed` über die neun Dateien nennt nur
+`e8a1bdd`. Geändert ist je ein Kommentar in `core/CanFrame.hpp` und `drivers/PcanReadStatus.hpp`
+(neutrale Wörter statt Produktnamen), kein Verhalten. Wächter „byte-identisch“ (9 Dateien).
 
 Nachzug 2026-12-18 (MAC-140, **PCAN-Adapter bei Buszustand „Warning“ nicht
 mehr taub**): PCBUSB 0.13 liefert in „Warning“ jeden empfangenen Frame mit

@@ -72,8 +72,8 @@ enum class SerialVerdict : std::uint8_t {
     return serial && *serial > lastSerial ? *serial : lastSerial;
 }
 
-// The one settings key every app writes its lastSerial under, so RAFTNG,
-// QTmux, EmbyStudio and MacPCAN cannot drift apart. The hub never touches
+// The one settings key every app writes its lastSerial under, so MacPCAN,
+// QTmux and the other consumers cannot drift apart. The hub never touches
 // QSettings itself; this is only the spelling. Value: the number (uint32).
 [[nodiscard]] inline QString lastSerialSettingsKey(const QString& productSlug)
 {

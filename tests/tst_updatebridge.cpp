@@ -12,8 +12,10 @@
 //   • Ein für die Sitzung behaltenes Proxy-Passwort landet nie in der
 //     Einstellungsdatei (Mutationsprobe K2: schreibt die Brücke es hinein, fällt
 //     der Fall).
+//   • Ein Update-Server, der die Verbindung annimmt und schweigt, hält weder die Suche
+//     von Hand noch die stille beim Start offen (QTMUX-262).
 // Kein Fall geht ins Netz: Jeder Start läuft mit --no-update-check; der Proxy-Fall
-// spricht nur mit einem Schein-Proxy auf 127.0.0.1.
+// und der stumme Server sprechen nur mit 127.0.0.1.
 
 #include <QCoreApplication>
 #include <QFile>
@@ -320,13 +322,13 @@ private slots:
         // tragen, ohne Neustart.
         qtmux::UpdateBridge bridge(wiring());
         bridge.start(noNetwork());
-        const QString en = QStringLiteral("Check for updates automatically at startup");
+        const QString en = QStringLiteral("Check for updates automatically");
         QCOMPARE(bridge.text(QStringLiteral("set.auto")), en);
         QSignalSpy view(&bridge.flow(), &Flow::viewChanged);
         QSignalSpy texts(&bridge, &qtmux::UpdateBridge::textsChanged);
         bridge.setLanguage(QStringLiteral("de"));
         QCOMPARE(bridge.text(QStringLiteral("set.auto")),
-                 QStringLiteral("Beim Start automatisch nach Updates suchen"));
+                 QStringLiteral("Automatisch nach Updates suchen"));
         QCOMPARE(bridge.flow().texts().language(), QStringLiteral("de"));
         QVERIFY(view.count() >= 1);
         QCOMPARE(texts.count(), 1);
@@ -379,6 +381,57 @@ private slots:
                  "Proxy-Passwort in der Einstellungsdatei");
         // Gegenprobe: Es ist die Datei, in der die Seite „Updates“ schreibt.
         QVERIFY2(bytes.contains("127.0.0.1"), qPrintable(f.fileName()));
+    }
+
+    void aSilentServerEndsTheCheck_data()
+    {
+        QTest::addColumn<bool>("byHand");
+        QTest::newRow("von Hand") << true;
+        QTest::newRow("still beim Start") << false;
+    }
+    void aSilentServerEndsTheCheck()
+    {
+        // Mit den Fristen des Betriebs, darum dauert jede Zeile eine halbe Minute: Der
+        // Ablauf bietet keinen Weg, die Frist je Anfrage zu kürzen. Der Text
+        // unterscheidet sie von der Grenze für die ganze Suche (60 s), die danach käme.
+        QFETCH(bool, byHand);
+        QTcpServer silent;
+        QVERIFY(silent.listen(QHostAddress::LocalHost, 0));
+        int requests = 0;
+        connect(&silent, &QTcpServer::newConnection, &silent, [&] {
+            while (QTcpSocket *s = silent.nextPendingConnection())
+                connect(s, &QTcpSocket::readyRead, s, [s, &requests] {
+                    if (s->readAll().contains("\r\n\r\n")) ++requests;
+                });
+        });
+        const QString why = QStringLiteral("signature: no data from the update server for 30 s");
+
+        qtmux::UpdateBridge bridge(wiring());
+        bridge.setProxyMode(1);   // direkt, unabhängig vom Proxy des Rechners
+        bridge.flow().setBaseUrlForTests(
+            QUrl(QStringLiteral("http://127.0.0.1:%1").arg(silent.serverPort())));
+        bridge.flow().setSilentCheckTimingForTests(0, 3600 * 1000);
+        QSignalSpy dialog(&bridge.flow(), &Flow::dialogRequested);
+        if (byHand) {
+            bridge.start(noNetwork());
+            QVERIFY(bridge.checkNow());
+        } else {
+            QTest::ignoreMessage(QtInfoMsg, qPrintable(QStringLiteral("silent check: ") + why));
+            bridge.start({QStringLiteral("qtmux")});
+        }
+        QTRY_COMPARE_WITH_TIMEOUT(requests, 1, 20000);   // Anker: die Anfrage kam an
+        QVERIFY(bridge.flow().busy());
+        QTRY_VERIFY_WITH_TIMEOUT(!bridge.flow().busy(), 90000);
+        QCOMPARE(requests, 1);
+        if (byHand) {
+            QCOMPARE(bridge.flow().state(), Flow::State::CheckFailed);
+            QCOMPARE(bridge.flow().errorDetail(), why);
+        } else {
+            // Still heißt still: kein Fehlerzustand, kein Hinweis, kein Dialog.
+            QCOMPARE(bridge.flow().state(), Flow::State::Idle);
+            QCOMPARE(bridge.flow().hint().kind, Flow::HintKind::None);
+            QCOMPARE(dialog.count(), 0);
+        }
     }
 
     void versionAndBuildIdComeFromTheBuild()

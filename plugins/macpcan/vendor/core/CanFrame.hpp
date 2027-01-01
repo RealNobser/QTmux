@@ -12,7 +12,7 @@ namespace mac_pcan::core {
 // (IdAggregator.hpp) has to answer the same question and a second hand-rolled
 // copy of that length table is exactly how the two would drift apart. Every
 // consumer that needs a LENGTH must go through here — raw `dlc` as a byte count
-// is wrong for any FD frame above 8 bytes (RAF-137).
+// is wrong for any FD frame above 8 bytes.
 inline std::uint8_t decodePayloadBytes(std::uint8_t dlc, bool fd) noexcept {
     if (!fd || dlc <= 8) {
         return dlc;

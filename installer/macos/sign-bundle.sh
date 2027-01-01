@@ -23,7 +23,7 @@
 #      Hilfsprogramme) und jedes eingebettete Bundle (.framework, .appex,
 #      .app, .plugin, .bundle, .xpc), tiefste Pfade zuerst; zuletzt das
 #      äußere Bundle. --deep wäre kein Ersatz: es signiert verschachtelte
-#      Bundles OHNE ihre Entitlements (EmbyStudio-Erweiterung verlöre die
+#      Bundles OHNE ihre Entitlements (eine App-Erweiterung verlöre ihre
 #      Sandbox) und verdeckt, was eigentlich signiert wurde.
 #   3. Prüfen: codesign --verify --deep --strict, und die Requirement muss zur
 #      Betriebsart passen (Identität → certificate-Klausel, ad-hoc → cdhash).
@@ -44,12 +44,12 @@
 # Aufruf:
 #   sign-bundle.sh [--entitlements <pfad-im-bundle>=<plist>]... \
 #                  [--app-entitlements <plist>] [--no-swap-tool] <Bundle.app>
-#   z. B. --entitlements Contents/PlugIns/EmbyThumbnail.appex=quicklook/x.entitlements
+#   z. B. --entitlements Contents/PlugIns/Thumbnail.appex=quicklook/x.entitlements
 #
 # Das Tauschprogramm der Selbst-Installation (Contents/Helpers/update-swap)
 # ist PFLICHT (seit 0.8.1, MAC-134): Fehlt es, bricht das Skript ab, statt nur
 # zu warnen — ein Release ohne es sähe grün aus und könnte sich nie selbst
-# ersetzen. Ein Bundle ohne Selbst-Installation (z. B. RAFTNGs PCM-Werkzeuge)
+# ersetzen. Ein Bundle ohne Selbst-Installation (z. B. ein kleines Zusatzwerkzeug)
 # sagt das ausdrücklich mit --no-swap-tool; liegt dann doch eines bei, ist das
 # ebenfalls ein Fehler (der Aufruf widerspricht dem Bundle).
 #

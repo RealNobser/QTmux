@@ -124,7 +124,7 @@ public:
     // catalogue (keys s5.qtmux.n, s5.qtmux.1, s5.work, s5.bus).
     struct QuitImpact {
         int runningSessions = -1;       // QTmux; -1 = not applicable
-        bool unsavedWorkPossible = false;  // RAFTNG, EmbyStudio
+        bool unsavedWorkPossible = false;  // apps with documents to save
         bool busConnected = false;         // MacPCAN
     };
 

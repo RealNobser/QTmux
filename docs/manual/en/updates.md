@@ -48,7 +48,7 @@ restart; see [Restoring](restore.md).
 
 ## Turning off the automatic check
 
-**Settings › Updates › Check for updates automatically at startup.** There you also see the installed version
+**Settings › Updates › Check for updates automatically.** There you also see the installed version
 and can allow a skipped one again.
 
 ![Settings for updates](../images/updates/settings-en.png)

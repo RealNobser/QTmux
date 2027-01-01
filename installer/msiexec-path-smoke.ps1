@@ -30,7 +30,7 @@
     into TARGETDIR. It needs no elevation, changes nothing on the system
     and installs nothing.
 
-    WHERE THIS RUNS: on the RTZBLD01 build path -- build-msi.ps1 (against
+    WHERE THIS RUNS: on the Windows build machine -- build-msi.ps1 (against
     the freshly built MSI) and tools\build-windows.cmd (against the
     fixture). NOT in the GitHub Actions job: under the runner's service
     context msiexec cannot reach the Windows Installer service and

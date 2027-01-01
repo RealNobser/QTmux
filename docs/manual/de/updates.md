@@ -49,7 +49,7 @@ jedem Neustart zurück; siehe [Wiederherstellung](restore.md).
 
 ## Automatische Suche abschalten
 
-**Einstellungen › Updates › Beim Start automatisch nach Updates suchen.** Dort sehen Sie auch die
+**Einstellungen › Updates › Automatisch nach Updates suchen.** Dort sehen Sie auch die
 installierte Version und können eine übersprungene wieder zulassen.
 
 ![Einstellungen für Updates](../images/updates/settings-de.png)

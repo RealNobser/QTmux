@@ -611,15 +611,15 @@
     </message>
     <message>
         <location filename="../UpdateTexts.cpp" line="142"/>
-        <source>Check for updates automatically at startup</source>
+        <source>Check for updates automatically</source>
         <comment>set.auto</comment>
-        <translation>Sök automatiskt efter uppdateringar vid start</translation>
+        <translation>Sök automatiskt efter uppdateringar</translation>
     </message>
     <message>
         <location filename="../UpdateTexts.cpp" line="143"/>
-        <source>The check runs quietly. If {product} finds an update, a notice appears in the main window; no window opens.</source>
+        <source>At startup and every six hours after that. The check runs quietly. If {product} finds an update, a notice appears in the main window; no window opens.</source>
         <comment>set.auto.desc</comment>
-        <translation>Sökningen sker i bakgrunden. Om {product} hittar en uppdatering visas ett meddelande i huvudfönstret; inget fönster öppnas.</translation>
+        <translation>Vid start och därefter var sjätte timme. Sökningen sker i bakgrunden. Om {product} hittar en uppdatering visas ett meddelande i huvudfönstret; inget fönster öppnas.</translation>
     </message>
     <message>
         <location filename="../UpdateTexts.cpp" line="144"/>

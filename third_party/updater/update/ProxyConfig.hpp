@@ -2,7 +2,7 @@
 
 // appupdate::ProxyConfig — the proxy contract of MacPCANUpdater (MAC-36).
 //
-// CANONICAL: RAFTNG consumes this via submodule, QTmux vendors it
+// CANONICAL: some consumers use this via submodule, QTmux vendors it
 // byte-identically. It is built once, here.
 //
 // The library stays GUI-free and QSettings-free: it owns the CONFIG type

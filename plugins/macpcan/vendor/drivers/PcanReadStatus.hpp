@@ -5,7 +5,7 @@
 // Contract: bus-state bits on the return value are NOT a read failure.
 //
 // - Measured 2026-12-17 (PCBUSB 0.13, api 4.9.0.1, PCAN-USB and PCAN-USB FD,
-//   125 kbit/s, Enzo test bench): while the controller stood in "warning",
+//   125 kbit/s, on a test bench): while the controller stood in "warning",
 //   PCBUSB returned every received data frame with 0x8 (BUSHEAVY), once with
 //   0x4 (BUSLIGHT) on the way back to OK, always with a fully written
 //   message and timestamp buffer. An empty queue came back as exactly 0x20,

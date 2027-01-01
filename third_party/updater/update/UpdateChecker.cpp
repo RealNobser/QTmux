@@ -168,7 +168,7 @@ private:
 };
 
 // Remnants of an earlier download of the SAME name in the SAME folder
-// (2026-10-16, EmbyStudio EMB-283): an app that dies between creating its
+// (2026-10-16, found in a consumer app): an app that dies between creating its
 // <name>.XXXXXX.part and renaming it (SIGKILL, crash, power) leaves the part
 // behind — an update DMG is 30–40 MB. The next download of that name clears
 // them, and only what is provably such a remnant:
@@ -311,6 +311,43 @@ QNetworkReply* UpdateChecker::get(const QUrl& url)
     return reply;
 }
 
+// ---- Stall deadline --------------------------------------------------------
+
+namespace {
+// A child of the reply, so it lives exactly as long as the request. Whoever
+// reads the reply restarts it with every chunk; onProxyAuthRequired() pauses it
+// by its name while the app is asked for credentials.
+QTimer* armStallTimer(QNetworkReply* reply, int ms, std::shared_ptr<bool> stalled)
+{
+    if (ms <= 0) return nullptr;
+    auto* timer = new QTimer(reply);
+    timer->setObjectName(QStringLiteral("appupdateStallTimer"));
+    timer->setSingleShot(true);
+    timer->setInterval(ms);
+    QObject::connect(timer, &QTimer::timeout, reply, [reply, stalled = std::move(stalled)] {
+        *stalled = true;
+        reply->abort();
+    });
+    timer->start();
+    return timer;
+}
+
+void stopStallTimer(QNetworkReply* reply)
+{
+    if (QTimer* t = reply->findChild<QTimer*>(QStringLiteral("appupdateStallTimer"))) t->stop();
+}
+}  // namespace
+
+QNetworkReply* UpdateChecker::getForCheck(const QUrl& url, std::shared_ptr<bool>* stalled)
+{
+    *stalled = std::make_shared<bool>(false);
+    QNetworkReply* reply = get(url);
+    if (QTimer* timer = armStallTimer(reply, m_checkStallTimeoutMs, *stalled)) {
+        connect(reply, &QNetworkReply::readyRead, timer, qOverload<>(&QTimer::start));
+    }
+    return reply;
+}
+
 // ---- Proxy (MAC-36) --------------------------------------------------------
 
 
@@ -319,7 +356,7 @@ namespace {
 // Lumping them together produced "signature fetch failed: ... status code
 // 404" for a product that simply had no release yet — a sentence that sends
 // someone hunting for a signature problem that does not exist (found
-// 2026-08-06 on RAFTNG, same checker, same three call sites).
+// 2026-08-06 in a consumer app, same checker, same three call sites).
 struct FailureInfo { UpdateChecker::ErrorKind kind; QString text; };
 
 // "<step>: <NetworkError name>[ (HTTP <status>)]" - the same in every
@@ -457,7 +494,7 @@ void UpdateChecker::onProxyAuthRequired(const QNetworkProxy& proxy,
 
     QString user = m_proxy.user;
     QString password;
-    // The stall deadline of a running download rests while the provider
+    // The stall deadline of the running request rests while the provider
     // runs — an app may ask the user here (with a nested event loop, even).
     // Guarded: in that nested loop the reply may be aborted and deleted, and
     // the timer, its child, with it.
@@ -493,6 +530,21 @@ void UpdateChecker::finishActive(QNetworkReply* reply)
     }
 }
 
+QString UpdateChecker::checkFailure(QNetworkReply* reply, const QString& what, bool stalled)
+{
+    if (stalled) {
+        // Before the transport error: the deadline's abort reads as
+        // OperationCanceled otherwise.
+        m_lastErrorKind = ErrorKind::Network;
+        return QStringLiteral("%1: no data from the update server for %2 s")
+            .arg(what)
+            .arg(m_checkStallTimeoutMs / 1000.0, 0, 'f', m_checkStallTimeoutMs % 1000 ? 1 : 0);
+    }
+    const auto f = classifyFailure(reply, what);
+    m_lastErrorKind = f.kind;
+    return f.text;
+}
+
 void UpdateChecker::setExpectedChannel(const QString& channel)
 {
     m_channel = channel;
@@ -526,14 +578,17 @@ void UpdateChecker::checkForUpdate(CheckCallback callback)
     }
 
     // Step 1: the 64-byte detached signature.
-    QNetworkReply* sigReply = get(productUrl(QStringLiteral("manifest.json.sig")));
+    std::shared_ptr<bool> sigStalled;
+    QNetworkReply* sigReply =
+        getForCheck(productUrl(QStringLiteral("manifest.json.sig")), &sigStalled);
     connect(sigReply, &QNetworkReply::finished, this,
-            [this, sigReply, callback = std::move(callback)]() mutable {
+            [this, sigReply, sigStalled, callback = std::move(callback)]() mutable {
         finishActive(sigReply);
+        stopStallTimer(sigReply);
         if (sigReply->error() != QNetworkReply::NoError) {
-            const auto f = classifyFailure(sigReply, QStringLiteral("signature"));
-            m_lastErrorKind = f.kind;
-            callback(std::nullopt, f.text);
+            const QString why =
+                checkFailure(sigReply, QStringLiteral("signature"), *sigStalled);
+            callback(std::nullopt, why);
             return;
         }
         const QByteArray sig = sigReply->readAll();
@@ -547,14 +602,17 @@ void UpdateChecker::checkForUpdate(CheckCallback callback)
 
         // Step 2: the manifest itself; verify over the exact bytes BEFORE
         // parsing — unsigned JSON never reaches the parser.
-        QNetworkReply* manReply = get(productUrl(QStringLiteral("manifest.json")));
+        std::shared_ptr<bool> manStalled;
+        QNetworkReply* manReply =
+            getForCheck(productUrl(QStringLiteral("manifest.json")), &manStalled);
         connect(manReply, &QNetworkReply::finished, this,
-                [this, manReply, sig, callback = std::move(callback)]() {
+                [this, manReply, manStalled, sig, callback = std::move(callback)]() {
             finishActive(manReply);
+            stopStallTimer(manReply);
             if (manReply->error() != QNetworkReply::NoError) {
-                const auto f = classifyFailure(manReply, QStringLiteral("manifest"));
-                m_lastErrorKind = f.kind;
-                callback(std::nullopt, f.text);
+                const QString why =
+                    checkFailure(manReply, QStringLiteral("manifest"), *manStalled);
+                callback(std::nullopt, why);
                 return;
             }
             const QByteArray bytes = manReply->readAll();
@@ -670,7 +728,7 @@ void UpdateChecker::downloadArtifact(const UpdateArtifact& artifact,
     // mismatch leaves neither a half file nor a damaged old one. Writing
     // into the existing name (WriteOnly|Truncate, the old way) kept that
     // file's inode with a browser's com.apple.quarantine and wrote THROUGH a
-    // symlink lying there (measured, EmbyStudio EMB-280).
+    // symlink lying there (measured in a consumer app).
     sweepStaleParts(destDir, fileName);  // remnants of a hard end, see there
     auto part = std::make_shared<PartFile>(localPath);
     if (!part->isOpen()) {
@@ -696,21 +754,9 @@ void UpdateChecker::downloadArtifact(const UpdateArtifact& artifact,
     budget->limit = artifact.size;
     m_lastDownloadReceived = 0;
     QNetworkReply* reply = get(url);
-    // Stall deadline: a child of the reply, so it lives exactly as long as
-    // this download. Restarted by every chunk (drain), paused around the
-    // proxy credential callback (onProxyAuthRequired).
-    QTimer* stall = nullptr;
-    if (m_downloadStallTimeoutMs > 0) {
-        stall = new QTimer(reply);
-        stall->setObjectName(QStringLiteral("appupdateStallTimer"));
-        stall->setSingleShot(true);
-        stall->setInterval(m_downloadStallTimeoutMs);
-        connect(stall, &QTimer::timeout, reply, [reply, budget]() {
-            budget->stalled = true;
-            reply->abort();
-        });
-        stall->start();
-    }
+    // Restarted by every chunk (drain).
+    QTimer* stall = armStallTimer(reply, m_downloadStallTimeoutMs,
+                                  std::shared_ptr<bool>(budget, &budget->stalled));
     const auto drain = [reply, part, budget, stall]() {
         if (budget->exceeded || budget->stalled) {
             reply->readAll();  // discard; abort is already under way
@@ -746,7 +792,7 @@ void UpdateChecker::downloadArtifact(const UpdateArtifact& artifact,
         // Before the transport error: the abort above IS a transport error
         // (OperationCanceled), and reporting it as "download failed" would
         // hide that the server overstepped the manifest.
-        if (QTimer* t = reply->findChild<QTimer*>(QStringLiteral("appupdateStallTimer"))) t->stop();
+        stopStallTimer(reply);
         m_lastDownloadReceived = budget->received;
         if (budget->stalled && !budget->exceeded) {
             // Before the transport error for the same reason as the size

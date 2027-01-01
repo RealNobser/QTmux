@@ -3155,7 +3155,7 @@ ApplicationWindow {
             { safe: true, title: qsTr("Dokumentation"),              sub: "",             icon: "info",            run: function(){ actDocs.trigger() } },
             { safe: true, title: qsTr("Tastenkürzel-Übersicht"),     sub: "",             icon: "command",         run: function(){ prefs.open("hotkeys") } },
             { safe: true, title: qsTr("Nach Updates suchen …"),      sub: "",             icon: "info",            run: function(){ actCheckUpdates.trigger() } },
-            { safe: true, title: qsTr("Beim Start automatisch nach Updates suchen"), sub: "", icon: "gear",     run: function(){ Updates.autoCheck = !Updates.autoCheck } },
+            { safe: true, title: Updates.textRevision >= 0 ? Updates.text("set.auto") : "", sub: "", icon: "gear", run: function(){ Updates.autoCheck = !Updates.autoCheck } },
             { safe: true, title: qsTr("Über QTmux"),                 sub: window.paletteKeys("actAbout"), icon: "info",            run: function(){ aboutDialog.open() } },
             { safe: true, title: qsTr("Beenden"),                    sub: window.paletteKeys("actQuit"), icon: "x",               run: function(){ window.requestQuit() } },
         ]

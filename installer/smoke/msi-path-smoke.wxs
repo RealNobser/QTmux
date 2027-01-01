@@ -8,7 +8,7 @@
   checked in is what makes the gate cheap enough to run in every Windows
   CI job: no WiX, no Qt, no PEAK SDK, no elevation.
 
-  Rebuild (WiX v5, on RTZBLD01 as user `claude`, see docs/BUILD-HOSTS.md):
+  Rebuild (WiX v5, on the Windows build machine, see docs/BUILD-HOSTS.md):
       wix build -arch x64 -o MacPCAN-PathSmoke.msi msi-path-smoke.wxs
   The build needs marker.txt next to this file. The output is committed
   because it is a test fixture, not a build artifact — nothing else in

@@ -3794,9 +3794,8 @@ Version %1</translation>
         <translation>Neue Gruppe …</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3158"/>
         <source>Beim Start automatisch nach Updates suchen</source>
-        <translation>Beim Start automatisch nach Updates suchen</translation>
+        <translation type="vanished">Beim Start automatisch nach Updates suchen</translation>
     </message>
     <message>
         <source>MCP-Server: an (%1:%2)</source>

@@ -9,11 +9,28 @@ Vendoring-Weg — dasselbe Muster wie bei `third_party/libvterm`.
 | | |
 |---|---|
 | Repository | `MacPCAN` (privat; abgeglichen gegen einen Checkout neben QTmux bzw. `MACPCAN_DIR`) |
-| Commit | `e8605ade5ab846268a2ff1fc67ae300cd7e5374f` (MacPCAN 0.8.2, Tag `v0.8.2`) |
-| Datum | 2026-12-12 |
-| Betreff | `Version 0.8.2 (TLS 1.3 über ein mitgeliefertes OpenSSL 3, MAC-139)` |
+| Commit | `aef67ede01b0534069876fa5158638b1e8f894d8` (MacPCAN 0.8.3, Tag `v0.8.3`) |
+| Datum | 2027-01-01 |
 
-Pin 2026-12-12 auf den Versions-Commit von MacPCAN 0.8.2 (QTmux 1.11.1). Der Update-Server
+Pin 2027-01-01 auf MacPCAN 0.8.3 (QTMUX-262). `git log e8605ad..aef67ed -- src/update/` nennt
+**3** Commits; keine neue Datei, geändert sind zwölf.
+
+- `b22c75e` (MAC-171), **Verhalten:** Jede Anfrage einer Prüfung (Signatur, dann Manifest)
+  endet, wenn 30 s lang keine Daten kommen (`kCheckStallTimeoutMs`), mit Fehlertext „no data
+  from the update server for 30 s“. In QTmux endete eine Prüfung schon vorher, nach 60 s an der
+  Grenze des Ablaufs (`kCheckDeadlineMs`, unverändert); sie fängt jetzt noch eine Antwort, die
+  nur tröpfelt. Der Download nutzt denselben Zeitgeber, seine Frist (60 s) bleibt.
+  (`UpdateChecker.{hpp,cpp}`)
+- `d48e569` (MAC-158), **Text:** `set.auto` heißt „Automatisch nach Updates suchen“,
+  `set.auto.desc` nennt „Beim Start und danach alle sechs Stunden“. (`UpdateTexts.cpp`, beide
+  Kataloge)
+- `e8a1bdd`, **nur Kommentare:** neutrale Wörter statt Produkt- und Rechnernamen.
+
+Gemessen gegen einen `git archive` von `aef67ed` (`src`, `platform`, `tools/ci`,
+`tools/tls-probe`): vorher Exit 1 mit 18 „ABWEICHUNG“ über die Kontrakte 1 bis 4, nach
+`--update` Exit 0 mit 49/9/5/1/1/2/3 verglichenen Dateien.
+
+Davor: Pin 2026-12-12 auf den Versions-Commit von MacPCAN 0.8.2 (QTmux 1.11.1). Der Update-Server
 nimmt nur noch TLS 1.3 an; Qt nimmt unter macOS ohne ladbares OpenSSL 3 Secure Transport
 (höchstens TLS 1.2). `git log 8d060c3..e8605ad -- src/update/` nennt **4** Commits
 (`b429b79`, `ea66be4`, `5509de0`, `fbd9907`). Neu sind drei Dateien: `openssl-bundle.cmake`
