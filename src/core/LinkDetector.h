@@ -34,7 +34,8 @@ QList<Span> detect(const QString &line, const QString &cwd = QString());
 // Aufrufer. Kein Dateizugriff. Kein Verweis ist, was ein anderes Nummernzeichen trägt: ein Wort davor
 // („QTMUX-219“, „C#7“, „repo#12“), ein Farbwert, ein Teil einer Adresse oder eines Pfads, und eine Nummer,
 // die ein Wort davor einem anderen Ding gibt („PR #12“, auch „Issues #12, #13“).
-QList<Span> sessionRefs(const QString &line);
+// `at` >= 0: nur der Verweis an diesem Zeichen. Beim Überfahren zählt nur er, und die Zeile ist fremder Text.
+QList<Span> sessionRefs(const QString &line, qsizetype at = -1);
 
 // Nummer eines solchen Verweises („#19“ -> 19), sonst 0.
 int sessionNumber(const QString &target);

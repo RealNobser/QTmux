@@ -275,9 +275,6 @@ int sessionNumber(const QString &target) {
 }
 
 bool claimsNumber(const QString &textBefore) {
-    // Zwischen dem Wort und der Nummer dürfen weitere Nummern einer Aufzählung stehen.
-    static const QRegularExpression before(QStringLiteral(
-        R"((\p{L}+)[.:]?\s*[(\[]?\s*(?:#\d+[)\]]?\s*(?:,|;|/|&|\+|-|\x{2013}|und|and|oder|or|bis|to)*\s*)*$)"));
     static const QSet<QString> words = [] {
         const char *const all =
             "pr prs mr mrs pull merge request requests issue issues ticket tickets bug bugs gh fix fixes fixed close closes closed "
@@ -291,12 +288,43 @@ bool claimsNumber(const QString &textBefore) {
         for (const QString &w : QString::fromUtf8(all).split(QLatin1Char(' '))) out.insert(w);
         return out;
     }();
-    // Nur das Ende zählt; eine sehr lange Zeile muss dafür nicht ganz durchsucht werden.
-    const auto m = before.match(textBefore.right(200));
-    return m.hasMatch() && words.contains(m.captured(1).toLower());
+    // Von hinten gelesen, von Hand: Der Text ist fremd und kann dafür gemacht sein, einen regulären Ausdruck mit
+    // verschachtelten Wiederholungen festzufahren. Hier rückt jeder Schritt vor, und nur das Ende zählt.
+    const QStringView t = QStringView(textBefore).last(std::min<qsizetype>(textBefore.size(), 200));
+    const auto at = [&](qsizetype i) { return i > 0 ? t.at(i - 1) : QChar(); };      // Zeichen vor `i`
+    const auto digit = [](QChar c) { return c >= QLatin1Char('0') && c <= QLatin1Char('9'); };
+    const auto wordStart = [&](qsizetype end) {
+        while (end > 0 && at(end).isLetter()) --end;
+        return end;
+    };
+    static const QString joints = QStringLiteral(",;/&+-\u2013");
+    static const QSet<QString> joiners{QStringLiteral("und"), QStringLiteral("and"), QStringLiteral("oder"),
+                                       QStringLiteral("or"), QStringLiteral("bis"), QStringLiteral("to")};
+    // Zwischen dem Wort und der Nummer dürfen weitere Nummern einer Aufzählung stehen.
+    qsizetype pos = t.size();
+    for (;;) {
+        qsizetype p = pos;
+        while (p > 0) {
+            if (at(p).isSpace() || joints.contains(at(p))) { --p; continue; }
+            const qsizetype w = wordStart(p);
+            if (w == p || p - w > 4 || !joiners.contains(t.sliced(w, p - w).toString().toLower())) break;
+            p = w;
+        }
+        if (at(p) == QLatin1Char(')') || at(p) == QLatin1Char(']')) --p;
+        const qsizetype end = p;
+        while (digit(at(p))) --p;
+        if (p == end || at(p) != QLatin1Char('#')) break;
+        pos = p - 1;
+    }
+    const auto skipSpace = [&] { while (at(pos).isSpace()) --pos; };
+    skipSpace();
+    if (at(pos) == QLatin1Char('(') || at(pos) == QLatin1Char('[')) { --pos; skipSpace(); }
+    if (at(pos) == QLatin1Char('.') || at(pos) == QLatin1Char(':')) --pos;
+    const qsizetype w = wordStart(pos);
+    return w < pos && words.contains(t.sliced(w, pos - w).toString().toLower());
 }
 
-QList<Span> sessionRefs(const QString &line) {
+QList<Span> sessionRefs(const QString &line, qsizetype at) {
     QList<Span> out;
     // Was vor und hinter dem Verweis stehen darf. Im Zweifel keiner: Ein Zeichen, das hier fehlt, kostet einen Link,
     // eines zu viel führt zur falschen Sitzung.
@@ -328,6 +356,7 @@ QList<Span> sessionRefs(const QString &line) {
         qsizetype end = i + 1;
         while (end < line.size() && line.at(end) >= QLatin1Char('0') && line.at(end) <= QLatin1Char('9')) ++end;
         const QString target = line.mid(i, std::min<qsizetype>(end - i, 8));
+        if (at >= 0 && (at < i || at >= end)) continue;
         if (sessionNumber(target) == 0 || !before(i) || !after(end)) continue;
         qsizetype from = i, to = end;
         while (from > 0 && !line.at(from - 1).isSpace()) --from;

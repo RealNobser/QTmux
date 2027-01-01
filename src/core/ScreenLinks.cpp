@@ -740,7 +740,9 @@ Hit pathAcrossRows(const VtScreen &sc, int absRow, int col, PathProbe &probe) {
 
 Hit sessionAt(const VtScreen &sc, const Line &line, const QList<int> &open, int absRow, int col) {
     if (!line.text.contains(QLatin1Char('#'))) return {};
-    const QList<LinkDetector::Span> refs = LinkDetector::sessionRefs(line.text);
+    const auto cell = std::find_if(line.map.cbegin(), line.map.cend(), [&](const CellRef &r) { return r.row == absRow && r.col == col; });
+    if (cell == line.map.cend()) return {};
+    const QList<LinkDetector::Span> refs = LinkDetector::sessionRefs(line.text, cell - line.map.cbegin());
     for (const auto &s : refs) {
         const qsizetype end = s.start + s.length;
         if (end > qsizetype(line.map.size())) continue;

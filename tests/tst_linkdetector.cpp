@@ -1,4 +1,5 @@
 #include <QtTest>
+#include <QElapsedTimer>
 #include <QDir>
 #include <QScopeGuard>
 #include <QTemporaryDir>
@@ -32,6 +33,7 @@ private slots:
     void barewordFileInCwd();
     void sessionRefsByTheirText_data();
     void sessionRefsByTheirText();
+    void aListOfNumbersStaysCheap();
     void aSessionNeverReachesTheSystem();
     void multipleSpansOrdered();
 };
@@ -521,6 +523,21 @@ void TestLinkDetector::sessionRefsByTheirText() {
     }
     QCOMPARE(got, refs);
     for (const Span &s : detect(line)) QVERIFY(s.kind != Span::Session);      // die übrige Erkennung bleibt, wie sie war
+}
+
+void TestLinkDetector::aListOfNumbersStaysCheap() {
+    // Fremder Text, an dem ein Ausdruck mit verschachtelten Wiederholungen hängen bliebe.
+    for (const QString &part : {QStringLiteral("#1 "), QStringLiteral("#1  ,  "), QStringLiteral("#1 und "), QStringLiteral("x"), QStringLiteral(" ")}) {
+        const QString line = QLatin1Char('!') + part.repeated(4000) + QStringLiteral("!#5");
+        QElapsedTimer clock;
+        clock.start();
+        const auto refs = sessionRefs(line, line.size() - 1);
+        QCOMPARE(refs.size(), 1);
+        QCOMPARE(refs.first().target, QStringLiteral("#5"));
+        QVERIFY2(clock.elapsed() < 1000, qPrintable(QString::number(clock.elapsed())));
+    }
+    QVERIFY(sessionRefs(QStringLiteral("an #19 und #20"), 2).isEmpty());
+    QCOMPARE(sessionRefs(QStringLiteral("an #19 und #20"), 3).size(), 1);
 }
 
 void TestLinkDetector::aSessionNeverReachesTheSystem() {
