@@ -297,7 +297,9 @@ bool claimsNumber(const QString &textBefore) {
         while (end > 0 && at(end).isLetter()) --end;
         return end;
     };
-    static const QString joints = QStringLiteral(",;/&+-\u2013");
+    // Auszeichnung und Klammern um eine Nummer: PR `#12`, PR „#12“, **PR** #12.
+    static const QString marks = QStringLiteral("*`\"'()[]\u201E\u201C\u201D\u201A\u2018\u2019\u00AB\u00BB\u2039\u203A");
+    static const QString joints = QStringLiteral(",;/&+-\u2013") + marks;
     static const QSet<QString> joiners{QStringLiteral("und"), QStringLiteral("and"), QStringLiteral("oder"),
                                        QStringLiteral("or"), QStringLiteral("bis"), QStringLiteral("to")};
     // Zwischen dem Wort und der Nummer dürfen weitere Nummern einer Aufzählung stehen.
@@ -310,18 +312,23 @@ bool claimsNumber(const QString &textBefore) {
             if (w == p || p - w > 4 || !joiners.contains(t.sliced(w, p - w).toString().toLower())) break;
             p = w;
         }
-        if (at(p) == QLatin1Char(')') || at(p) == QLatin1Char(']')) --p;
         const qsizetype end = p;
         while (digit(at(p))) --p;
         if (p == end || at(p) != QLatin1Char('#')) break;
         pos = p - 1;
     }
-    const auto skipSpace = [&] { while (at(pos).isSpace()) --pos; };
-    skipSpace();
-    if (at(pos) == QLatin1Char('(') || at(pos) == QLatin1Char('[')) { --pos; skipSpace(); }
-    if (at(pos) == QLatin1Char('.') || at(pos) == QLatin1Char(':')) --pos;
+    bool dot = false;
+    for (; pos > 0; --pos) {
+        const QChar c = at(pos);
+        if (c == QLatin1Char('.')) dot = true;
+        else if (c != QLatin1Char(':') && !c.isSpace() && !marks.contains(c)) break;
+    }
     const qsizetype w = wordStart(pos);
-    return w < pos && words.contains(t.sliced(w, pos - w).toString().toLower());
+    if (w == pos) return false;
+    const QString word = t.sliced(w, pos - w).toString().toLower();
+    // Ein Punkt beendet den Satz, außer nach einer Abkürzung: „Nr. #12“, aber „Kein Fehler. #19 prüft weiter“.
+    static const QSet<QString> shortened{QStringLiteral("nr"), QStringLiteral("no"), QStringLiteral("abb"), QStringLiteral("fig")};
+    return dot ? shortened.contains(word) : words.contains(word);
 }
 
 QList<Span> sessionRefs(const QString &line, qsizetype at) {

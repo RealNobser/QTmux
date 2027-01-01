@@ -4352,6 +4352,7 @@ private slots:
         QVERIFY(a && b && c);
         QTRY_COMPARE(shown(), c->id());
         const auto ids = m_win->property("openSessionIds").toList();
+        const int first = a->id();          // `a` wird unten geschlossen
         QVERIFY(ids.contains(a->id()) && ids.contains(b->id()) && ids.contains(c->id()));
         m_win->setProperty("overviewVisible", true);
         QVERIFY(QMetaObject::invokeMethod(m_win, "followSessionLink", Q_ARG(QVariant, a->id())));
@@ -4365,7 +4366,7 @@ private slots:
         QTRY_COMPARE(shown(), b->id());
         QCOMPARE(m_win->property("lastShownSid").toInt(), a->id());
         QMetaObject::invokeMethod(m_win, "closeWindowRow", Q_ARG(QVariant, before));          // die vorige ist zu
-        QTRY_VERIFY(!m_win->property("openSessionIds").toList().contains(ids.at(before)));
+        QTRY_VERIFY(!m_win->property("openSessionIds").toList().contains(first));
         QTRY_COMPARE(shown(), b->id());
         back();
         QTRY_COMPARE(shown(), c->id());

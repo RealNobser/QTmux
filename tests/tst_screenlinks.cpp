@@ -102,7 +102,7 @@ private slots:
         VtScreen word(5, 10);
         word.inputWrite("abcdef #19\r\nund weiter");
         QCOMPARE(ref(word, 0, 8).session, 19);
-        VtScreen pr(5, 10);
+        VtScreen pr(5, 11);                                       // „PR“ endet genau am Rand
         pr.inputWrite("im neuen PR\x1b[2;1H#12 ist da");
         QVERIFY(!ref(pr, 1, 1).valid());
         VtScreen plain(5, 12);

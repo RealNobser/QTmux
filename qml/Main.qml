@@ -1966,25 +1966,25 @@ ApplicationWindow {
         window.focusActivePane()
     }
     // Die Pille über „#19“. Name und Titel stammen von Programmen: einfacher Text, gekürzt, ohne Steuer- und
-    // Richtungszeichen, und nie durch `arg` (ein „%1“ darin bleibt stehen). Seit wann die Nummer gilt, steht dabei: Jeder
+    // Richtungszeichen, und nur durch das letzte `arg` eines Satzes (ein „%1“ darin bleibt stehen). Seit wann die Nummer gilt, steht dabei: Jeder
     // Lauf von QTmux zählt neu, und Text, der älter ist (ein Protokoll, eine fortgesetzte Unterhaltung), meint eine andere.
     function sessionLinkText(sid) {
         const s = window.sessionsRevision >= 0 && window.windowsRevision >= 0 ? window.sessionById(sid) : null
         if (!s || s.windowId < 0) return qsTr("Die Sitzung #%1 ist nicht mehr offen").arg(sid)
-        const plain = function(t) {
+        const plain = function(t, most = 40) {
             const c = Array.from((t || "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ")
                                           .replace(/[\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, "").trim())
-            return c.length > 40 ? c.slice(0, 39).join("") + "…" : c.join("")
+            return c.length > most ? c.slice(0, most - 1).join("") + "…" : c.join("")
         }
         const since = new Date(s.numberSinceMs)
         const today = since.toDateString() === new Date().toDateString()
         const name = plain(sessions.displayNameOf(sid))
         const m = sessions.membershipFor(sid)
-        const place = m.projectName || !m.familyName ? window.projectLineOf(sid)
-                                                     : qsTr("Familie: %1").arg(m.familyName) + (m.roleName ? " · " + m.roleName : "")
+        const place = m.projectName ? qsTr("Projekt: %1").arg(plain(m.projectName))
+                    : m.familyName ? qsTr("Familie: %1").arg(plain(m.familyName)) : ""
         return [(Qt.platform.os === "osx" ? qsTr("⌘-Klick wechselt zu #%1") : qsTr("Strg-Klick wechselt zu #%1")).arg(sid)
                     + (name.length > 0 ? " " + qsTr("„%1“").arg(name) : ""),
-                plain(place), plain(window.sidebarStateText(sid)),
+                place, m.roleName || "", plain(window.sidebarStateText(sid), 120),
                 qsTr("Nummer gilt seit %1").arg(today ? since.toLocaleTimeString(Qt.locale(App.language), "HH:mm")
                                                        : since.toLocaleString(Qt.locale(App.language), Locale.ShortFormat))]
                    .filter(t => t.length > 0).join(" · ")
