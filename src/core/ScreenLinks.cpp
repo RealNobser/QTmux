@@ -449,6 +449,22 @@ bool runsOn(const VtScreen &sc, const Segment &above, const Segment &below) {
     return c < 0 || frame(down.ch(c));
 }
 
+// Das Stück der Kennung in der Nachbarzeile, das an `next` anschließt. Trägt die Zeile mehrere (eine Tabelle, in
+// der auch eine andere Zelle denselben Link hat), zählt das anschließende, sonst das äußere. c0 = -1: keines.
+Segment partBeside(const VtScreen &sc, int absRow, quint32 id, const Segment &next) {
+    const Row row(sc, absRow);
+    const bool above = absRow < next.row;
+    Segment outer{absRow, -1, -1};
+    for (int c = above ? row.cols - 1 : 0; c >= 0 && c < row.cols;) {
+        if (!carries(row, c, id)) { c += above ? -1 : 1; continue; }
+        const Segment part = partAround(row, absRow, c, id);
+        if (above ? runsOn(sc, part, next) : runsOn(sc, next, part)) return part;
+        if (outer.c0 < 0) outer = part;
+        c = above ? part.c0 - 1 : part.c1 + 1;
+    }
+    return outer;
+}
+
 // Zeichen, das im Fließtext zu einem Pfad-Wort gehörte? Auch wenn es selbst einen Hyperlink trägt.
 bool wordCell(const Row &row, int col) {
     return LinkDetector::isPathChar(row.ch(row.lead(col))) && !isBar(row.ch(row.lead(col)));
@@ -566,21 +582,17 @@ Hit hyperlinkAt(const VtScreen &sc, int absRow, int col, PathProbe &probe) {
     const int total = sc.scrollbackCount() + sc.rows();
     bool openTop = false, openBottom = false;
     for (int r = absRow - 1, n = 0; r >= 0; --r, ++n) {
-        const Row up(sc, r);
-        int e = up.cols - 1;
-        while (e >= 0 && !carries(up, e, id)) --e;
-        if (e < 0) break;
+        const Segment part = partBeside(sc, r, id, parts.first());
+        if (part.c0 < 0) break;
         if (n >= kMaxChainRows) { openTop = true; break; }
-        parts.prepend(partAround(up, r, e, id));
+        parts.prepend(part);
     }
     const qsizetype hovered = parts.size() - 1;
     for (int r = absRow + 1, n = 0; r < total; ++r, ++n) {
-        const Row down(sc, r);
-        int s = 0;
-        while (s < down.cols && !carries(down, s, id)) ++s;
-        if (s >= down.cols) break;
+        const Segment part = partBeside(sc, r, id, parts.last());
+        if (part.c0 < 0) break;
         if (n >= kMaxChainRows) { openBottom = true; break; }
-        parts.append(partAround(down, r, s, id));
+        parts.append(part);
     }
     if (file) return fileHit(sc, parts, hovered, openTop, openBottom, path, probe.cwd);
     hit.target = uri;

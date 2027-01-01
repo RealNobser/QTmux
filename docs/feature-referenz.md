@@ -274,7 +274,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
        nur die Zeilen um die Stelle, die aneinander anschließen: hinter dem oberen und vor dem unteren
        Stück steht nichts, bis zum Zeilenrand oder zum Rahmen der Tabellenzelle (Zitat-Marken zählen
        nicht). Ihr ganzer Text muss das Ziel nennen, nie nur ein Teil, und daneben darf kein Zeichen
-       stehen, das im Text zum selben Wort gehörte; fehlt der Anfang im Verlauf, gilt er als abweichend. Satzzeichen und schließende Klammern dahinter
+       stehen, das im Text zum selben Wort gehörte; fehlt hinter einem Umbruch des Terminals der Anfang im Verlauf, gilt er als abweichend (hat das Programm selbst umbrochen, ist das nicht zu sehen: Dann zählt der verbliebene Text). Satzzeichen und schließende Klammern dahinter
        zählen wie beim Text-Pfad nicht, davor trennt nur eine öffnende Klammer.
        Unter Windows zählt ein bloßer Name mit `:` nicht (laufwerk-relativ oder Datenstrom).
        Lücken, bewusst; dort wird nur gezeigt: (1) Steht dieselbe Datei als Link auf zwei Zeilen

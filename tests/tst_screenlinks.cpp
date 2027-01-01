@@ -1428,6 +1428,23 @@ private slots:
         }
     }
 
+    // Trägt in der Nachbarzeile auch eine andere Tabellenzelle denselben Link, zählt das Stück der eigenen Spalte.
+    void fileLinkGoesOnInItsOwnColumn() {
+        FileTree t;
+        QVERIFY(t.ok);
+        const QByteArray bar = "\xE2\x94\x82";
+        for (const bool more : {true, false}) {
+            VtScreen sc(4, 60);
+            sc.inputWrite(bar + " a               " + bar + " " + t.link("bilder/bild.png") + " " + bar + "\r\n"
+                          + bar + " Text " + t.link("das Bild") + "   " + bar + " " + (more ? t.link(".exe") : QByteArray("x")) + " " + bar);
+            QCOMPARE(modeOf(ScreenLinks::linkAt(sc, 0, 21, t.base)), more ? Mode::RevealOnly : Mode::Opens);
+        }
+        VtScreen sc(4, 60);                 // dasselbe nach oben
+        sc.inputWrite(bar + " " + t.link("x/") + " " + bar + " " + t.link("Bild") + " Text " + bar + "\r\n"
+                      + bar + " " + t.link("bilder/bild.png") + " " + bar + " a " + bar);
+        QCOMPARE(modeOf(ScreenLinks::linkAt(sc, 1, 4, t.base)), Mode::RevealOnly);
+    }
+
     void fileLinkWhoseStartLeftTheHistory() {
         FileTree t;
         QVERIFY(t.ok);

@@ -964,7 +964,7 @@ ScreenLinks::Hit TerminalItem::linkAt(const QPointF &pos, LinkCheck check) {
     const QPoint ac = absCellAt(pos);
     // Nennt das Programm das Ziel selbst (OSC 8), gilt das und nicht der Text an der Stelle.
     if (const QString uri = ScreenLinks::hyperlinkUriAt(*sc, ac.y(), ac.x()); !uri.isEmpty()) {
-        // Gemerkt wird wie unten beim Text: Überfahren fragt die Platte nur, wenn das Ziel wechselt, Klick und
+        // Gemerkt wird wie unten beim Text: Überfahren fragt die Platte nur, wenn Ziel oder Arbeitsverzeichnis wechseln, Klick und
         // Kontextmenü fragen neu, bei sichtbarer Pille gegen das Verzeichnis, für das sie gilt.
         const bool known = uri == m_declaredUri;
         if (!known || check == LinkCheck::Fresh || m_declaredCwdStale) {
