@@ -519,6 +519,10 @@ void TestOverviewMain::manualPictures()
         // Rollensatz der Familie: nur der Meta-Coordinator, und den gibt es schon.
         QVERIFY(onHead(famName) && press("Rollensatz anlegen …") && open(roleSet));
         QVERIFY(says(famName) && press("Abbrechen") && gone(roleSet));
+        // Der Rollensatz nahm die Sitzung mit in das Projekt. Erst heraus, sonst fragt das Ziehen nichts.
+        QVERIFY(onTile(rowOf(shell)) && press("Rolle und Zugehörigkeit …") && open(role));
+        QVERIFY(pick(role, QStringLiteral("nodeBox"), say("Kein Projekt")) && press("Übernehmen") && gone(role));
+        QVERIFY(!memberOf(shell));
         // Kachel auf einen Projektkopf ziehen: Der Rollen-Dialog fragt nach.
         QVERIFY(sceneStill(m_win));
         {
