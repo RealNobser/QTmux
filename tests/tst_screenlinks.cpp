@@ -6,6 +6,7 @@
 
 #include "ScreenLinks.h"
 #include "VtScreen.h"
+#include "file_link_capture.h"
 #include "link_wrap_captures.h"
 
 using namespace qtmux;
@@ -1184,13 +1185,11 @@ private slots:
         QTest::newRow("relativer Pfad") << QByteArray("src/main.cpp") << false;
         QTest::newRow("UNC") << QByteArray("\\\\server\\freigabe\\x") << false;
         QTest::newRow("Leerzeichen") << QByteArray("https://example.com/a b") << false;
-        // Eine Datei nennt ein Hyperlink des Programms nie, auch keine lokale: Der sichtbare
-        // Text sagt nicht, wohin er zeigt.
-        QTest::newRow("file lokal") << QByteArray("file:///tmp/datei.txt") << true;
-        QTest::newRow("file lokal, Programm") << QByteArray("file:///Applications/Rechner.app") << true;
-        QTest::newRow("file Laufwerk") << QByteArray("file:///C:/Windows/System32/calc.exe") << true;
-        QTest::newRow("file gross geschrieben") << QByteArray("FILE:///tmp/datei.txt") << true;
-        QTest::newRow("file ohne Schraegstriche") << QByteArray("file:/tmp/datei.txt") << true;
+        // Eine Datei, die es hier nicht gibt, oder ein gesperrtes Ziel.
+        QTest::newRow("file fehlt") << QByteArray("file:///gibt-es-nicht/datei.txt") << true;
+        QTest::newRow("file Laufwerk, fehlt") << QByteArray("file:///C:/gibt-es-nicht/datei.exe") << true;
+        QTest::newRow("file gross geschrieben, fehlt") << QByteArray("FILE:///gibt-es-nicht/datei.txt") << true;
+        QTest::newRow("file ohne Schraegstriche, fehlt") << QByteArray("file:/gibt-es-nicht/datei.txt") << true;
         QTest::newRow("file mit Rechner") << QByteArray("file://server/freigabe/x") << true;
         QTest::newRow("file localhost") << QByteArray("file://localhost/etc/hosts") << true;
         QTest::newRow("file Netzpfad") << QByteArray("file:////server/freigabe/x") << true;
@@ -1221,34 +1220,242 @@ private slots:
         QVERIFY(hit.segments.isEmpty());
     }
 
-    void declaredFileNeverOpensButTheSamePathAsTextDoes() {
-        // Dieselbe vorhandene Datei, zweimal: als Ziel hinter fremdem Text (öffnet nie) und als
-        // sichtbarer Pfad (öffnet wie bisher). Der Unterschied ist, was der Anwender liest.
-        QTemporaryDir dir;
-        QVERIFY(dir.isValid());
-        const QString path = dir.filePath(QStringLiteral("werkzeug.command"));
-        QFile f(path);
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.close();
-        const QByteArray target = QUrl::fromLocalFile(path).toEncoded();
-        QVERIFY(target.startsWith("file:///"));
+    // --- Hyperlinks des Programms auf eine Datei ------------------------------------------------
 
-        VtScreen sc(5, 200);
-        sc.inputWrite("\033]8;;" + target + "\033\\https://example.com/harmlos\033]8;;\033\\\r\n");
-        sc.inputWrite(path.toUtf8() + "\r\n");
-        const auto hidden = ScreenLinks::linkAt(sc, 0, 5, dir.path());
-        QVERIFY(!hidden.valid());
-        QCOMPARE(hidden.blocked, Blocked::RefusedFile);
-        QCOMPARE(hidden.refused, QString::fromUtf8(target));
-        const auto visible = ScreenLinks::linkAt(sc, 1, 5, dir.path());
-        QVERIFY(visible.valid());
-        QVERIFY(!visible.declared);
-        QCOMPARE(visible.kind, LinkDetector::Span::FilePath);
-        QCOMPARE(QFileInfo(visible.target).canonicalFilePath(), QFileInfo(path).canonicalFilePath());
-        // Und die Angabe als Text, `file:///…` ausgeschrieben, bleibt ein Link wie in 1.9.11.
-        VtScreen text(5, 200);
-        text.inputWrite(target + "\r\n");
-        QVERIFY(ScreenLinks::linkAt(text, 0, 5, dir.path()).valid());
+    struct FileTree {
+        QTemporaryDir dir;
+        QString base, path;         // `path` ist `<base>/bilder/<name>`
+        QByteArray uri;
+        bool ok = false;
+        explicit FileTree(const QString &name = QStringLiteral("bild.png")) {
+            base = QFileInfo(dir.path()).canonicalFilePath();
+            if (!dir.isValid() || !QDir(base).mkpath(QStringLiteral("bilder"))) return;
+            path = base + QStringLiteral("/bilder/") + name;
+            QFile f(path);
+            ok = f.open(QIODevice::WriteOnly);
+            uri = QUrl::fromLocalFile(path).toEncoded();
+        }
+        QByteArray open() const { return "\033]8;id=k;" + uri + "\033\\"; }
+        QByteArray link(const QByteArray &text) const { return open() + text + "\033]8;;\033\\"; }
+    };
+    enum class Mode { Opens, RevealOnly, Blocked };
+    static Mode modeOf(const ScreenLinks::Hit &hit) {
+        return !hit.valid() ? Mode::Blocked : hit.revealOnly ? Mode::RevealOnly : Mode::Opens;
+    }
+
+    void declaredFileOpensOnlyIfTheTextNamesIt() {
+        FileTree t;
+        QVERIFY(t.ok);
+        const QByteArray full = t.path.toUtf8();
+        VtScreen sc(8, 300);
+        sc.inputWrite(t.link(full) + "\r\n" + t.link("bilder/bild.png") + "\r\n" + t.link(t.uri) + "\r\n"
+                      + t.link("https://example.com/harmlos") + "\r\n" + t.link("bilder/anderes.png") + "\r\n"
+                      + t.link("bild.png") + "\r\n");
+        for (int row = 0; row < 6; ++row) {
+            const auto hit = ScreenLinks::linkAt(sc, row, 3, t.base);
+            QVERIFY2(hit.valid(), qPrintable(QString::number(row)));
+            QVERIFY(hit.declared);
+            QCOMPARE(hit.kind, LinkDetector::Span::FilePath);
+            QCOMPARE(hit.target, t.path);              // genannt wird immer das wirkliche Ziel
+            QCOMPARE(hit.revealOnly, row > 2);
+            QCOMPARE(hit.segments.size(), 1);
+        }
+        // Der relative Text meint nach einem Wechsel des Arbeitsverzeichnisses eine andere Datei.
+        QVERIFY(ScreenLinks::linkAt(sc, 1, 3, t.base + QStringLiteral("/bilder")).revealOnly);
+        QVERIFY(ScreenLinks::linkAt(sc, 1, 3).revealOnly);
+        QVERIFY(!ScreenLinks::linkAt(sc, 0, 3).revealOnly);
+        // Gibt es die Datei nicht mehr, bleibt nichts zu zeigen.
+        QVERIFY(QFile::remove(t.path));
+        QCOMPARE(ScreenLinks::linkAt(sc, 0, 3, t.base).blocked, Blocked::RefusedFile);
+        QCOMPARE(ScreenLinks::linkAt(sc, 3, 3, t.base).blocked, Blocked::RefusedFile);
+    }
+
+    void lockedFileTargetsNeverAskTheDisk_data() {
+        QTest::addColumn<QByteArray>("uri");
+        for (const char *uri : {"file://server/freigabe/x", "file://localhost/etc/hosts", "file:////server/freigabe/x",
+                                "file:///%2Fserver/freigabe/x", "file:///%5C%5Cserver/freigabe/x", "file:///x/..//server/y",
+                                "file:///%3F%3F/UNC/server/x", "file://a%2Fb/x", "file:///tmp/a%0Ab", "file:///tmp/%E2%80%AEx"})
+            QTest::newRow(uri) << QByteArray(uri);
+    }
+    void lockedFileTargetsNeverAskTheDisk() {
+        QFETCH(QByteArray, uri);
+        // Auch dann nicht, wenn der Text dasselbe sagt.
+        for (const QByteArray &text : {uri, QByteArray("//server/freigabe/x"), QByteArray("harmlos")}) {
+            VtScreen sc(5, 120);
+            sc.inputWrite("\033]8;;" + uri + "\033\\" + text + "\033]8;;\033\\\r\n");
+            ScreenLinks::PathProbe probe;
+            probe.cwd = QDir::tempPath();
+            const auto hit = ScreenLinks::hyperlinkAt(sc, 0, 2, probe);
+            QCOMPARE(hit.blocked, Blocked::RefusedFile);
+            QVERIFY(!hit.valid());
+            QCOMPARE(probe.checks, 0);
+        }
+        // Positivkontrolle: Der Zähler zählt, und eine zweite Frage kostet nichts.
+        FileTree t;
+        QVERIFY(t.ok);
+        VtScreen sc(5, 300);
+        sc.inputWrite(t.link(t.path.toUtf8()) + "\r\n");
+        ScreenLinks::PathProbe probe;
+        QVERIFY(ScreenLinks::hyperlinkAt(sc, 0, 2, probe).valid());
+        QVERIFY(ScreenLinks::hyperlinkAt(sc, 0, 5, probe).valid());
+        QCOMPARE(probe.checks, 1);
+    }
+
+    void wrappedFileLinkIsOneLink() {
+        // Vom Programm über drei Zeilen verteilt, einmal genau an einem Leerzeichen.
+        FileTree t(QStringLiteral("ein Name mit Platz.png"));
+        QVERIFY(t.ok);
+        const QByteArray text = "bilder/ein Name mit Platz.png";
+        VtScreen sc(8, 40);
+        sc.inputWrite("Write(" + t.link(text.left(11)) + "\r\n      " + t.link(text.mid(11, 9)) + "\r\n      "
+                      + t.link(text.mid(20)) + ")\r\n");
+        for (int row = 0; row < 3; ++row) {
+            const auto hit = ScreenLinks::linkAt(sc, row, 7, t.base);
+            QCOMPARE(modeOf(hit), Mode::Opens);
+            QCOMPARE(hit.target, t.path);
+            QCOMPARE(hit.segments.size(), 3);
+        }
+        // Fehlt ein Stück, ist es ein anderer Text.
+        VtScreen cut(8, 40);
+        cut.inputWrite("Write(" + t.link(text.left(11)) + "\r\n      " + t.link(text.mid(20)) + ")\r\n");
+        QCOMPARE(modeOf(ScreenLinks::linkAt(cut, 0, 7, t.base)), Mode::RevealOnly);
+        QCOMPARE(modeOf(ScreenLinks::linkAt(cut, 1, 7, t.base)), Mode::RevealOnly);
+        // Vom Terminal umbrochen: dasselbe Ergebnis.
+        VtScreen soft(8, 20);
+        soft.inputWrite(t.link(text) + "\r\n");
+        QCOMPARE(modeOf(ScreenLinks::linkAt(soft, 0, 3, t.base)), Mode::Opens);
+        QCOMPARE(modeOf(ScreenLinks::linkAt(soft, 1, 3, t.base)), Mode::Opens);
+    }
+
+    void sameTargetOnNeighbouringRowsStaysTwoLinks() {
+        // Die Kennung hängt am Ziel. Kopfzeile und Meldung darunter sind zwei Links, jeder für sich ganz.
+        FileTree t;
+        QVERIFY(t.ok);
+        const QByteArray text = "bilder/bild.png";
+        VtScreen sc(8, 60);
+        sc.inputWrite("Write(" + t.link(text) + ")\r\n  Wrote 2 lines to " + t.link(text) + "\r\n  und "
+                      + t.link("das Bild") + " dazu\r\n");
+        for (const auto &[row, col] : {std::pair{0, 8}, std::pair{1, 22}}) {
+            const auto hit = ScreenLinks::linkAt(sc, row, col, t.base);
+            QCOMPARE(modeOf(hit), Mode::Opens);
+            QCOMPARE(hit.segments.size(), 1);
+            QCOMPARE(hit.segments.first().row, row);
+        }
+        QCOMPARE(modeOf(ScreenLinks::linkAt(sc, 2, 8, t.base)), Mode::RevealOnly);
+    }
+
+    void fileLinkThatRunsOnIsNotComplete() {
+        // Über den Zeilenrand hinweg schließt dieselbe Kennung an: Der Text ist dort nicht zu Ende,
+        // auch wenn das Stück allein das Ziel nennt.
+        FileTree t;
+        QVERIFY(t.ok);
+        const QByteArray text = "bilder/bild.png";
+        for (const QByteArray &rest : {QByteArray(".exe"), QByteArray("weiter"), text}) {
+            VtScreen sc(8, 40);
+            sc.inputWrite("Datei " + t.link(text) + "\r\n  " + t.link(rest) + "\r\n");
+            QCOMPARE(modeOf(ScreenLinks::linkAt(sc, 0, 8, t.base)), Mode::RevealOnly);
+            QCOMPARE(modeOf(ScreenLinks::linkAt(sc, 1, 3, t.base)), Mode::RevealOnly);
+        }
+        // Auch hinter einem Zitat-Balken.
+        VtScreen quote(8, 40);
+        quote.inputWrite("\xE2\x96\x8E " + t.link(text) + "\r\n\xE2\x96\x8E " + t.link(".exe") + "\r\n");
+        QCOMPARE(modeOf(ScreenLinks::linkAt(quote, 0, 4, t.base)), Mode::RevealOnly);
+        // Mehr Zeilen, als betrachtet werden: unvollständig.
+        VtScreen many(40, 40);
+        many.inputWrite("Datei " + t.link(text) + "\r\n");
+        for (int i = 0; i < ScreenLinks::kMaxChainRows + 4; ++i) many.inputWrite("  " + t.link("x") + "\r\n");
+        QCOMPARE(modeOf(ScreenLinks::linkAt(many, 0, 8, t.base)), Mode::RevealOnly);
+    }
+
+    void fileLinkInsideAWordIsNotComplete_data() {
+        QTest::addColumn<QByteArray>("before");
+        QTest::addColumn<QByteArray>("after");
+        QTest::addColumn<bool>("opens");
+        QTest::newRow("frei") << QByteArray("x ") << QByteArray(" y") << true;
+        QTest::newRow("Klammern") << QByteArray("Write(") << QByteArray(")") << true;
+        QTest::newRow("eckige Klammern") << QByteArray("[") << QByteArray("]") << true;
+        QTest::newRow("Anfuehrung") << QByteArray("\"") << QByteArray("\"") << true;
+        QTest::newRow("Satzende") << QByteArray("x ") << QByteArray("." ) << true;
+        QTest::newRow("Klammer und Komma") << QByteArray("(") << QByteArray("), y") << true;
+        QTest::newRow("Rahmen") << QByteArray("\xE2\x94\x82") << QByteArray("\xE2\x94\x82") << true;
+        QTest::newRow("Endung dahinter") << QByteArray("x ") << QByteArray(".exe") << false;
+        QTest::newRow("Ordner dahinter") << QByteArray("x ") << QByteArray("/y") << false;
+        QTest::newRow("Zeilennummer dahinter") << QByteArray("x ") << QByteArray(":12") << false;
+        QTest::newRow("Wort nach der Klammer") << QByteArray("(") << QByteArray(")y") << false;
+        QTest::newRow("Punkt davor") << QByteArray("x .") << QByteArray(" y") << false;
+        QTest::newRow("Tilde davor") << QByteArray("~") << QByteArray(" y") << false;
+        QTest::newRow("Wort davor") << QByteArray("x/y") << QByteArray(" y") << false;
+        QTest::newRow("Doppelpunkt davor") << QByteArray("x:") << QByteArray(" y") << false;
+    }
+    void fileLinkInsideAWordIsNotComplete() {
+        QFETCH(QByteArray, before);
+        QFETCH(QByteArray, after);
+        QFETCH(bool, opens);
+        FileTree t;
+        QVERIFY(t.ok);
+        VtScreen sc(5, 80);
+        sc.inputWrite(before + t.link("bilder/bild.png") + after + "\r\n");
+        const int col = static_cast<int>(QString::fromUtf8(before).size()) + 2;
+        QCOMPARE(modeOf(ScreenLinks::linkAt(sc, 0, col, t.base)), opens ? Mode::Opens : Mode::RevealOnly);
+        // Dasselbe Wort über einen Umbruch des Terminals hinweg: Der Link endet in der letzten Spalte.
+        const int width = static_cast<int>(QString::fromUtf8(before).size()) + 15;
+        VtScreen edge(5, width);
+        edge.inputWrite(before + t.link("bilder/bild.png") + after + "\r\n");
+        QCOMPARE(modeOf(ScreenLinks::linkAt(edge, 0, col, t.base)), opens ? Mode::Opens : Mode::RevealOnly);
+    }
+
+    void fileLinkWithHiddenCharacterInTheText() {
+        FileTree t;
+        QVERIFY(t.ok);
+        for (const char *text : {"bilder/bild\xE2\x80\x8B.png", "bilder/\xE2\x80\xAE" "bild.png"}) {
+            VtScreen sc(5, 80);
+            sc.inputWrite(t.link(text) + "\r\n");
+            QCOMPARE(modeOf(ScreenLinks::linkAt(sc, 0, 3, t.base)), Mode::RevealOnly);
+        }
+    }
+
+    void claudeFileLinksFromACapture() {
+#ifdef Q_OS_WIN
+        QSKIP("Der Mitschnitt nennt Pfade ohne Laufwerk.");
+#endif
+        VtScreen sc(40, 60);
+        sc.inputWrite(QByteArray(filelinkcap::kClaudeFileLinks,
+                                 static_cast<qsizetype>(filelinkcap::kClaudeFileLinksSize)));
+        // Die Dateien des Mitschnitts gibt es hier nicht; die Antwort der Platte ist vorgegeben.
+        const QString base = QStringLiteral("/private/tmp/osc8-demo/projekt");
+        const QStringList files = {
+            base + QStringLiteral("/bilder/notiz mit Ümlaut #1.md"),
+            base + QStringLiteral("/bilder/ein-sehr-langer-dateiname-der-ueber-den-rand-der-zeile-hinausgeht-und-umbrochen-wird.md"),
+            base + QStringLiteral("/bilder/bild.png")};
+        ScreenLinks::PathProbe probe;
+        probe.cwd = base;
+        for (const QString &f : files) probe.known.insert(QChar(QChar::Null) + f, f);
+        QHash<QString, QList<int>> rowsOf;      // Ziel -> Zeilen, auf denen es öffnet
+        QStringList shown;
+        for (int row = 0; row < 40; ++row) {
+            for (int col = 0; col < 60; ++col) {
+                if (!sc.cell(row, col).link) continue;
+                const auto hit = ScreenLinks::hyperlinkAt(sc, row, col, probe);
+                QVERIFY2(hit.valid(), qPrintable(hit.refused));
+                QVERIFY(files.contains(hit.target));
+                const auto here = std::find_if(hit.segments.cbegin(), hit.segments.cend(), [&](const auto &s) {
+                    return s.row == row && col >= s.c0 && col <= s.c1;
+                });
+                QVERIFY(here != hit.segments.cend());
+                if (!hit.revealOnly) {
+                    if (!rowsOf[hit.target].contains(row)) rowsOf[hit.target] << row;
+                } else if (col == here->c0) {
+                    QString text;
+                    for (int c = here->c0; c <= here->c1; ++c) text += sc.cell(row, c).text;
+                    shown << text;
+                }
+            }
+        }
+        QCOMPARE(rowsOf.value(files[0]).size(), 4);     // Kopf und Meldung, je zwei Zeilen
+        QCOMPARE(rowsOf.value(files[1]).size(), 6);     // je drei
+        QCOMPARE(rowsOf.value(files[2]).size(), 1);
+        QCOMPARE(shown, (QStringList{QStringLiteral("das Bild"), QStringLiteral("Adresse")}));
+        QCOMPARE(probe.checks, 0);
     }
 
     void declaredTargetRejectsWhatThePillCannotShow() {

@@ -7598,6 +7598,16 @@ Nicht angetastet werden: die offenen Fenster und Sessions sowie der Secrets-Vaul
         <translation>0</translation>
     </message>
     <message>
+        <location filename="../qml/SplitNode.qml" line="1"/>
+        <source>Linktext weicht ab · nur zeigen mit ⌘⌥-Klick: %1</source>
+        <translation>Linktext weicht ab · nur zeigen mit ⌘⌥-Klick: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/SplitNode.qml" line="1"/>
+        <source>Linktext weicht ab · nur zeigen mit Strg+Umschalt-Klick: %1</source>
+        <translation>Linktext weicht ab · nur zeigen mit Strg+Umschalt-Klick: %1</translation>
+    </message>
+    <message>
         <location filename="../qml/SplitNode.qml" line="390"/>
         <source>⌘-Klick öffnen · ⌘⌥-Klick im Finder zeigen: %1</source>
         <translation>⌘-Klick öffnen · ⌘⌥-Klick im Finder zeigen: %1</translation>
@@ -8634,9 +8644,19 @@ Klick: MCP-Server stoppen · Rechtsklick: Einstellungen</translation>
         <translation>Nicht geöffnet: %1</translation>
     </message>
     <message>
-        <location filename="../src/terminal/TerminalItem.cpp" line="1329"/>
-        <source>Nicht geöffnet: Das Programm nennt als Linkziel eine Datei. Dateien öffnet QTmux nur, wenn ihr Pfad sichtbar im Text steht. Ziel: %1</source>
-        <translation>Nicht geöffnet: Das Programm nennt als Linkziel eine Datei. Dateien öffnet QTmux nur, wenn ihr Pfad sichtbar im Text steht. Ziel: %1</translation>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1"/>
+        <source>Nicht geöffnet: Die Datei, die das Programm als Linkziel nennt, gibt es auf diesem Rechner nicht, oder ihre Adresse ist gesperrt. Ziel: %1</source>
+        <translation>Nicht geöffnet: Die Datei, die das Programm als Linkziel nennt, gibt es auf diesem Rechner nicht, oder ihre Adresse ist gesperrt. Ziel: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1"/>
+        <source>Nicht geöffnet: Der Linktext nennt nicht diese Datei. ⌘⌥-Klick zeigt sie im Finder: %1</source>
+        <translation>Nicht geöffnet: Der Linktext nennt nicht diese Datei. ⌘⌥-Klick zeigt sie im Finder: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/terminal/TerminalItem.cpp" line="1"/>
+        <source>Nicht geöffnet: Der Linktext nennt nicht diese Datei. Strg+Umschalt-Klick zeigt sie im Dateimanager: %1</source>
+        <translation>Nicht geöffnet: Der Linktext nennt nicht diese Datei. Strg+Umschalt-Klick zeigt sie im Dateimanager: %1</translation>
     </message>
     <message>
         <location filename="../src/terminal/TerminalItem.cpp" line="1350"/>

@@ -40,16 +40,32 @@ bool isNetworkPath(const QString &path);
 // das Ziel, wenn es geöffnet werden darf, sonst leer. Es gelten engere Grenzen als für erkannten
 // Text, weil das Ziel hier NICHT das ist, was der Anwender liest:
 //  - nur freigegebene Schemata; ein Ziel ohne Schema ist keines, relative Angaben löst QTmux nicht auf
-//  - 🔴 nie `file:`. Ein Programm (oder eine angezeigte Datei, eine entfernte Gegenstelle) könnte
-//    sonst sichtbar eine harmlose Adresse schreiben und dahinter eine lokale Datei nennen, auch eine
-//    ausführbare. Ein Dateipfad öffnet nur, wenn er als Text dasteht.
+//  - 🔴 nie `file:`. Für eine Datei genügt das Ziel allein nicht, es kommt auf den sichtbaren Text an
+//    (`declaredFilePath`, `textNamesFile`).
 //  - kein Leerraum, keine Steuer- und keine Formatzeichen (Richtungsumkehr, Zeichen ohne Breite):
 //    Mit ihnen zeigte die Pille etwas anderes, als geöffnet wird.
 QString declaredTarget(const QString &uri);
 
-// Nennt ein Hyperlink des Programms eine Datei (Schema `file`)? Nur für die Rückmeldung, warum
-// das Ziel nicht geöffnet wird; geöffnet wird ein solches Ziel nie.
+// Nennt ein Hyperlink des Programms eine Datei (Schema `file`)?
 bool isDeclaredFileTarget(const QString &uri);
+
+// Der lokale Pfad, den ein Hyperlink des Programms nennt, aufgeräumt (`.`, `..`, doppelte Trenner), OHNE
+// Zugriff auf die Platte. 🔴 Leer und damit gesperrt: jeder Rechner im Ziel (auch `localhost`), Netzpfade,
+// ungültige Adressen, eingebaute Ressourcen, versteckte Zeichen in der Adresse oder im dekodierten Pfad.
+// Ein einfaches Leerzeichen (U+0020) im Namen ist erlaubt, nicht am Anfang oder Ende.
+// Ob geöffnet oder nur gezeigt wird, sagt `textNamesFile`.
+QString declaredFilePath(const QString &uri,
+                         FileManagerReveal::Platform platform = FileManagerReveal::currentPlatform());
+
+// Meint der vollständige sichtbare Text eines Hyperlinks genau die Datei `path` (aus
+// `declaredFilePath`)? Gelesen wird er nach den Regeln für Pfade im Text (`~`, relativ zu `cwd`,
+// Satzzeichen am Ende) oder als ausgeschriebene `file:`-Adresse. Verglichen wird der aufgeräumte Pfad
+// Zeichen für Zeichen: Andere Groß- und Kleinschreibung, eine andere Unicode-Form oder eine
+// symbolische Verknüpfung dazwischen gilt auf jeder Plattform als Abweichung. Ob zwei Schreibweisen
+// dieselbe Datei meinen, hinge sonst am Dateisystem, und im Zweifel wird nicht geöffnet.
+// Ohne Zugriff auf die Platte.
+bool textNamesFile(const QString &text, const QString &path, const QString &cwd,
+                   FileManagerReveal::Platform platform = FileManagerReveal::currentPlatform());
 
 // Zeigt eine `file:`-URL auf einen anderen Rechner? Jeder Host zählt, auch `localhost`
 // (`toLocalFile` macht daraus `//localhost/…`). Ungültige URLs gelten ebenfalls als entfernt.

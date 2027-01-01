@@ -67,6 +67,9 @@ class TerminalItem : public QQuickItem {
     // Ziel des Links unter der Maus (leer = keiner). Treibt den QML-Tooltip „⌘-Klick zum
     // Öffnen"; die Erkennung läuft beim einfachen Drüberfahren, das Öffnen bleibt Cmd/Ctrl.
     Q_PROPERTY(QString hoverLinkTarget READ hoverLinkTarget NOTIFY hoverLinkChanged)
+    /// Nennt das Programm unter der Maus eine Datei, die der Linktext nicht nennt? Dann wird sie nur
+    /// gezeigt, nie geöffnet, und die Pille sagt das.
+    Q_PROPERTY(bool hoverLinkRevealOnly READ hoverLinkRevealOnly NOTIFY hoverLinkChanged)
     // Was eine Link-Geste bewirkt hat (leer = nichts zu melden), einige Sekunden sichtbar.
     // Ohne das sehen drei Fälle gleich aus: kein Link an der Stelle, das System lehnt ab,
     // das Ziel kann die Geste nicht.
@@ -261,7 +264,8 @@ private:
     void updateHoverLink(const QPointF &pos);
     /// Weicht das frisch geprüfte Ziel von dem ab, was die Pille zuletzt sagte? Dann darf weder
     /// der Klick es öffnen noch das Kontextmenü es anbieten. Gilt für jede Art von Link.
-    bool contradictsPill(const QString &target, const QPointF &pos) const;
+    /// Dazu gehört auch, ob er geöffnet oder nur gezeigt wird.
+    bool contradictsPill(const ScreenLinks::Hit &hit, const QPointF &pos) const;
     /// Stellt die Pille nach einem solchen Widerspruch auf den heutigen Stand der Stelle.
     void refreshPill(const QPointF &pos);
     /// Führt die Geste auf `hit` aus und meldet das Ergebnis über linkNotice.
@@ -347,6 +351,7 @@ private:
     QPointF m_lastHoverPos{-1, -1};
     QList<ScreenLinks::Segment> m_hoverSegments;   // leer = kein aktiver Link
     QString m_hoverTarget;
+    bool m_hoverRevealOnly = false;
 
     // Erkennung der zuletzt betrachteten logischen Zeile (s. linkAt). Schlüssel: erste Zeile
     // + Text; die Spannen hängen an nichts anderem, was der Anwender sehen könnte.
@@ -355,6 +360,11 @@ private:
     QList<LinkDetector::Span> m_linkCacheSpans;
     bool m_linkCacheCwdStale = false;              // Arbeitsverzeichnis hat seither gewechselt
     ScreenLinks::PathProbe m_linkCacheProbe;       // umbrochene Pfade: was schon geprüft ist
+
+    // Dasselbe für den Hyperlink des Programms unter der Maus. Schlüssel: sein Ziel.
+    QString m_declaredUri;
+    bool m_declaredCwdStale = false;
+    ScreenLinks::PathProbe m_declaredProbe;
 
     QString m_linkNotice;
     std::function<bool(const QString &)> m_revealFn;
@@ -380,6 +390,7 @@ private:
 
 public:
     QString hoverLinkTarget() const { return m_hoverTarget; }
+    bool hoverLinkRevealOnly() const { return m_hoverRevealOnly; }
     QString linkNotice() const { return m_linkNotice; }
     qreal cellWidth() const { return m_cellW; }
     qreal cellHeight() const { return m_cellH; }

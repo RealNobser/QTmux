@@ -386,7 +386,12 @@ Item {
                         && App.canRevealInFileManager(paneTerm.hoverLinkTarget)
                     // Die Rückmeldung einer Geste hat Vorrang vor dem Hinweis auf die Geste.
                     text: paneTerm.linkNotice !== "" ? paneTerm.linkNotice
-                          : (Qt.platform.os === "osx"
+                          : (paneTerm.hoverLinkRevealOnly
+                           // Der Linktext nennt nicht diese Datei: geöffnet wird sie nie.
+                           ? (Qt.platform.os === "osx"
+                              ? qsTr("Linktext weicht ab · nur zeigen mit ⌘⌥-Klick: %1")
+                              : qsTr("Linktext weicht ab · nur zeigen mit Strg+Umschalt-Klick: %1"))
+                           : Qt.platform.os === "osx"
                            ? (revealable ? qsTr("⌘-Klick öffnen · ⌘⌥-Klick im Finder zeigen: %1")
                                          : qsTr("⌘-Klick zum Öffnen: %1"))
                            : Qt.platform.os === "windows"

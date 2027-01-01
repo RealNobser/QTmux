@@ -63,8 +63,9 @@ Ziele öffnet QTmux mit Absicht nicht:
   gilt für neue Sessions; manche Programme schreiben die Link-Auszeichnung dann auch in Dateien.
 - **Netzwerkpfade** wie `\\server\freigabe`. Schon das Nachsehen würde eine Verbindung zu diesem
   Rechner aufbauen.
-- **Versteckte Dateiziele.** Zeigt ein Programm einen Linktext und nennt dahinter eine Datei, bleibt
-  der Link zu.
+- **Dateien hinter einem anderen Linktext.** Zeigt ein Programm einen Text und nennt dahinter eine Datei,
+  die der Text nicht nennt, öffnet QTmux sie nicht. Der Hinweis unten nennt die Datei; Sie können sie im
+  Dateimanager zeigen oder den Link kopieren. Steht der Pfad selbst da, öffnet er wie jeder andere.
 
 ### Rückfrage vor ausführbaren Dateien
 

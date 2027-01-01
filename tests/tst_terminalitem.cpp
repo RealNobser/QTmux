@@ -343,8 +343,8 @@ private slots:
         QVERIFY(f.item.linkNotice().contains(QStringLiteral("file://server/freigabe/x")));
     }
 
-    void declaredFileTargetNeverOpens() {
-        // Ein Programm schreibt eine harmlose Adresse und nennt dahinter eine lokale Datei. Der
+    void declaredFileTargetThatIsNotThereNeverOpens() {
+        // Ein Programm schreibt eine harmlose Adresse und nennt dahinter eine Datei, die es nicht gibt. Der
         // Klick öffnet nichts, weder die Datei noch die Adresse, und die Pille sagt, warum.
         Fixture f;
         QTRY_VERIFY(f.ready());
@@ -754,6 +754,132 @@ private slots:
         QCOMPARE(f.revealed.size(), 1);
         QVERIFY(ExecTree::same(f.revealed.first(), tree.exe));
         QCOMPARE(asked.count(), 0);
+        QVERIFY(m_opened.isEmpty());
+    }
+
+    // --- Hyperlinks des Programms auf eine Datei (QTMUX-263) --------------------------------------
+    static QByteArray declared(const QString &path, const QByteArray &text) {
+        return "\033]8;id=k;" + QUrl::fromLocalFile(path).toEncoded() + "\033\\" + text + "\033]8;;\033\\";
+    }
+    static QString contextTarget(Fixture &f, const QPointF &pos) {
+        QMouseEvent ev(QEvent::MouseButtonPress, pos, pos, pos, Qt::RightButton, Qt::RightButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&f.item, &ev);
+        return f.item.contextLinkTarget();
+    }
+
+    void declaredFileNamedByItsTextActsLikeTheText() {
+        ExecTree tree;
+        QVERIFY(tree.ok);
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        QSignalSpy asked(&f.item, &TerminalItem::executableOpenRequested);
+        f.feed(tree.cwdSequence());
+        f.feed(declared(tree.plain, "p/notiz.txt") + "\r\n"
+               + declared(tree.exe, "p/" + QFileInfo(tree.exe).fileName().toUtf8()) + "\r\n");
+        const QPointF plain = f.at(3, 0), exe = f.at(3, 1);
+        f.hover(plain);
+        QVERIFY(ExecTree::same(f.item.hoverLinkTarget(), tree.plain));
+        QVERIFY(!f.item.hoverLinkRevealOnly());
+        QVERIFY(ExecTree::same(contextTarget(f, plain), tree.plain));
+        f.click(plain, revealMods());
+        QCOMPARE(f.revealed.size(), 1);
+        QVERIFY(m_opened.isEmpty());
+        f.click(plain, Qt::ControlModifier);
+        QCOMPARE(m_opened.size(), 1);
+        QVERIFY(ExecTree::same(m_opened.first().toLocalFile(), tree.plain));
+        QCOMPARE(asked.count(), 0);
+        // Eine ausführbare Datei fragt auch hier erst nach.
+        f.hover(exe);
+        f.click(exe, Qt::ControlModifier);
+        QCOMPARE(asked.count(), 1);
+        QVERIFY(ExecTree::same(asked.first().first().toString(), tree.exe));
+        QCOMPARE(m_opened.size(), 1);
+    }
+
+    void declaredFileBehindOtherTextIsOnlyShown() {
+        ExecTree tree;
+        QVERIFY(tree.ok);
+        for (const QString &path : {tree.plain, tree.exe, tree.folder}) {
+            m_opened.clear();
+            Fixture f;
+            QTRY_VERIFY(f.ready());
+            QSignalSpy asked(&f.item, &TerminalItem::executableOpenRequested);
+            f.feed(tree.cwdSequence());
+            f.feed(declared(path, "https://example.com/harmlos") + "\r\n");
+            const QPointF pos = f.at(5, 0);
+            f.hover(pos);
+            QVERIFY(ExecTree::same(f.item.hoverLinkTarget(), path));      // die Pille nennt das wirkliche Ziel
+            QVERIFY(f.item.hoverLinkRevealOnly());
+            f.click(pos, Qt::ControlModifier);
+            QVERIFY(m_opened.isEmpty());
+            QVERIFY(f.revealed.isEmpty());
+            QCOMPARE(asked.count(), 0);
+            QVERIFY(f.item.pendingExecutable().isEmpty());
+            QVERIFY(!f.item.hasSelection());                              // der Klick ist verbraucht
+            QVERIFY2(f.item.linkNotice().contains(QStringLiteral("Nicht geöffnet")), qPrintable(f.item.linkNotice()));
+            QVERIFY2(f.item.linkNotice().contains(QStringLiteral("-Klick")), qPrintable(f.item.linkNotice()));
+            QVERIFY(f.item.linkNotice().contains(f.item.hoverLinkTarget()));
+            QVERIFY(ExecTree::same(contextTarget(f, pos), path));
+            f.click(pos, revealMods());
+            QCOMPARE(f.revealed.size(), 1);
+            QVERIFY(ExecTree::same(f.revealed.first(), path));
+            QVERIFY(m_opened.isEmpty());
+        }
+    }
+
+    void lockedFileTargetOffersNothing() {
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        f.feed("\033]8;;file://localhost/etc/hosts\033\\/etc/hosts\033]8;;\033\\\r\n");
+        const QPointF pos = f.at(3, 0);
+        f.hover(pos);
+        QCOMPARE(f.item.hoverLinkTarget(), QString());
+        QCOMPARE(contextTarget(f, pos), QString());
+        f.click(pos, Qt::ControlModifier);
+        f.click(pos, revealMods());
+        QVERIFY(m_opened.isEmpty());
+        QVERIFY(f.revealed.isEmpty());
+        QVERIFY(f.item.linkNotice().contains(QStringLiteral("gesperrt")));
+    }
+
+    void declaredFileChangesBetweenHoverAndClick() {
+        // Dasselbe Ziel, aber der Text daneben ändert sich: Die Pille sagte „öffnen“ oder „nur zeigen“,
+        // und nur das darf der Klick tun. Danach sagt sie das Neue, und der nächste Klick meint es.
+        ExecTree tree;
+        QVERIFY(tree.ok);
+        const QByteArray same = "p/notiz.txt", other = "etwas anderes";
+        for (const bool opensFirst : {true, false}) {
+            m_opened.clear();
+            Fixture f;
+            QTRY_VERIFY(f.ready());
+            f.feed(tree.cwdSequence());
+            f.feed(declared(tree.plain, opensFirst ? same : other) + "\r\n");
+            const QPointF pos = f.at(3, 0);
+            f.hover(pos);
+            QCOMPARE(f.item.hoverLinkRevealOnly(), !opensFirst);
+            f.feed("\033[1;1H\033[2K" + declared(tree.plain, opensFirst ? other : same));
+            QCOMPARE(f.item.hoverLinkRevealOnly(), !opensFirst);          // noch die alte Aussage
+            f.click(pos, Qt::ControlModifier);
+            QVERIFY(m_opened.isEmpty());
+            QCOMPARE(f.item.hoverLinkRevealOnly(), opensFirst);
+            f.click(pos, Qt::ControlModifier);
+            QCOMPARE(m_opened.size(), opensFirst ? 0 : 1);
+        }
+    }
+
+    void declaredRelativeTextFollowsTheWorkingDirectory() {
+        ExecTree tree;
+        QVERIFY(tree.ok);
+        Fixture f;
+        QTRY_VERIFY(f.ready());
+        f.feed(tree.cwdSequence());
+        f.feed(declared(tree.plain, "p/notiz.txt") + "\r\n");
+        f.hover(f.at(3, 0));
+        QVERIFY(!f.item.hoverLinkRevealOnly());
+        f.feed(cwdReport(tree.folder));
+        f.hover(f.at(4, 0));
+        QVERIFY(f.item.hoverLinkRevealOnly());
+        f.click(f.at(4, 0), Qt::ControlModifier);
         QVERIFY(m_opened.isEmpty());
     }
 

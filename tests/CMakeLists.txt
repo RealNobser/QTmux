@@ -9,7 +9,7 @@ add_test(NAME test_linkdetector COMMAND test_linkdetector)
 
 # Klickbare Links im Bildschirminhalt: Zellen <-> Zeichen, weiche Umbrueche, Gesten aller
 # drei Plattformen auf jedem Host.
-qt_add_executable(test_screenlinks tst_screenlinks.cpp link_wrap_captures.h)
+qt_add_executable(test_screenlinks tst_screenlinks.cpp link_wrap_captures.h file_link_capture.h)
 target_link_libraries(test_screenlinks PRIVATE qtmux_core Qt6::Test)
 add_test(NAME test_screenlinks COMMAND test_screenlinks)
 

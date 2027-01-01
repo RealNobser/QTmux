@@ -239,19 +239,46 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
      Für das Ziel gelten engere Grenzen als für Text (`LinkDetector::declaredTarget`), weil
      es nicht das ist, was der Anwender liest: Schema-Liste, kein Leerraum, keine Steuer- und
      keine Formatzeichen (Richtungsumkehr U+202E, Zeichen ohne Breite; je Codepunkt geprüft,
-     sonst zeigte die Pille etwas anderes, als geöffnet wird), und 🔴 **nie `file:`**. Ein
-     Programm, eine per `cat` angezeigte Datei oder eine entfernte Gegenstelle könnte sonst
-     sichtbar eine harmlose Adresse schreiben und dahinter eine lokale Datei nennen, auch eine
-     ausführbare. Die Pille sagt „Nicht geöffnet: Das Programm nennt als Linkziel eine Datei …“
-     (`Hit::Blocked::RefusedFile`). Ein Dateipfad oder `file:///…`, der sichtbar im Text steht,
-     öffnet unverändert. Wird ein Ziel abgelehnt, öffnet auch der Text an der Stelle nichts, die
-     Pille nennt das Ziel.
+     sonst zeigte die Pille etwas anderes, als geöffnet wird). Wird ein Ziel abgelehnt, öffnet
+     auch der Text an der Stelle nichts, die Pille nennt das Ziel. Für `file:` gilt die eigene Regel
+     „Dateien als Linkziel“ unten.
      SGR 0 und Cursor-Zurückholen beenden einen Link nicht; ein Reset, der Notausgang
      „Terminal-Eingabe zurücksetzen“ und der Prompt-Marker OSC 133;A tun es, sonst trüge nach
      einem Abbruch alles Folgende das alte Ziel. Der Verlaufs-Abzug (`serializeAnsi`) gibt die
      Links mit. ConPTY reicht OSC 8 durch (Windows 10.0.26200 gemessen, eigene `id`, ST statt BEL).
-     ⚠️ Damit sind auch die Dateilinks von `ls --hyperlink`, `eza`, `delta` und ähnlichen
-     Programmen keine Links (Owner-Entscheid 2026-11-15, nach der Sicherheitsprüfung des Pushes).
+     **Dateien als Linkziel (QTMUX-263, Owner-Entscheid 2027-01-01).** Bis 1.14.2 galt der Entscheid
+     vom 2026-11-15: nie eine Datei aus OSC 8, weil der sichtbare Text nicht sagt, wohin der Link
+     führt. Seither entscheidet der Vergleich von Text und Ziel (`LinkDetector::declaredFilePath`,
+     `textNamesFile`, `ScreenLinks::hyperlinkAt`):
+     - **Der vollständige sichtbare Text nennt genau diese Datei:** Der Link verhält sich wie der Pfad
+       im Text, samt Rückfrage vor ausführbaren Dateien. Gelesen wird der Text nach denselben Regeln
+       (`~`, relativ zum Arbeitsverzeichnis der Session, Satzzeichen am Ende) oder als `file:///…`.
+       Der bloße Dateiname ohne Trenner zählt nicht, auch im Text ist er kein Pfad.
+     - **Sonst nur zeigen** (`Hit::revealOnly`): nie öffnen. Zeigen-Geste, „Link kopieren“ und der
+       Menüeintrag zum Zeigen gehen. Die Pille nennt das wirkliche Ziel und „Linktext weicht ab · nur
+       zeigen mit …“; ein ⌘-/Strg-Klick nennt die Geste.
+     - 🔴 **Gesperrt** (`Hit::Blocked::RefusedFile`), vor jedem Zugriff auf die Platte: jeder Rechner im
+       Ziel, auch `localhost` und der eigene Name, Netzpfade, ungültige Adressen, versteckte Zeichen in
+       der Adresse oder im dekodierten Pfad. Danach, mit einer Prüfung: was es hier nicht gibt.
+       Einfache Leerzeichen im Namen sind erlaubt, außer am Anfang und Ende. `ls --hyperlink` und
+       andere Programme, die den Rechnernamen ins Ziel schreiben, bleiben damit ohne Dateilink.
+     - **Verglichen wird der aufgeräumte Pfad Zeichen für Zeichen, auf jeder Plattform.** Andere
+       Groß- und Kleinschreibung, andere Unicode-Form oder eine symbolische Verknüpfung dazwischen
+       gilt als Abweichung: Ob beides dieselbe Datei ist, hinge am Dateisystem, und im Zweifel wird
+       nicht geöffnet.
+     - 🔑 **Die Kennung hängt am Ziel, nicht am Link** (Claude Code 2.1.358, gemessen). Der Kopf
+       `Write(<Pfad>)` und „Wrote … to <Pfad>“ direkt darunter tragen dieselbe; alles derselben Kennung
+       zusammenzufassen ergäbe den Pfad doppelt. Es zählt darum ein zusammenhängender Block von Zeilen
+       um die Stelle, dessen ganzer Text das Ziel ergibt. Er gilt nur, wenn nichts anschließt: weder
+       dieselbe Kennung über den Zeilenrand (davor und danach nur Leerraum, Rahmen, Zitat-Balken) noch
+       ein Zeichen, das im Text zum selben Wort gehörte. Satzzeichen und schließende Klammern dahinter
+       zählen wie beim Text-Pfad nicht, davor trennt nur eine öffnende Klammer.
+       Lücke, bewusst: Steht dieselbe Datei als Link auf zwei Zeilen untereinander und sonst nichts
+       daneben, sieht das aus wie ein Umbruch; beide werden nur gezeigt.
+     - Zwischen Überfahren und Klick gilt `contradictsPill` auch für „öffnen“ gegen „nur zeigen“.
+     Gemessen ist die Form `file:///voller/pfad`, prozentkodiert, ohne Rechner, Umfang genau der Pfad,
+     an den Köpfen von Write und Read, der Meldung darunter und an Markdown-Links. ⚠️ Nicht gemessen
+     ist die Zeile `[image] <Pfad> (<Größe>)`.
   2. **Kein abgeschnittenes Ziel** (`ScreenLinks::mayContinueBelow`, `Hit::Blocked::MaybeCut`).
      Ein Text-Link ist keiner, wenn er am Rand endet und die nächste Zeile Text enthält, der ihn
      fortsetzen könnte. Drei Formen: letzte oder vorletzte Spalte (die vorletzte, weil Claude
@@ -335,8 +362,8 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
     .deb .rpm .flatpakref .flatpak .snap`.
   - Geprüft werden der genannte Pfad und sein Ziel hinter symbolischen Verknüpfungen.
   - **Ohne Rückfrage:** URLs, Verzeichnisse (außer den macOS-Bündeln oben), gewöhnliche Dateien
-    und die Zeigen-Geste (sie führt nichts aus). Hyperlinks des Programms nennen ohnehin nie
-    eine Datei.
+    und die Zeigen-Geste (sie führt nichts aus). Ein Hyperlink des Programms, dessen Text die Datei
+    nennt, fragt genauso; einer mit anderem Text öffnet nie.
   Ablauf: `TerminalItem` merkt sich den Pfad und sendet `executableOpenRequested(path)`. Das QML
   (`qml/dialogs/ExecOpenDialog.qml`) zeigt den vollständigen Pfad und antwortet mit
   `confirmOpenExecutable()` oder `cancelOpenExecutable()`. QML nennt dabei nie ein Ziel, und eine
@@ -379,7 +406,7 @@ im Shader. **Damage-Gating:** teurer Inhalt nur bei `m_geomDirty`, Overlay
   Bewusst nur kopieren, nicht öffnen — das Öffnen bleibt die Cmd/Ctrl-Geste.
   Tests: `tst_linkdetector`, `tst_screenlinks` (Gesten aller drei Plattformen auf jedem Host,
   Zellen, Umbrüche, Randregel und OSC 8 an wörtlichen Stücken echter Mitschnitte aus
-  `tests/link_wrap_captures.h`), `tst_terminalitem` (echte Maus-Ereignisse am echten Item, ohne
+  `tests/link_wrap_captures.h` und `tests/file_link_capture.h`), `tst_terminalitem` (echte Maus-Ereignisse am echten Item, ohne
   Fenster), `tst_vtscreen` (`hyperlink*`, `oversizedOscIsDropped`, `linkDetectionOnScreenLine`),
   `tst_conptyreplay` (Shell unter ConPTY über vier Größenänderungen).
 - **Im Finder/Explorer/Dateimanager zeigen (QTMUX-138, Owner-Wunsch 2026-09-30):** zweite

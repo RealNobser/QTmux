@@ -24,6 +24,10 @@ private slots:
     void candidatePerPlatform();
     void urlToOpenPerPlatform_data();
     void urlToOpenPerPlatform();
+    void declaredFilePathPerPlatform_data();
+    void declaredFilePathPerPlatform();
+    void textNamesFilePerPlatform_data();
+    void textNamesFilePerPlatform();
     void processDirectoryNeverDecides();
     void barewordFileInCwd();
     void multipleSpansOrdered();
@@ -288,6 +292,127 @@ void TestLinkDetector::urlToOpenPerPlatform() {
     QVERIFY(!url.isLocalFile() || !(url.hasQuery() || url.hasFragment()));
     if (!isPath && target.startsWith(QLatin1String("file"), Qt::CaseInsensitive))
         QCOMPARE(same(localPathOfUrl(QUrl(target), p)), expected);
+}
+
+// Was ein Programm als Linkziel nennt (OSC 8): der lokale Pfad, leer = gesperrt. Ohne Platte.
+void TestLinkDetector::declaredFilePathPerPlatform_data() {
+    using P = FileManagerReveal::Platform;
+    QTest::addColumn<int>("platform");
+    QTest::addColumn<QString>("uri");
+    QTest::addColumn<QString>("expected");
+    const auto row = [](const QByteArray &name, P p, const QByteArray &uri, const char *expected) {
+        QTest::newRow(name.constData()) << int(p) << QString::fromUtf8(uri) << QString::fromUtf8(expected);
+    };
+    for (const P p : {P::Windows, P::MacOS, P::Linux}) {
+        const bool win = p == P::Windows;
+        const QByteArray os = win ? "Windows, " : p == P::MacOS ? "macOS, " : "Linux, ";
+        const QByteArray root = win ? "file:///C:" : "file://";
+        row(os + "Datei", p, root + "/a/b.txt", win ? "C:/a/b.txt" : "/a/b.txt");
+        row(os + "kodiert", p, root + "/a/%C3%9Cb%20er%20%231.txt", win ? "C:/a/Üb er #1.txt" : "/a/Üb er #1.txt");
+        row(os + "Punkte", p, root + "/a/./x/../b.txt", win ? "C:/a/b.txt" : "/a/b.txt");
+        row(os + "gross geschrieben", p, "FILE" + root.mid(4) + "/a/b.txt", win ? "C:/a/b.txt" : "/a/b.txt");
+        // Gesperrt.
+        row(os + "Rechner", p, "file://server/C:/a/b.txt", "");
+        row(os + "localhost", p, "file://localhost/C:/a/b.txt", "");
+        row(os + "LOCALHOST", p, "file://LOCALHOST/a/b.txt", "");
+        row(os + "127.0.0.1", p, "file://127.0.0.1/C:/a/b.txt", "");
+        row(os + "vier Trenner", p, "file:////server/share/x.txt", "");
+        row(os + "Rechner kodiert", p, "file:///%2Fserver/share/x.txt", "");
+        row(os + "Rechner mit Gegenstrich", p, "file:///%5Cserver/share/x.txt", "");
+        row(os + "NT-Praefix", p, "file:///%3F%3F/UNC/server/share/x.txt", "");
+        row(os + "Netzpfad nach Punkten", p, "file:///x/..//server/y", "");
+        row(os + "Trenner im Rechner", p, "file://a%2Fb/C:/x", "");
+        row(os + "Ressource", p, "file::/a.txt", "");
+        row(os + "keine Datei", p, "https://example.com/a", "");
+        row(os + "Leerzeichen roh", p, root + "/a/b c.txt", "");
+        row(os + "Leerzeichen am Ende", p, root + "/a/b.txt%20", "");
+        row(os + "Zeilenumbruch", p, root + "/a/b%0Ac.txt", "");
+        row(os + "Escape", p, root + "/a/b%1B%5D.txt", "");
+        row(os + "Null", p, root + "/a/b%00.txt", "");
+        row(os + "geschuetztes Leerzeichen", p, root + "/a/b%C2%A0c.txt", "");
+        row(os + "Richtungsumkehr", p, root + "/a/b%E2%80%AEtxt.exe", "");
+        row(os + "Zeichen ohne Breite", p, root + "/a/b%E2%80%8Bc.txt", "");
+        row(os + "kein UTF-8", p, root + "/a/b%FF.txt", "");
+    }
+    row("Windows, ohne Laufwerk", P::Windows, "file:///a/b.txt", "");
+    row("Windows, laufwerk-relativ", P::Windows, "file:///C:a/b.txt", "");
+    row("Windows, Gegenstrich", P::Windows, "file:///C:%5Ca%5Cb.txt", "C:/a/b.txt");
+}
+
+void TestLinkDetector::declaredFilePathPerPlatform() {
+    QFETCH(int, platform);
+    QFETCH(QString, uri);
+    QFETCH(QString, expected);
+    QCOMPARE(declaredFilePath(uri, FileManagerReveal::Platform(platform)), expected);
+}
+
+// Meint der sichtbare Text dieselbe Datei wie das Ziel? Nur dann öffnet sie.
+void TestLinkDetector::textNamesFilePerPlatform_data() {
+    using P = FileManagerReveal::Platform;
+    QTest::addColumn<int>("platform");
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<QString>("path");
+    QTest::addColumn<QString>("cwd");
+    QTest::addColumn<bool>("same");
+    for (const P p : {P::Windows, P::MacOS, P::Linux}) {
+        const bool win = p == P::Windows;
+        const QByteArray os = win ? "Windows, " : p == P::MacOS ? "macOS, " : "Linux, ";
+        const QString root = win ? QStringLiteral("C:") : QString();
+        const QString url = win ? QStringLiteral("file:///C:") : QStringLiteral("file://");
+        const auto row = [&](const char *name, const QString &text, const QString &path, bool same,
+                             const QString &cwd = QStringLiteral("/w/p")) {
+            QTest::newRow((os + name).constData()) << int(p) << text << root + path
+                                                   << (cwd.isEmpty() ? cwd : root + cwd) << same;
+        };
+        row("voller Pfad", root + "/a/b.txt", "/a/b.txt", true);
+        row("Leerzeichen im Namen", root + "/a/b c d.txt", "/a/b c d.txt", true);
+        row("relativ", "src/x.cpp", "/w/p/src/x.cpp", true);
+        row("relativ mit Punkten", "../q/./x.cpp", "/w/q/x.cpp", true);
+        row("relativ, anderes Verzeichnis", "src/x.cpp", "/w/p/src/x.cpp", false, "/w/q");
+        row("relativ, Verzeichnis unbekannt", "src/x.cpp", "/w/p/src/x.cpp", false, "");
+        row("relativ, Verzeichnis im Netz", "src/x.cpp", "/w/p/src/x.cpp", false, "//server/w");
+        row("Satzzeichen am Ende", root + "/a/b.txt.", "/a/b.txt", true);
+        row("Klammer am Ende", root + "/a/b.txt)", "/a/b.txt", true);
+        row("Klammern im Namen", root + "/a/b(1)", "/a/b(1)", true);
+        row("ausgeschriebene Adresse", url + "/a/b.txt", "/a/b.txt", true);
+        row("ausgeschriebene Adresse, kodiert", url + "/a/b%20c.txt", "/a/b c.txt", true);
+        // Weicht ab.
+        row("andere Datei", root + "/a/c.txt", "/a/b.txt", false);
+        row("anderes Wort", "das Bild", "/a/b.txt", false);
+        row("nur der Name", "b.txt", "/w/p/b.txt", false);
+        row("Web-Adresse", "https://example.com/a/b.txt", "/a/b.txt", false);
+        row("Adresse mit Rechner", "file://localhost/a/b.txt", "/a/b.txt", false);
+        row("nur der Anfang", root + "/a/b", "/a/b.txt", false);
+        row("Gross- und Kleinschreibung", root + "/a/B.txt", "/a/b.txt", false);
+        row("Unicode-Form", root + QStringLiteral("/a/U\u0308.txt"), QStringLiteral("/a/\u00DC.txt"), false);
+        row("Text davor", "siehe " + root + "/a/b.txt", "/a/b.txt", false);
+        row("Leerzeichen am Anfang", " " + root + "/a/b.txt", "/a/b.txt", false);
+        row("Leerzeichen am Ende", root + "/a/b.txt ", "/a/b.txt", false);
+        row("verstecktes Zeichen", root + QStringLiteral("/a/b\u200B.txt"), "/a/b.txt", false);
+        row("Richtungsumkehr", root + QStringLiteral("/a/\u202Eb.txt"), "/a/b.txt", false);
+        row("leer", "", "/a/b.txt", false);
+    }
+    QTest::newRow("Windows, Gegenstriche") << int(P::Windows) << QStringLiteral("C:\\a\\b.txt")
+                                           << QStringLiteral("C:/a/b.txt") << QStringLiteral("C:/w") << true;
+    QTest::newRow("Windows, anderes Laufwerk") << int(P::Windows) << QStringLiteral("D:/a/b.txt")
+                                               << QStringLiteral("C:/a/b.txt") << QStringLiteral("C:/w") << false;
+    const QString home = QDir::homePath();
+#ifdef Q_OS_WIN
+    const P host = P::Windows;
+#else
+    const P host = P::MacOS;
+#endif
+    QTest::newRow("Home-Verzeichnis") << int(host) << QStringLiteral("~/a b.txt") << home + QStringLiteral("/a b.txt")
+                                      << QString() << true;
+}
+
+void TestLinkDetector::textNamesFilePerPlatform() {
+    QFETCH(int, platform);
+    QFETCH(QString, text);
+    QFETCH(QString, path);
+    QFETCH(QString, cwd);
+    QFETCH(bool, same);
+    QCOMPARE(textNamesFile(text, path, cwd, FileManagerReveal::Platform(platform)), same);
 }
 
 void TestLinkDetector::processDirectoryNeverDecides() {

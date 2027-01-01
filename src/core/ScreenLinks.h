@@ -20,8 +20,10 @@ class VtScreen;
 /// Zwei Quellen, in dieser Reihenfolge:
 ///  1. **Hyperlinks des Programms (OSC 8).** Das Programm nennt das Ziel selbst, jede Zelle
 ///     trägt es. Das ist der einzige sichere Weg für Links, die ein Programm über mehrere
-///     Zeilen SELBST umbricht. Weil das Ziel nicht der sichtbare Text ist, öffnet so nie eine
-///     Datei (`Blocked::RefusedFile`).
+///     Zeilen SELBST umbricht. Weil das Ziel nicht der sichtbare Text ist, öffnet so nur eine
+///     Datei, deren Pfad der Text selbst vollständig nennt; jede andere wird nur gezeigt
+///     (`Hit::revealOnly`), und was nicht auf diesem Rechner liegt, auch das nicht
+///     (`Blocked::RefusedFile`).
 ///  2. **Erkannter Text** (`LinkDetector`), über weiche Umbrüche verbunden. Hart umbrochene
 ///     ADRESSEN werden NICHT zusammengesetzt: Gemessen an Claude Code sieht eine hart umbrochene
 ///     Adresse genauso aus wie eine Adresse am Zeilenende mit einem neuen Wort darunter. Ein
@@ -77,25 +79,20 @@ struct Hit {
     LinkDetector::Span::Kind kind = LinkDetector::Span::Url;
     QList<Segment> segments;     // je Bildschirmzeile einer
     bool declared = false;       // Ziel stammt vom Programm (OSC 8), nicht aus dem Text
+    bool revealOnly = false;     // Datei, die der sichtbare Text nicht nennt: zeigen ja, öffnen nie
 
     /// Warum an dieser Stelle KEIN Link ist, obwohl einer dasteht. Für die Rückmeldung.
     enum class Blocked {
         None,
         MaybeCut,   // Text-Link endet am Rand und könnte in der nächsten Zeile weitergehen
         Refused,    // Hyperlink des Programms mit einem Ziel, das nicht geöffnet wird
-        RefusedFile, // Hyperlink des Programms, der eine Datei nennt: wird nie geöffnet
+        RefusedFile, // Hyperlink des Programms auf eine Datei, die gesperrt ist oder die es nicht gibt
     };
     Blocked blocked = Blocked::None;
     QString refused;             // bei Refused und RefusedFile: das abgelehnte Ziel
 
     bool valid() const { return !target.isEmpty(); }
 };
-
-/// Hyperlink des Programms (OSC 8) an der Zelle. `blocked == Refused`, wenn dort einer steht,
-/// dessen Ziel nicht durch `LinkDetector::declaredTarget` kommt; `RefusedFile`, wenn er eine
-/// Datei nennt. Leer und nicht blockiert, wenn die Zelle keinen trägt oder sein Ziel aus der
-/// Tabelle gefallen ist.
-Hit hyperlinkAt(const qtmux::VtScreen &screen, int absRow, int col);
 
 /// Erkannter Text-Link an der Zelle (`absRow`, `col`) einer logischen Zeile. Ein Treffer, der
 /// an einer abgeschnittenen Kette endet, zählt nicht: Sein Ziel wäre unvollständig. Dasselbe
@@ -117,7 +114,29 @@ struct PathProbe {
     int checks = 0;                  // wie oft gefragt wurde
 
     QString resolve(const QString &word);
+    /// Gibt es den absoluten Pfad (aus `LinkDetector::declaredFilePath`)?
+    bool exists(const QString &path);
 };
+
+/// Ziel des Hyperlinks (OSC 8) an der Zelle, wie das Programm es nennt, ungeprüft; sonst leer.
+QString hyperlinkUriAt(const qtmux::VtScreen &screen, int absRow, int col);
+
+/// Hyperlink des Programms (OSC 8) an der Zelle. `blocked == Refused`, wenn dort einer steht,
+/// dessen Ziel nicht durch `LinkDetector::declaredTarget` kommt. Leer und nicht blockiert, wenn die
+/// Zelle keinen trägt oder sein Ziel aus der Tabelle gefallen ist.
+///
+/// Nennt er eine DATEI, gilt (Owner-Entscheid 2027-01-01):
+///  - Gesperrt oder nicht vorhanden: `RefusedFile`. Die Sperren stehen VOR jedem Zugriff auf die Platte.
+///  - Der vollständige sichtbare Text nennt genau diese Datei: ein Link wie der Pfad im Text.
+///  - Sonst `revealOnly`.
+/// Was „vollständig“ heißt: 🔑 Programme vergeben die Kennung je ZIEL, nicht je Link (an Claude Code
+/// gemessen). Zwei Zeilen untereinander mit derselben Kennung können ein umbrochener Link sein oder
+/// zwei. Es zählt darum ein zusammenhängender Block von Zeilen um die Stelle, dessen ganzer Text das
+/// Ziel ergibt, und nur, wenn dort nichts anschließt: weder dieselbe Kennung über den Zeilenrand
+/// hinweg noch ein Zeichen, das im Text zum selben Wort gehörte.
+Hit hyperlinkAt(const qtmux::VtScreen &screen, int absRow, int col, PathProbe &probe);
+/// Dasselbe ohne Arbeitsverzeichnis und ohne gemerkte Prüfungen.
+Hit hyperlinkAt(const qtmux::VtScreen &screen, int absRow, int col);
 
 /// Über so viele Bildschirmzeilen darf ein zusammengesetzter Pfad höchstens gehen.
 constexpr int kMaxPathRows = 5;

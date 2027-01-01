@@ -409,55 +409,199 @@ Line logicalLine(const VtScreen &sc, int absRow) {
     return line;
 }
 
-Hit hyperlinkAt(const VtScreen &sc, int absRow, int col) {
-    if (absRow < 0 || absRow >= sc.scrollbackCount() + sc.rows()) return {};
+namespace {
+
+// Der Hyperlink einer Kennung auf EINER Bildschirmzeile.
+struct LinkPart {
+    Segment seg;
+    bool first = true;      // kein weiteres Stück derselben Kennung links davon in der Zeile
+    bool last = true;       // dito rechts davon
+};
+
+// Trägt die Spalte die Kennung? Die rechte Hälfte eines breiten Zeichens gehört zu dessen Zelle.
+bool carries(const Row &row, int col, quint32 id) {
+    return row.at(row.lead(col)).link == id;
+}
+
+LinkPart partAround(const Row &row, int absRow, int col, quint32 id) {
+    int c0 = col, c1 = col;
+    while (c0 > 0 && carries(row, c0 - 1, id)) --c0;
+    while (c1 + 1 < row.cols && carries(row, c1 + 1, id)) ++c1;
+    LinkPart part{{absRow, c0, c1}};
+    for (int c = 0; c < c0 && part.first; ++c) part.first = !carries(row, c, id);
+    for (int c = c1 + 1; c < row.cols && part.last; ++c) part.last = !carries(row, c, id);
+    return part;
+}
+
+// Sichtbarer Text des Stücks. Eine leere Zelle ist ein Leerzeichen, die rechte Hälfte nichts.
+QString partText(const Row &row, const Segment &seg) {
+    QString out;
+    for (int c = seg.c0; c <= seg.c1; ++c) {
+        if (row.lead(c) != c) continue;
+        const Cell cell = row.at(c);
+        out += cell.text.isEmpty() ? QStringLiteral(" ") : cell.text;
+    }
+    return out;
+}
+
+// Geht der Link am Ende von `above` über den Zeilenrand in `below` weiter, wie bei einem Umbruch?
+// Dann steht hinter dem oberen und vor dem unteren Stück nichts. Rahmen und Zitat-Balken zählen nicht,
+// sie stehen auch neben einem umbrochenen Link.
+bool runsOn(const VtScreen &sc, const LinkPart &above, const LinkPart &below) {
+    const Row up(sc, above.seg.row), down(sc, below.seg.row);
+    const auto nothing = [](const Row &row, int from, int to) {
+        for (int c = from; c < to; ++c)
+            if (!row.blank(c) && !isBox(row.ch(c)) && !isBar(row.ch(c))) return false;
+        return true;
+    };
+    return nothing(up, above.seg.c1 + 1, up.cols) && nothing(down, 0, below.seg.c0);
+}
+
+// Gehört das Zeichen in ein Pfad-Wort und nicht zu einem Hyperlink?
+bool plainWordCell(const Row &row, int col) {
+    return LinkDetector::isPathChar(row.ch(row.lead(col))) && !isBar(row.ch(row.lead(col)));
+}
+
+// Steht unmittelbar vor dem Stück Text, der im Fließtext zum selben Wort gehörte? Eine öffnende
+// Klammer trennt (`Write(/a/b)`), alles andere nicht: `.` vor `/a/b` meinte eine andere Datei.
+// `across`: auch über einen Umbruch des Terminals hinweg (nur am Anfang des Blocks, innen steht dort
+// der Link selbst).
+bool wordBefore(const VtScreen &sc, const Segment &seg, bool across) {
+    const auto joins = [](const Row &row, int col) {
+        const QChar c = row.ch(row.lead(col));
+        return plainWordCell(row, col) && c != QLatin1Char('(') && c != QLatin1Char('[') && c != QLatin1Char('{');
+    };
+    if (seg.c0 > 0) return joins(Row(sc, seg.row), seg.c0 - 1);
+    if (!across || seg.row <= 0 || !rowContinues(sc, seg.row)) return false;
+    const Row up(sc, seg.row - 1);
+    return up.cols > 0 && joins(up, up.cols - 1);
+}
+
+// Was unmittelbar hinter dem Stück zum selben Wort gehörte, bis zu dessen Ende. `across` wie oben.
+QString wordAfter(const VtScreen &sc, const Segment &seg, bool across) {
+    QString out;
+    const Row row(sc, seg.row);
+    int c = seg.c1 + 1;
+    for (; c < row.cols && plainWordCell(row, c); ++c) out += row.at(c).text;
+    if (c < row.cols || !across) return out;
+    const int next = seg.row + 1;
+    if (next >= sc.scrollbackCount() + sc.rows() || !rowContinues(sc, next)) return out;
+    const Row down(sc, next);
+    for (int d = 0; d < down.cols && plainWordCell(down, d); ++d) out += down.at(d).text;
+    return out;
+}
+
+// Hyperlink des Programms auf eine Datei, die es gibt: öffnen oder nur zeigen?
+// `parts` sind die Zeilen derselben Kennung um `hovered`, `openTop`/`openBottom`: dort geht es weiter.
+Hit fileHit(const VtScreen &sc, const std::vector<LinkPart> &parts, std::size_t hovered,
+            bool openTop, bool openBottom, const QString &path, const QString &cwd) {
+    Hit hit;
+    hit.declared = true;
+    hit.kind = LinkDetector::Span::FilePath;
+    hit.target = path;
+    const std::size_t count = parts.size();
+    std::vector<QString> texts;
+    for (const LinkPart &p : parts) texts.push_back(partText(Row(sc, p.seg.row), p.seg));
+    // joined[i]: Stück i hängt über den Zeilenrand am Stück davor.
+    std::vector<bool> joined(count + 1, false);
+    joined[0] = openTop;
+    joined[count] = openBottom;
+    for (std::size_t i = 1; i < count; ++i) joined[i] = runsOn(sc, parts[i - 1], parts[i]);
+
+    for (std::size_t from = hovered + 1; from-- > 0;) {
+        // Weiter nach oben nur, wenn dazwischen kein Stück derselben Kennung ausgelassen würde.
+        if (from < hovered && (!parts[from].last || !parts[from + 1].first)) break;
+        if (joined[from]) continue;
+        QString text;
+        for (std::size_t i = from; i < hovered; ++i) text += texts[i];
+        for (std::size_t to = hovered; to < count; ++to) {
+            if (to > hovered && (!parts[to - 1].last || !parts[to].first)) break;
+            text += texts[to];
+            if (joined[to + 1] || !LinkDetector::textNamesFile(text, path, cwd)) continue;
+            // Das Wort muss auch am Bildschirm dort beginnen und enden, an jeder Zeile des Blocks.
+            bool whole = true;
+            for (std::size_t i = from; i <= to && whole; ++i) {
+                whole = !wordBefore(sc, parts[i].seg, i == from);
+                const QString after = whole ? wordAfter(sc, parts[i].seg, i == to) : QString();
+                if (!after.isEmpty())
+                    whole = i == to && LinkDetector::withoutTrailingPunctuation(text + after)
+                                           == LinkDetector::withoutTrailingPunctuation(text);
+            }
+            if (!whole) continue;
+            for (std::size_t i = from; i <= to; ++i) hit.segments.append(parts[i].seg);
+            return hit;
+        }
+    }
+    hit.revealOnly = true;
+    std::size_t from = hovered, to = hovered;
+    while (from > 0 && joined[from]) --from;
+    while (to + 1 < count && joined[to + 1]) ++to;
+    for (std::size_t i = from; i <= to; ++i) hit.segments.append(parts[i].seg);
+    return hit;
+}
+
+// Spalte, an der die Zelle beginnt, und die Kennung dort; 0, wenn die Stelle keinen Hyperlink trägt.
+quint32 linkIdAt(const VtScreen &sc, int absRow, int &col) {
+    if (absRow < 0 || absRow >= sc.scrollbackCount() + sc.rows()) return 0;
     const Row row(sc, absRow);
-    if (col < 0 || col >= row.cols) return {};
-    // Die rechte Hälfte eines breiten Zeichens gehört zu dessen Zelle.
-    if (col > 0 && row.at(col).text.isEmpty() && row.at(col - 1).width == 2) --col;
-    const quint32 id = row.at(col).link;
+    if (col < 0 || col >= row.cols) return 0;
+    col = row.lead(col);
+    return row.at(col).link;
+}
+
+} // namespace
+
+QString hyperlinkUriAt(const VtScreen &sc, int absRow, int col) {
+    const quint32 id = linkIdAt(sc, absRow, col);
+    return id ? sc.hyperlink(id) : QString();
+}
+
+Hit hyperlinkAt(const VtScreen &sc, int absRow, int col) {
+    PathProbe probe;
+    return hyperlinkAt(sc, absRow, col, probe);
+}
+
+Hit hyperlinkAt(const VtScreen &sc, int absRow, int col, PathProbe &probe) {
+    const quint32 id = linkIdAt(sc, absRow, col);
     if (!id) return {};
     const QString uri = sc.hyperlink(id);
     if (uri.isEmpty()) return {};          // Eintrag verdrängt: wie Text ohne Hyperlink
 
     Hit hit;
     hit.declared = true;
-    hit.target = LinkDetector::declaredTarget(uri);
-    if (hit.target.isEmpty()) {
-        hit.blocked = LinkDetector::isDeclaredFileTarget(uri) ? Hit::Blocked::RefusedFile
-                                                              : Hit::Blocked::Refused;
+    const bool file = LinkDetector::isDeclaredFileTarget(uri);
+    // 🔴 Erst die Sperren, dann die Platte: Schon die Frage nach einem Netzpfad baute eine Verbindung auf.
+    const QString path = file ? LinkDetector::declaredFilePath(uri) : QString();
+    if (file ? path.isEmpty() || !probe.exists(path) : LinkDetector::declaredTarget(uri).isEmpty()) {
+        hit.blocked = file ? Hit::Blocked::RefusedFile : Hit::Blocked::Refused;
         hit.refused = uri;
         return hit;
     }
-    // Zusammenhängende Zellen derselben Kennung, auch in den Nachbarzeilen: So schreibt ein
-    // Programm einen Link, den es selbst umbricht (je Zeile dieselbe Kennung).
-    const auto has = [id](const Row &r, int c) {
-        if (r.at(c).link == id) return true;
-        return c > 0 && r.at(c).text.isEmpty() && r.at(c - 1).width == 2 && r.at(c - 1).link == id;
-    };
-    int c0 = col, c1 = col;
-    while (c0 > 0 && has(row, c0 - 1)) --c0;
-    while (c1 + 1 < row.cols && has(row, c1 + 1)) ++c1;
-    hit.segments.append(Segment{absRow, c0, c1});
+    // Zellen derselben Kennung, auch in den Nachbarzeilen: So schreibt ein Programm einen Link,
+    // den es selbst umbricht (je Zeile dieselbe Kennung).
+    std::vector<LinkPart> parts{partAround(Row(sc, absRow), absRow, col, id)};
     const int total = sc.scrollbackCount() + sc.rows();
-    for (int r = absRow - 1, n = 0; r >= 0 && n < kMaxChainRows; --r, ++n) {
+    bool openTop = false, openBottom = false;
+    for (int r = absRow - 1, n = 0; r >= 0; --r, ++n) {
         const Row up(sc, r);
         int e = up.cols - 1;
-        while (e >= 0 && !has(up, e)) --e;
+        while (e >= 0 && !carries(up, e, id)) --e;
         if (e < 0) break;
-        int s = e;
-        while (s > 0 && has(up, s - 1)) --s;
-        hit.segments.prepend(Segment{r, s, e});
+        if (n >= kMaxChainRows) { openTop = true; break; }
+        parts.insert(parts.begin(), partAround(up, r, e, id));
     }
-    for (int r = absRow + 1, n = 0; r < total && n < kMaxChainRows; ++r, ++n) {
+    const std::size_t hovered = parts.size() - 1;
+    for (int r = absRow + 1, n = 0; r < total; ++r, ++n) {
         const Row down(sc, r);
         int s = 0;
-        while (s < down.cols && !has(down, s)) ++s;
+        while (s < down.cols && !carries(down, s, id)) ++s;
         if (s >= down.cols) break;
-        int e = s;
-        while (e + 1 < down.cols && has(down, e + 1)) ++e;
-        hit.segments.append(Segment{r, s, e});
+        if (n >= kMaxChainRows) { openBottom = true; break; }
+        parts.push_back(partAround(down, r, s, id));
     }
+    if (file) return fileHit(sc, parts, hovered, openTop, openBottom, path, probe.cwd);
+    hit.target = uri;
+    for (const LinkPart &p : parts) hit.segments.append(p.seg);
     return hit;
 }
 
@@ -511,6 +655,17 @@ QString PathProbe::resolve(const QString &word) {
     const QString path = LinkDetector::existingPath(candidate);
     known.insert(word, path);
     return path;
+}
+
+bool PathProbe::exists(const QString &path) {
+    // Mit NUL davor, damit der Eintrag keinem Wort aus `resolve` gleicht.
+    const QString key = QChar(QChar::Null) + path;
+    const auto it = known.constFind(key);
+    if (it != known.constEnd()) return !it->isEmpty();
+    ++checks;
+    const QString found = LinkDetector::existingPath(path);
+    known.insert(key, found);
+    return !found.isEmpty();
 }
 
 Hit pathAcrossRows(const VtScreen &sc, int absRow, int col, PathProbe &probe) {
@@ -635,10 +790,10 @@ bool continuesCutLink(const VtScreen &sc, int absRow, int col) {
 Hit linkAt(const VtScreen &screen, int absRow, int col, const QString &cwd) {
     // Nennt das Programm das Ziel selbst, gilt das, auch wenn es abgelehnt wird: Der Text an
     // der Stelle ist dann nicht das Ziel.
-    const Hit declared = hyperlinkAt(screen, absRow, col);
-    if (declared.declared) return declared;
     PathProbe probe;
     probe.cwd = cwd;
+    const Hit declared = hyperlinkAt(screen, absRow, col, probe);
+    if (declared.declared) return declared;
     if (const Hit path = pathAcrossRows(screen, absRow, col, probe); path.valid()) return path;
     const Line line = logicalLine(screen, absRow);
     return hitAt(screen, line, LinkDetector::detect(line.text, cwd), absRow, col);

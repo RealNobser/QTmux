@@ -62,8 +62,9 @@ QTmux deliberately doesn't open:
   write the link markup into files.
 - **Network paths** such as `\\server\share`. Merely checking them would open a connection to that
   computer.
-- **Hidden file targets.** If a program shows a link text and names a file behind it, the link stays
-  closed.
+- **Files behind a different link text.** If a program shows a text and names a file behind it that the
+  text does not name, QTmux doesn't open it. The hint at the bottom names the file; you can show it in the
+  file manager or copy the link. If the path itself is shown, it opens like any other.
 
 ### Question before executable files
 

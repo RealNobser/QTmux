@@ -240,7 +240,8 @@ void TerminalItem::setSession(QObject *session) {
     m_lastHoverPos = QPointF(-1, -1);   // zu dieser Session hat die Pille noch nichts gesagt
     // Ein relativer Pfad meint nach einem Verzeichniswechsel eine andere Datei.
     if (m_session)
-        connect(m_session, &Session::workingDirectoryChanged, this, [this] { m_linkCacheCwdStale = true; });
+        connect(m_session, &Session::workingDirectoryChanged, this,
+                [this] { m_linkCacheCwdStale = m_declaredCwdStale = true; });
 
     // Die Auswahl gehört zum Text der alten Session: Ihre Zeilennummern träfen sonst fremden
     // Inhalt. Dasselbe gilt für den gemerkten Link.
@@ -249,6 +250,7 @@ void TerminalItem::setSession(QObject *session) {
     if (!m_hoverSegments.isEmpty() || !m_hoverTarget.isEmpty()) {
         m_hoverSegments.clear();
         m_hoverTarget.clear();
+        m_hoverRevealOnly = false;
         emit hoverLinkChanged();
     }
 
@@ -951,6 +953,9 @@ void TerminalItem::forgetLinkCache() {
     m_linkCacheSpans.clear();
     m_linkCacheProbe = {};
     m_linkCacheCwdStale = false;
+    m_declaredUri.clear();
+    m_declaredProbe = {};
+    m_declaredCwdStale = false;
 }
 
 ScreenLinks::Hit TerminalItem::linkAt(const QPointF &pos, LinkCheck check) {
@@ -958,8 +963,20 @@ ScreenLinks::Hit TerminalItem::linkAt(const QPointF &pos, LinkCheck check) {
     if (!sc) return {};
     const QPoint ac = absCellAt(pos);
     // Nennt das Programm das Ziel selbst (OSC 8), gilt das und nicht der Text an der Stelle.
-    const ScreenLinks::Hit declared = ScreenLinks::hyperlinkAt(*sc, ac.y(), ac.x());
-    if (declared.declared) return declared;
+    if (const QString uri = ScreenLinks::hyperlinkUriAt(*sc, ac.y(), ac.x()); !uri.isEmpty()) {
+        // Gemerkt wird wie unten beim Text: Überfahren fragt die Platte je Ziel einmal, Klick und
+        // Kontextmenü fragen neu, bei sichtbarer Pille gegen das Verzeichnis, für das sie gilt.
+        const bool known = uri == m_declaredUri;
+        if (!known || check == LinkCheck::Fresh || m_declaredCwdStale) {
+            const bool keepCwd = known && check == LinkCheck::Fresh && !m_hoverTarget.isEmpty();
+            const QString cwd = keepCwd ? m_declaredProbe.cwd : sessionCwd();
+            if (!keepCwd) m_declaredCwdStale = false;
+            m_declaredUri = uri;
+            m_declaredProbe = {};
+            m_declaredProbe.cwd = cwd;
+        }
+        return ScreenLinks::hyperlinkAt(*sc, ac.y(), ac.x(), m_declaredProbe);
+    }
     const ScreenLinks::Line line = ScreenLinks::logicalLine(*sc, ac.y());
     const bool known = line.firstRow == m_linkCacheFirstRow && line.text == m_linkCacheText;
     // Überfahren: Gemerktes gilt, solange Zeile und Arbeitsverzeichnis gleich bleiben. Klick und
@@ -986,17 +1003,20 @@ void TerminalItem::updateHoverLink(const QPointF &pos) {
     // Schon beim einfachen Drüberfahren nach Links suchen (Auffindbarkeit: unterstreichen
     // + Hand-Cursor + Pille, damit man die Geste überhaupt entdeckt).
     const ScreenLinks::Hit hit = pos.x() >= 0 ? linkAt(pos) : ScreenLinks::Hit{};
-    if (hit.segments == m_hoverSegments && hit.target == m_hoverTarget) return;
-    const bool targetChanged = (hit.target != m_hoverTarget);
+    const bool targetChanged =
+        hit.target != m_hoverTarget || hit.revealOnly != m_hoverRevealOnly;
+    if (hit.segments == m_hoverSegments && !targetChanged) return;
     m_hoverSegments = hit.segments;
     m_hoverTarget = hit.target;
+    m_hoverRevealOnly = hit.revealOnly;
     setCursor(hit.valid() ? Qt::PointingHandCursor : Qt::ArrowCursor);
     if (targetChanged) emit hoverLinkChanged();
     update();
 }
 
-bool TerminalItem::contradictsPill(const QString &target, const QPointF &pos) const {
-    if (!m_hoverTarget.isEmpty()) return target != m_hoverTarget;
+bool TerminalItem::contradictsPill(const ScreenLinks::Hit &hit, const QPointF &pos) const {
+    if (!m_hoverTarget.isEmpty())
+        return hit.target != m_hoverTarget || hit.revealOnly != m_hoverRevealOnly;
     // Ohne Pille zählt, ob es dazu eine Aussage gab: Lag die Maus schon auf dieser Zelle, hieß sie
     // „kein Link“. Sonst ging dem Klick kein Überfahren voraus, und das frische Ergebnis gilt.
     return m_lastHoverPos.x() >= 0 && absCellAt(m_lastHoverPos) == absCellAt(pos);
@@ -1041,6 +1061,20 @@ void TerminalItem::activateLink(ScreenLinks::Gesture gesture, const ScreenLinks:
                                "TerminalItem", "Dateimanager ließ sich nicht starten: %1")
                                .arg(hit.target));
         }
+        return;
+    }
+    if (hit.revealOnly) {
+        // 🔴 Der Linktext nennt nicht diese Datei. Wer klickt, meint vielleicht etwas anderes.
+        const bool mac = FileManagerReveal::currentPlatform() == FileManagerReveal::Platform::MacOS;
+        showLinkNotice((mac ? QCoreApplication::translate(
+                                  "TerminalItem",
+                                  "Nicht geöffnet: Der Linktext nennt nicht diese Datei. "
+                                  "⌘⌥-Klick zeigt sie im Finder: %1")
+                            : QCoreApplication::translate(
+                                  "TerminalItem",
+                                  "Nicht geöffnet: Der Linktext nennt nicht diese Datei. "
+                                  "Strg+Umschalt-Klick zeigt sie im Dateimanager: %1"))
+                           .arg(hit.target));
         return;
     }
     const QUrl url = LinkDetector::urlToOpen(hit.target, hit.kind, FileManagerReveal::currentPlatform());
@@ -1091,8 +1125,8 @@ void TerminalItem::cancelOpenExecutable() {
 }
 
 QString TerminalItem::linkTargetAt(const QPointF &pos) {
-    const QString target = linkAt(pos, LinkCheck::Fresh).target;
-    if (target.isEmpty() || !contradictsPill(target, pos)) return target;
+    const ScreenLinks::Hit hit = linkAt(pos, LinkCheck::Fresh);
+    if (!hit.valid() || !contradictsPill(hit, pos)) return hit.target;
     refreshPill(pos);
     return {};
 }
@@ -1298,7 +1332,7 @@ void TerminalItem::mousePressEvent(QMouseEvent *event) {
             ScreenLinks::gestureFor(event->modifiers(), FileManagerReveal::currentPlatform());
         if (gesture != ScreenLinks::Gesture::None) {
             const ScreenLinks::Hit hit = linkAt(event->position(), LinkCheck::Fresh);
-            if (hit.valid() && contradictsPill(hit.target, event->position())) {
+            if (hit.valid() && contradictsPill(hit, event->position())) {
                 // Seit dem Überfahren steht oder gilt hier etwas anderes. Geöffnet wird nichts; die
                 // Pille nennt danach das neue Ziel, und erst der nächste Klick meint es.
                 const QString shown = m_hoverTarget;
@@ -1328,9 +1362,9 @@ void TerminalItem::mousePressEvent(QMouseEvent *event) {
             if (hit.blocked == ScreenLinks::Hit::Blocked::RefusedFile) {
                 showLinkNotice(QCoreApplication::translate(
                                    "TerminalItem",
-                                   "Nicht geöffnet: Das Programm nennt als Linkziel eine Datei. "
-                                   "Dateien öffnet QTmux nur, wenn ihr Pfad sichtbar im Text steht. "
-                                   "Ziel: %1")
+                                   "Nicht geöffnet: Die Datei, die das Programm als Linkziel nennt, "
+                                   "gibt es auf diesem Rechner nicht, oder ihre Adresse ist "
+                                   "gesperrt. Ziel: %1")
                                    .arg(hit.refused));
                 event->accept();
                 return;

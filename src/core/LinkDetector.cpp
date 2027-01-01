@@ -172,7 +172,7 @@ QString existingPath(const QString &candidate) {
 
 QString declaredTarget(const QString &uri) {
     if (hasHiddenCharacter(uri)) return {};
-    // Nie eine Datei, auch keine lokale: Der sichtbare Text sagt nicht, wohin der Link zeigt.
+    // Nie eine Datei: Dafür zählt auch der sichtbare Text (declaredFilePath, textNamesFile).
     if (isDeclaredFileTarget(uri)) return {};
     const QUrl url(uri);
     if (!url.isValid() || url.scheme().isEmpty() || !isAllowedScheme(url.scheme())) return {};
@@ -183,6 +183,48 @@ bool isDeclaredFileTarget(const QString &uri) {
     // Am Anfang der Zeichenkette gelesen, nicht über QUrl: Auch eine ungültige `file:`-Angabe
     // ist eine, und die Schreibweise des Schemas ist beliebig.
     return uri.startsWith(QLatin1String("file:"), Qt::CaseInsensitive);
+}
+
+namespace {
+
+// Aufgeräumt, auf jedem Host gleich: QDir kennt `\\` nur unter Windows als Trenner.
+QString tidyPath(QString path, FileManagerReveal::Platform platform) {
+    if (platform == FileManagerReveal::Platform::Windows) path.replace(QLatin1Char('\\'), QLatin1Char('/'));
+    return QDir::cleanPath(path);
+}
+
+// Wie hasHiddenCharacter, aber einfache Leerzeichen im Inneren sind erlaubt: Sie stehen in Dateinamen,
+// und die Pille zeigt sie. Am Rand wären sie unsichtbar.
+bool hidesSomethingInPath(const QString &path) {
+    if (path.startsWith(QLatin1Char(' ')) || path.endsWith(QLatin1Char(' '))) return true;
+    QString rest = path;
+    rest.remove(QLatin1Char(' '));
+    // U+FFFD: Die Adresse war kein gültiges UTF-8, der Name ist also nicht der gemeinte.
+    return hasHiddenCharacter(rest) || rest.contains(QChar(QChar::ReplacementCharacter));
+}
+
+} // namespace
+
+QString declaredFilePath(const QString &uri, FileManagerReveal::Platform platform) {
+    if (!isDeclaredFileTarget(uri) || hasHiddenCharacter(uri)) return {};
+    const QUrl url(uri);
+    // Der Rechner eigens: Er soll auch dann sperren, wenn aus ihm einmal kein Netzpfad würde.
+    if (!url.isValid() || !url.host().isEmpty()) return {};
+    const QString path = localPathOfUrl(url, platform);
+    if (path.isEmpty() || path.startsWith(QLatin1Char(':')) || hidesSomethingInPath(path)) return {};
+    const QString tidy = tidyPath(path, platform);
+    return isAbsolutePath(tidy, platform) && !isNetworkPath(tidy) ? tidy : QString();
+}
+
+bool textNamesFile(const QString &text, const QString &path, const QString &cwd,
+                   FileManagerReveal::Platform platform) {
+    if (path.isEmpty() || hidesSomethingInPath(text)) return false;
+    const auto names = [&](const QString &word) {
+        if (isDeclaredFileTarget(word)) return declaredFilePath(word, platform) == path;
+        const QString candidate = candidatePath(word, cwd, nullptr, platform);
+        return !candidate.isEmpty() && tidyPath(candidate, platform) == path;
+    };
+    return names(text) || names(withoutTrailingPunctuation(text));
 }
 
 bool isNetworkPath(const QString &path) {
