@@ -92,12 +92,10 @@ Item {
             width: parent.width - 6
             height: 18
             spacing: 6
-            Text {
-                text: hr.collapsed ? "▸" : "▾"
-                textFormat: Text.PlainText
+            FoldTriangle {
+                objectName: "foldMark"
+                open: !hr.collapsed
                 color: Theme.textDim
-                font.pixelSize: 10
-                Layout.preferredWidth: 10
             }
             // Kürzel im Kästchen: das Zeichen des Projekts, hier wie in der schmalen Leiste. Eine Gruppe
             // hat keines, ihr Kopf trägt das Wort „Gruppe“.
@@ -184,15 +182,26 @@ Item {
             }
         }
         // Schmale Leiste: Kürzel, rechts die Glocke, wenn etwas wartet, links „●“, wenn sich eine meldet.
-        Text {
+        Row {
             id: kz
             visible: nh.compact
             anchors.centerIn: parent
-            text: (hr.collapsed ? "▸" : "") + hr.shortLabel   // eingeklappt ist auch hier zu sehen
-            textFormat: Text.PlainText
-            color: hr.family ? Theme.textBright : Theme.muted
-            font.pixelSize: 10
-            font.weight: hr.family ? Font.Bold : Font.DemiBold
+            FoldTriangle {
+                objectName: "foldMarkCompact"
+                visible: hr.collapsed       // eingeklappt ist auch hier zu sehen
+                anchors.verticalCenter: parent.verticalCenter
+                open: false
+                size: 8                     // neben Kürzel, Punkt und Glocke ist für mehr kein Platz
+                color: kzText.color
+            }
+            Text {
+                id: kzText
+                text: hr.shortLabel
+                textFormat: Text.PlainText
+                color: hr.family ? Theme.textBright : Theme.muted
+                font.pixelSize: 10
+                font.weight: hr.family ? Font.Bold : Font.DemiBold
+            }
         }
         Text {
             visible: nh.compact && hr.showAttention

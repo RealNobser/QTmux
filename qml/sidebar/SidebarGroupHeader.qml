@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import QTmux
 
 // Kopfzeile einer Window-Gruppe in der Seitenleiste (ListView-Section, QTMUX-83 Stufe 5):
-// Pfeil in der Gruppenfarbe, Name, Anzahl. Klick klappt die Gruppe ein oder aus, Rechtsklick
+// Dreieck in der Gruppenfarbe, Name, Anzahl. Klick klappt die Gruppe ein oder aus, Rechtsklick
 // öffnet das Gruppenmenü, Ziehen verschiebt die ganze Gruppe. Die Datei zeigt nur und meldet;
 // Zielzeile, Umordnen und Menü entscheidet der Besitzer (Main.qml) über die Signale
 // (QTMUX-167, Stufe 2, Tranche 4).
@@ -13,7 +13,7 @@ Item {
     required property string section
     // Seitenleiste eingeklappt (Design 2a): aus der Kopfzeile wird ein 1-px-Trenner.
     property bool compact: false
-    // Gruppe eingeklappt (Pfeil ▸ statt ▾).
+    // Gruppe eingeklappt (Dreieck nach rechts statt nach unten).
     property bool collapsed: false
     property color groupColor: Theme.textDim
     property int groupCount: 0
@@ -69,11 +69,10 @@ Item {
             anchors.leftMargin: 6
             anchors.rightMargin: 6
             spacing: 6
-            Text {
-                textFormat: Text.PlainText
-                text: groupHeader.collapsed ? "▸" : "▾"
+            FoldTriangle {
+                objectName: "foldMark"
+                open: !groupHeader.collapsed
                 color: groupHeader.groupColor
-                font.pixelSize: 11
             }
             Text {
                 textFormat: Text.PlainText

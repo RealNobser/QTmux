@@ -2456,6 +2456,9 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   Gruppenkopf das Wort „Gruppe“ (`named`), der Projektkopf sein Kürzel im Kästchen (`nodeBadge`, dasselbe
   wie in der schmalen Leiste); Tooltip und Vorleser sagen „Projekt …“ bzw. „Familie …“. Ohne Projekte
   bleibt die Leiste, wie sie war. Eine Gruppe zuzuweisen öffnet nie einen Dialog.
+- **Dreiecke der Köpfe** (`qml/Ui/FoldTriangle.qml`, QTMUX-257): gezeichnet, lange Seite 10 px (schmale Leiste 8), auf und zu
+  auf demselben Platz. Der Aufklapper der Prüfanweisung (`TaskChecks.qml`) bleibt ein Schriftzeichen: Er ist Teil eines
+  umbrechenden Knopftextes.
 - **Vorschlag zu einem vorhandenen Projekt** (`joinProjectId`, `RoleSetup::joinTarget`): Arbeiten seine
   Sitzungen in genau einem Projekt, sonst: heißt ein Projekt genauso (ohne Groß/klein), dann sagt das Band
   „Passt zu Projekt: …“, und der Dialog fügt Verzeichnisse und Sitzungen dort hinzu. Ohne das Häkchen

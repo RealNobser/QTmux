@@ -55,10 +55,9 @@ Item {
             anchors.leftMargin: 6
             anchors.rightMargin: 6
             spacing: 6
-            Text {
-                text: groupHeader.collapsed ? "▸" : "▾"
+            FoldTriangle {
+                open: !groupHeader.collapsed
                 color: groupHeader.groupColor
-                font.pixelSize: 11
             }
             Text {
                 text: groupHeader.section

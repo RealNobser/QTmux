@@ -224,7 +224,7 @@ private slots:
         // Echte Bausteine, die die Leiste benutzt.
         for (const char *f : {"qml/Ui/ThemedMenu.qml", "qml/Ui/DialogFocusGuard.qml", "qml/Ui/AppMenuItem.qml", "qml/Ui/NameMenuItem.qml", "qml/Ui/ProjectFamilyMenu.qml",
                               "qml/Ui/ShortcutMenuItem.qml", "qml/Ui/AppPopupBg.qml",
-                              "qml/Ui/AppToolTip.qml", "qml/Ui/RoleGlyph.qml", "qml/Ui/UpdateButton.qml", "qml/overview/TaskChecks.qml"})
+                              "qml/Ui/AppToolTip.qml", "qml/Ui/RoleGlyph.qml", "qml/Ui/FoldTriangle.qml", "qml/Ui/UpdateButton.qml", "qml/overview/TaskChecks.qml"})
             QVERIFY2(copyReal(QString::fromLatin1(f)), f);
         // Alle Dateien der Leiste. Die erwarteten müssen da sein (eine gelöschte Datei wird
         // rot), weitere werden mitgeladen.
@@ -577,20 +577,36 @@ private slots:
         QVERIFY(h);
         QCOMPARE(h->property("height").toReal(), 26.0);
         QVERIFY(h->property("visible").toBool());
-        // Inhalt: Pfeil, Name, Anzahl
+        // Inhalt: Dreieck, Name, Anzahl
         QStringList texts;
         for (QQuickItem *t : h->findChildren<QQuickItem *>())
             if (QString::fromLatin1(t->metaObject()->className()).startsWith(QLatin1String("QQuickText"))
                 && t->isVisible())
                 texts << t->property("text").toString();
-        QCOMPARE(texts, (QStringList{QStringLiteral("▾"), QStringLiteral("Alpha"), QStringLiteral("3")}));
+        QCOMPARE(texts, (QStringList{QStringLiteral("Alpha"), QStringLiteral("3")}));
+        // Das sichtbare Dreieck im Bild gemessen, in Punkten: lange Seite 9 bis 10, offen quer und zu hochkant. Der
+        // Name bleibt beim Umschalten, wo er war.
+        auto *mark = h->findChild<QQuickItem *>(QStringLiteral("foldMark"));
+        QVERIFY(mark);
+        const auto seen = [&]() -> QSizeF {
+            if (!sceneStill(win)) return {};
+            const QImage img = win->grabWindow();
+            const QRectF at = mark->mapRectToScene(QRectF(0, 0, mark->width(), mark->height())).adjusted(-3, -3, 3, 3);
+            const qreal k = img.devicePixelRatio();
+            QRect box;
+            for (int y = int(at.top() * k); y < at.bottom() * k; ++y)
+                for (int x = int(at.left() * k); x < at.right() * k; ++x)
+                    if (const QColor c = img.pixelColor(x, y); c.red() - c.green() > 40 && c.red() - c.blue() > 40) box |= QRect(x, y, 1, 1);
+            return QSizeF(box.size()) / k;
+        };
+        const qreal nameX = visibleText(win, QStringLiteral("Alpha"))->mapToScene(QPointF(0, 0)).x();
+        const QSizeF open = seen();
+        QVERIFY2(open.width() >= 9 && open.width() <= 10 && open.height() >= 5.5 && open.height() <= 7.5, qPrintable(QStringLiteral("%1 x %2").arg(open.width()).arg(open.height())));
         h->setProperty("collapsed", true);
-        texts.clear();
-        for (QQuickItem *t : h->findChildren<QQuickItem *>())
-            if (QString::fromLatin1(t->metaObject()->className()).startsWith(QLatin1String("QQuickText"))
-                && t->isVisible())
-                texts << t->property("text").toString();
-        QCOMPARE(texts.value(0), QStringLiteral("▸"));
+        const QSizeF shut = seen();
+        QVERIFY2(shut.height() >= 9 && shut.height() <= 10 && shut.width() >= 5.5 && shut.width() <= 7.5, qPrintable(QStringLiteral("%1 x %2").arg(shut.width()).arg(shut.height())));
+        QCOMPARE(visibleText(win, QStringLiteral("Alpha"))->mapToScene(QPointF(0, 0)).x(), nameX);
+        QCOMPARE(h->property("height").toReal(), 26.0);
 
         QSignalSpy toggle(h, SIGNAL(toggleRequested()));
         QSignalSpy menu(h, SIGNAL(menuRequested()));
@@ -2069,7 +2085,8 @@ private slots:
         node->setProperty("compact", true);
         QTRY_COMPARE(node->height(), 36.0);
         QCOMPARE(countNamed(node, "nodeWaitingMark"), 2);
-        QVERIFY(visibleText(win, QStringLiteral("WE")) && visibleText(win, QStringLiteral("▸AL")));   // Alpha ist zu
+        QVERIFY(visibleText(win, QStringLiteral("WE")) && visibleText(win, QStringLiteral("AL")));
+        QCOMPARE(countNamed(node, "foldMarkCompact"), 1);     // Alpha ist zu, die Familie offen
         QVERIFY(!visibleText(win, QStringLiteral("Werkstatt")));
     }
 
