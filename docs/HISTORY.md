@@ -5,6 +5,40 @@
 > nachgeführt. Die Absätze sind wörtlich übernommen. Wo eine Zeile fehlt, steht sie als Lehre an
 > anderer Stelle; der Hinweis steht dann in Klammern dabei.
 
+## Release v1.14.2 (2027-01-01, Rechte der Rollen und PCBUSB)
+
+**Inhalt:** Rechte der Rollen: Ein Aufrufer, der sich nicht mehr feststellen lässt, wird nicht bedient. Steht QTmux länger als etwa fünf
+Sekunden, kann darum die Meldung eines Hooks ausfallen, statt verspätet anzukommen. Das macOS-Paket liefert PCBUSB vollständig und mit
+README aus, „Über QTmux“ nennt MacCAN als Quelle, und zwei Wächter prüfen das am fertigen DMG (QTMUX-260). Offen bleibt QTMUX-192: Der
+Stillstand unter hoher Rechnerlast ließ sich nicht nachstellen, seine Ursache ist nicht gefunden.
+
+**Commits:** Bau-Commit und Tag `v1.14.2` (annotiert) auf `255c0fb`, Build-ID `1.14.2+255c0fb`.
+
+**CI am Bau-Commit** (je Job gelesen: macOS 179, Linux 169, Windows 170 in sechs Teilen und 3 im eigenen Schritt): Zweiglauf 53068840183,
+main-Lauf 53074790972 und Tag-Lauf 53074841392, alle grün im ersten Versuch. Neu sind `test_aboutpcbusb` auf allen drei Plattformen sowie
+`test_check_pcbusb` und `test_check_rpaths` nur unter macOS.
+
+**Artefakte** (alle Build-ID `1.14.2+255c0fb`; öffentlich geladen und byte-gleich mit den geprüften):
+
+| Artefakt | Bytes | SHA256 |
+|---|---|---|
+| `QTmux-1.14.2-macos.dmg` | 64 451 584 | `68e07c32bfa65834c6e9a3d82079e16d952775230caa9b542b4bf3318b43a49e` |
+| `QTmux-1.14.2-win64.msi` | 37 039 728 | `bb9bb44b102e82535e2a67bc116ceb41808c0620cc2fd60711608b7f949e61af` |
+| `QTmux-1.14.2-win64-portable.zip` | 45 378 732 | `15f9ef12c50a9089449b1197f0e3a25fee375e091724c78741839d9a579a2af0` |
+| `QTmux-1.14.2-x86_64.AppImage` | 51 735 032 | `eb7198b2c2839080ecedbf5c832e4eaf6b9ffd3d3f17e7dd4e50b8aacaad1237` |
+
+**Abnahmen am Paket (je gegen 1.14.1):** DMG: eine Datei mehr (die README von PCBUSB), 106 von 106 Mach-O mit der Familien-Signatur,
+minos 13.0. MSI, ZIP und AppImage: Namen der Dateien gleich; MSI mit 10 Laufzeit-DLLs wie bisher. AppImage: GLIBC höchstens 2.38, Start
+unter xcb mit Xvfb und Bild.
+
+**Publish und Abnahme am Server:** GitHub-Release veröffentlicht um 04:29. Server: Serial 1798774274, Signatur mit zwei Gegentests,
+Pakete byte-gleich. Das Manifest nennt beim DMG zum ersten Mal `minOsVersion` (13.0). Pflichtprobe „Vorgänger-Client findet und lädt“ mit
+dem Updater von `v1.14.1`: vor dem Upload „nicht neuer“ (Exit 20), danach 1.14.2 gefunden und das DMG byte-gleich geladen (Exit 0),
+Replay abgelehnt (Exit 11).
+
+**Nicht gemessen:** das Selbst-Ersetzen 1.14.1 → 1.14.2 an einer echten Installation; installiertes MSI; das CAN-Plugin aus dem Paket an
+einem Adapter; ein Aufrufer unter einem anderen Benutzer am laufenden Programm.
+
 ## Release v1.14.1 (2026-12-31, Korrekturen)
 
 **Inhalt:** Anmeldung bei SSH und SFTP (QTMUX-254, Teil 1, und QTMUX-259): Ein Passwort aus dem Vault geht je Verbindung höchstens
