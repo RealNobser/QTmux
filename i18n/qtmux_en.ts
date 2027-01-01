@@ -12729,8 +12729,8 @@ Click: stop MCP server · Right-click: settings</translation>
     </message>
     <message>
         <location filename="../src/core/RoleSet.cpp" line="250"/>
-        <source>%1 kommt ohne Rolle in das Projekt. Sonst ändert sich an der Sitzung nichts.</source>
-        <translation>%1 joins the project without a role. Nothing else changes for the session.</translation>
+        <source>%1 kommt ohne Rolle in das Projekt. Der Coordinator darf die Sitzung dann lesen, bedienen und schließen.</source>
+        <translation>%1 joins the project without a role. The coordinator may then read, operate and close the session.</translation>
     </message>
     <message>
         <location filename="../src/core/RoleSet.cpp" line="251"/>

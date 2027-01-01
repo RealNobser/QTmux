@@ -542,7 +542,7 @@ private slots:
         QTRY_VERIFY(!rig.dlg->property("visible").toBool());
         start(uid);
         const QString label = QStringLiteral("„Werkbank“ (#%1) ").arg(self->id());
-        QCOMPARE(seen(), label + QStringLiteral("kommt ohne Rolle in das Projekt. Sonst ändert sich an der Sitzung nichts."));
+        QCOMPARE(seen(), label + QStringLiteral("kommt ohne Rolle in das Projekt. Der Coordinator darf die Sitzung dann lesen, bedienen und schließen."));
         QVERIFY(QMetaObject::invokeMethod(rig.dlg, "setDirectory", Q_ARG(QVariant, QStringLiteral("/w/beta"))));
         QCOMPARE(seen(), label + QStringLiteral("kommt nicht mit: Die Sitzung arbeitet in keinem Verzeichnis dieses Projekts."));
         QVERIFY(QMetaObject::invokeMethod(rig.dlg, "setDirectory", Q_ARG(QVariant, QStringLiteral("/w/alpha"))));

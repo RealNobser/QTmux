@@ -197,7 +197,8 @@ The sessions then appear under their project, each with its role:
 - **If the project already exists,** the role set only adds the missing roles. The dialog says what it skips.
 - **The session you create the role set from** joins the project too, without a role and otherwise unchanged. This applies if
   it works in a directory of the project and does not belong to a project or family yet. The dialog tells you beforehand
-  whether it joins, and if not, why.
+  whether it joins, and if not, why. The project's coordinator may then read, operate and close it, like any session without a
+  role in the project. If you do not want that, take it out again in the role dialog.
 - **“QTmux does not find “claude” itself”** is only a hint. On macOS it often appears when QTmux was started from the Dock:
   QTmux then does not know every directory your shell knows. The session starts anyway. If the shell does not find the agent
   either, the terminal says so; session and role stay.

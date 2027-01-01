@@ -247,7 +247,7 @@ QString originText(const PlannedOrigin &o, const QString &label)
     // `arg` mit beiden zugleich: Ein Titel darf „%2“ enthalten.
     switch (o.outcome) {
     case O::None: break;
-    case O::Joins: return tr("%1 kommt ohne Rolle in das Projekt. Sonst ändert sich an der Sitzung nichts.").arg(label);
+    case O::Joins: return tr("%1 kommt ohne Rolle in das Projekt. Der Coordinator darf die Sitzung dann lesen, bedienen und schließen.").arg(label);
     case O::Gone: return tr("Die Sitzung, von der Sie ausgegangen sind, gibt es nicht mehr.");
     case O::HasPlace:
         return (o.place.kind == NodeKind::Family ? tr("%1 gehört schon zur Familie „%2“ und bleibt dort.")

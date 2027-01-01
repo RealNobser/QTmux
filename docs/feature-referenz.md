@@ -1828,7 +1828,8 @@ Sitzungen und Windows (`LiveWorld` in `McpServer.cpp`).
   lässt die zufälligen Kennungen aus.
   **Ausgangssitzung** (QTMUX-209, `roleset::Origin`, Feld `origin` des Plans): Sie wird Mitglied ohne Rolle, wenn sie
   nirgends hingehört und ihr Arbeitsverzeichnis zum Projekt zählt (`projectForDirectory`, ein neues Projekt probeweise
-  eingetragen). Sonst nennt `originText` den Grund. Für die Höchstzahl zählt sie mit, der Satz geht aber vor. Im Abdruck stehen
+  eingetragen). Damit darf der Coordinator sie steuern (`controllable`); der Dialog sagt das vorher. Kommt sie nicht mit, nennt
+  `originText` den Grund. Für die Höchstzahl zählt sie mit, der Satz geht aber vor. Im Abdruck stehen
   ihre Kennung und die Entscheidung, nicht der Titel. Beide Rückwege nehmen nur die Zuordnung zurück, geschlossen wird sie nie;
   hat der Mensch ihr inzwischen eine Rolle gegeben, bleibt sie. Aus dem Kontextmenü ist es die Sitzung der angeklickten Kachel,
   aus Menü und Palette die aktive, am Projektkopf und bei einer Familie keine.
