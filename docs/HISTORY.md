@@ -5,6 +5,15 @@
 > nachgeführt. Die Absätze sind wörtlich übernommen. Wo eine Zeile fehlt, steht sie als Lehre an
 > anderer Stelle; der Hinweis steht dann in Klammern dabei.
 
+## Release v1.14.3 (in Vorbereitung)
+
+**Inhalt:** Nummern offener Sitzungen wie „#19“ führen per Klick dorthin, und ein Kürzel geht zurück (QTMUX-222). Dateilinks eines
+Programms öffnen sich, wenn ihr Text die Datei nennt; sonst zeigt QTmux die Datei nur (QTMUX-263). Die Sitzung, aus der heraus ein
+Rollensatz entsteht, kommt ohne Rolle mit in das Projekt (QTMUX-209). Die Dreiecke der Seitenleiste sind gezeichnet und größer
+(QTMUX-257). Im Rollen-Dialog sperrt ein neuer Sitzungstitel „Übernehmen“ nicht mehr (QTMUX-264), und die Projekteinstellungen warnen
+nicht mehr vor einem Prüfprofil ohne Träger, das schon vergeben ist (QTMUX-265). Der gemeinsame Code kommt aus MacPCAN 0.8.3: Schweigt
+der Update-Server, endet die Suche nach 30 statt nach 60 Sekunden (QTMUX-262).
+
 ## Release v1.14.2 (2027-01-01, Rechte der Rollen und PCBUSB)
 
 **Inhalt:** Rechte der Rollen: Ein Aufrufer, der sich nicht mehr feststellen lässt, wird nicht bedient. Steht QTmux länger als etwa fünf
