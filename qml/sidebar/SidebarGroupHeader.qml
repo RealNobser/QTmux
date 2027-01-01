@@ -73,6 +73,9 @@ Item {
                 objectName: "foldMark"
                 open: !groupHeader.collapsed
                 color: groupHeader.groupColor
+                // Breiter als das frühere Zeichen; der Name bleibt, wo er stand.
+                Layout.leftMargin: -2
+                Layout.rightMargin: -2
             }
             Text {
                 textFormat: Text.PlainText

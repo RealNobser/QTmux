@@ -58,6 +58,9 @@ Item {
             FoldTriangle {
                 open: !groupHeader.collapsed
                 color: groupHeader.groupColor
+                // Breiter als das frühere Zeichen; der Name bleibt, wo er stand.
+                Layout.leftMargin: -2
+                Layout.rightMargin: -2
             }
             Text {
                 text: groupHeader.section
