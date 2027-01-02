@@ -5,7 +5,7 @@
 > nachgeführt. Die Absätze sind wörtlich übernommen. Wo eine Zeile fehlt, steht sie als Lehre an
 > anderer Stelle; der Hinweis steht dann in Klammern dabei.
 
-## Release v1.14.3 (in Vorbereitung)
+## Release v1.14.3 (2027-01-02, Links auf Sitzungen und Dateien)
 
 **Inhalt:** Nummern offener Sitzungen wie „#19“ führen per Klick dorthin, und ein Kürzel geht zurück (QTMUX-222). Dateilinks eines
 Programms öffnen sich, wenn ihr Text die Datei nennt; sonst zeigt QTmux die Datei nur (QTMUX-263). Die Sitzung, aus der heraus ein
@@ -13,6 +13,33 @@ Rollensatz entsteht, kommt ohne Rolle mit in das Projekt (QTMUX-209). Die Dreiec
 (QTMUX-257). Im Rollen-Dialog sperrt ein neuer Sitzungstitel „Übernehmen“ nicht mehr (QTMUX-264), und die Projekteinstellungen warnen
 nicht mehr vor einem Prüfprofil ohne Träger, das schon vergeben ist (QTMUX-265). Der gemeinsame Code kommt aus MacPCAN 0.8.3: Schweigt
 der Update-Server, endet die Suche nach 30 statt nach 60 Sekunden (QTMUX-262).
+
+**Commits:** Bau-Commit und Tag `v1.14.3` (annotiert) auf `7e5e28e`, Build-ID `1.14.3+7e5e28e`. Zum Versionsschritt gehören zwei Tests, die
+bei der Prüfung fehlten: Der Rollensatz nimmt eine Sitzung auf einem anderen Rechner nicht mit, und alter Verlauf hat keine Links auf
+Sitzungsnummern (QTMUX-276, Punkte 1 und 2).
+
+**CI am Bau-Commit** (je Job gelesen: macOS 179, Linux 169, Windows 170 in sechs Teilen und 3 im eigenen Schritt): Zweiglauf 53297315448,
+main-Lauf 53304051805 und Tag-Lauf 53311714051, alle grün im ersten Versuch. Die Zahl der Testprogramme ist gleich der von 1.14.2.
+
+**Artefakte** (alle Build-ID `1.14.3+7e5e28e`; öffentlich geladen und byte-gleich mit den geprüften):
+
+| Artefakt | Bytes | SHA256 |
+|---|---|---|
+| `QTmux-1.14.3-macos.dmg` | 64 482 816 | `b75e9dc1f8444e89a46a557ed15bfc93550315e3a2ee4ac5704164135eb5374e` |
+| `QTmux-1.14.3-win64.msi` | 37 056 112 | `c96ff8f9dc120238b270e518ead6d5813a2870f58a652e97355036e3e4770522` |
+| `QTmux-1.14.3-win64-portable.zip` | 45 409 185 | `5e4bbee8734ef874bc94b1c79a36aee9165f70ba2570edfe23a518d9b425264b` |
+| `QTmux-1.14.3-x86_64.AppImage` | 51 771 896 | `22ab98a5c514d27df3c45813135fd2733762beb1ecb696225051563ee3916988` |
+
+**Abnahmen am Paket (je gegen 1.14.2):** In allen vier Paketen sind die Namen der Dateien gleich; gewachsen sind nur das Programm und die
+eigenen Plugins. DMG: 106 von 106 Mach-O mit der Familien-Signatur, minos 13.0. MSI mit 10 Laufzeit-DLLs. AppImage: GLIBC höchstens 2.38,
+Start unter xcb mit Xvfb und Bild.
+
+**Publish und Abnahme am Server:** GitHub-Release veröffentlicht um 16:48. Server: Serial 1798905030, Signatur mit zwei Gegentests,
+Pakete byte-gleich. Pflichtprobe „Vorgänger-Client findet und lädt“ mit dem Updater von `v1.14.2`: vor dem Upload „nicht neuer“
+(Exit 20), danach 1.14.3 gefunden und das DMG byte-gleich geladen (Exit 0), Replay abgelehnt (Exit 11).
+
+**Nicht gemessen:** das Selbst-Ersetzen 1.14.2 → 1.14.3 an einer echten Installation; installiertes MSI; die Klicks auf Sitzungsnummern und
+Dateilinks an einem sichtbaren Fenster; das CAN-Plugin aus dem Paket an einem Adapter.
 
 ## Release v1.14.2 (2027-01-01, Rechte der Rollen und PCBUSB)
 
